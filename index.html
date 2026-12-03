@@ -375,6 +375,17 @@
     const ADMIN_SESSION_KEY = 'jworld_coupang_admin_session_v3';
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'jworld-coupang-ops';
 
+    // Embedded Firebase configuration for pupping-ops real-time cloud sync
+    const EMBEDDED_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDwtyQGNGAeXSRSB5Bym5M_Hjpr9Go22iU",
+      authDomain: "pupping-ops.firebaseapp.com",
+      projectId: "pupping-ops",
+      storageBucket: "pupping-ops.firebasestorage.app",
+      messagingSenderId: "725792620970",
+      appId: "1:725792620970:web:bbadc38de7a0380252ebd3",
+      measurementId: "G-2ZYLVZ5ZG1"
+    };
+
     const COUPANG_CENTERS = [
       { name: '안성8', phone: '070-5158-0095', addr: '경기도 안성시 일죽면 능국리 23-10, 836-4 우회전' },
       { name: '서울', phone: '070-5038-6954', addr: '서울특별시 송파구 송파대로 55 E동 쿠팡서울물류센터 1층 10번 Dock' },
@@ -788,6 +799,9 @@
           } catch (_) {}
         }
       }
+      if (!fbConfig && EMBEDDED_FIREBASE_CONFIG && EMBEDDED_FIREBASE_CONFIG.apiKey) {
+        fbConfig = EMBEDDED_FIREBASE_CONFIG;
+      }
 
       if (!fbConfig || !fbConfig.apiKey) {
         updateSyncBadge(false, '로컬 저장 모드');
@@ -832,6 +846,9 @@
                 } finally {
                   isRemoteApplying = false;
                 }
+              } else if (ui.isAdmin) {
+                // Push initial local state to cloud if Firestore doc does not exist yet
+                saveCloudState();
               }
             },
             (err) => {
@@ -1003,7 +1020,7 @@
       if (!ui.isAdmin) return;
       document.getElementById('set-admin-email').value = appState.meta.adminEmail || '';
       document.getElementById('set-admin-pw').value = appState.meta.adminPassword || 'eunchae2027';
-      document.getElementById('set-fb-config').value = localStorage.getItem(CUSTOM_FB_CFG_KEY) || '';
+      document.getElementById('set-fb-config').value = localStorage.getItem(CUSTOM_FB_CFG_KEY) || JSON.stringify(EMBEDDED_FIREBASE_CONFIG, null, 2);
       const modal = document.getElementById('modal-admin-settings');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
