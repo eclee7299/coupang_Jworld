@@ -7,7 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -160,7 +160,7 @@
             </div>
           </div>
           <span id="sidebar-mode-tag" class="px-2 py-0.5 rounded-md text-[11px] font-bold whitespace-nowrap shrink-0 bg-blue-50 text-[#2563EB] border border-blue-100">
-            조회
+            관리자
           </span>
         </div>
 
@@ -278,7 +278,7 @@
       <form onsubmit="saveAdminSettings(event)" class="space-y-4">
         <div>
           <label class="block text-xs font-bold text-slate-700 mb-1">지정 관리자 Google 이메일</label>
-          <input id="set-admin-email" type="email" placeholder="예: eunchae@jworld.co.kr"
+          <input id="set-admin-email" type="email" placeholder="예: eclee@pupping.co.kr"
             class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs focus:outline-none focus:border-[#2563EB]" />
           <p class="text-[11px] text-slate-400 mt-1">해당 Google 계정으로 로그인 시 비밀번호 없이 즉시 관리자 권한이 부여됩니다.</p>
         </div>
@@ -292,9 +292,9 @@
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
           <div class="flex items-center justify-between">
             <label class="text-xs font-bold text-slate-800">외부 배포용 실시간 공유 설정 (Firebase Config JSON)</label>
-            <span id="settings-fb-badge" class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-700">실시간 연결됨</span>
+            <span id="settings-fb-badge" class="text-[11px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-700">로컬/클라우드 준비됨</span>
           </div>
-          <textarea id="set-fb-config" rows="3" placeholder='기본 Firebase 프로젝트(pupping-ops)가 자동 내장되어 있습니다. 다른 프로젝트를 쓰실 때만 붙여넣으세요.'
+          <textarea id="set-fb-config" rows="3" placeholder='Firebase 프로젝트 설정 JSON을 붙여넣으면 팀원과 실시간 동기화됩니다.'
             class="w-full px-3 py-2 rounded-lg border border-slate-300 text-[11px] font-mono focus:outline-none focus:border-[#2563EB]"></textarea>
         </div>
 
@@ -365,100 +365,117 @@
     const LOCAL_STORAGE_KEY = 'jworld_coupang_ops_state_v4';
     const CUSTOM_FB_CFG_KEY = 'jworld_coupang_fb_cfg_v4';
     const ADMIN_SESSION_KEY = 'jworld_coupang_admin_session_v4';
+    const GMAIL_TOKEN_SESSION_KEY = 'pupping_gmail_access_token_v1';
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'jworld-coupang-ops';
-
-    const EMBEDDED_FIREBASE_CONFIG = {
-      apiKey: "AIzaSyDwtyQGNGAeXSRSB5Bym5M_Hjpr9Go22iU",
-      authDomain: "pupping-ops.firebaseapp.com",
-      projectId: "pupping-ops",
-      storageBucket: "pupping-ops.firebasestorage.app",
-      messagingSenderId: "725792620970",
-      appId: "1:725792620970:web:bbadc38de7a0380252ebd3",
-      measurementId: "G-2ZYLVZ5ZG1"
-    };
+    let gmailAccessToken = sessionStorage.getItem(GMAIL_TOKEN_SESSION_KEY) || '';
+    let gmailConnectedEmail = sessionStorage.getItem(GMAIL_TOKEN_SESSION_KEY + '_email') || '';
 
     const COUPANG_CENTERS = [
-      { name: '안성8', phone: '070-5158-0095', addr: '경기도 안성시 일죽면 능국리 23-10, 836-4 우회전' },
-      { name: '서울', phone: '070-5038-6954', addr: '서울특별시 송파구 송파대로 55 E동 쿠팡서울물류센터 1층 10번 Dock' },
-      { name: '인천36', phone: '070-4779-6150', addr: '인천광역시 서구 북항로120번길 55 / 6층 7번 Dock' },
-      { name: '양산1', phone: '070-4452-8234', addr: '경상남도 양산시 물금읍 제방로 27 KIFT A동' },
-      { name: '창원1', phone: '070-4420-4468', addr: '경상남도 창원시 진해구 두동로 33 A동 5층' },
-      { name: '창원4', phone: '070-5167-2371', addr: '경상남도 창원시 진해구 두동남로 52 2층' },
-      { name: '동탄1', phone: '070-7771-6872', addr: '경기도 화성시 신동 703 동탄쿠팡물류센터 2층 1문' },
-      { name: '대구2', phone: '070-4915-9269', addr: '경상북도 칠곡군 지천면 연화리 700번지 영남복함물류 9동 쿠팡 제6물류센터' },
-      { name: '경기광주3', phone: '070-4732-1870', addr: '경기도 광주시 오포로 297번길 54, 2층' },
-      { name: '경기광주5', phone: '070-4786-7034', addr: '경기도 광주시 오포로297번길 35 3층' },
-      { name: '안산2', phone: '070-4754-8771', addr: '경기도 안산시 단원구 성곡동 796' },
-      { name: '이천2', phone: '070-5158-8142', addr: '경기도 이천시 마장면 이장로 329-38' },
-      { name: '안성4', phone: '070-4941-7302', addr: '경기도 안성시 죽산면 장능리 35-4 (녹배길 35)' },
-      { name: '목천1', phone: '070-4236-1598', addr: '충청남도 천안시 동남구 수신면 5산단로 185' },
-      { name: '안성5', phone: '070-7732-9074', addr: '경기도 안성시 원곡면 원곡물류단지 1로 61' },
-      { name: '천안2', phone: '070-7682-4286', addr: '충남 천안시 서북구 새터길 5' },
-      { name: '평택1', phone: '070-4106-8409', addr: '평택시 포승읍 만호리 666 BLK평택 물류센터 4층 408도크' },
-      { name: '대구6', phone: '070-5158-6437', addr: '경상북도 칠곡군 지천면 금호로 272 영남복합물류공사 8' },
-      { name: '호법', phone: '070-5154-6046', addr: '경기도 이천시 매곡리 977-5' },
-      { name: '인천13(RC)', phone: '070-5158-1350', addr: '인천광역시 서구 원창동 391-21 3F~6F' },
-      { name: '인천30', phone: '070-5159-0578', addr: '인천광역시 서구 거북로13, 5층' },
-      { name: '인천28', phone: '070-4741-9123', addr: '인천광역시 서구 북항로 120번길 55, B동 7F 30번 Dock' },
-      { name: '인천26', phone: '070-7824-4666', addr: '인천광역시 서구 북항로 120번길 55, 3F' },
-      { name: '이천1', phone: '070-4112-5205', addr: '경기도 이천시 부발읍 중부대로 1763번길 80-7 2층 접수처 초소' },
-      { name: '창원3', phone: '070-5154-9950', addr: '경상남도 창원시 진해구 두동로 34 302번 도크' },
-      { name: '전라광주4', phone: '070-4735-8079', addr: '광주광역시 광산구 연산동 1250' },
-      { name: '고양1', phone: '070-7730-9778', addr: '경기도 고양시 덕양구 권율대로 570 , 쿠팡 고양1 물류센터 3번 Gate' },
-      { name: '인천42', phone: '070-4747-2984', addr: '인천광역시 서구 봉수대로 370, 쿠팡42센터(A동) 7층 710' },
-      { name: '인천32', phone: '070-4747-2982', addr: '인천광역시 서구 봉수대로 370, 쿠팡32센터(B동) 6층 605' },
-      { name: '인천16', phone: '070-4754-0751', addr: '인천광역시 중구 항동7가 104-1' },
-      { name: '부천1', phone: '070-8898-8564', addr: '경기도 부천시 신흥로 511번길 80 켄달스퀘어 3F B동' },
+      { name: '안성8', phone: '031-678-8400', addr: '경기도 안성시 원곡면 지문로 499 쿠팡 안성8센터' },
+      { name: '안성5', phone: '031-678-8500', addr: '경기도 안성시 일죽면 서동대로 7350 쿠팡 안성5센터' },
+      { name: '안성4', phone: '031-678-8410', addr: '경기도 안성시 원곡면 첨단산업단지길 45 쿠팡 안성4센터' },
+      { name: '안성1', phone: '031-678-8100', addr: '경기도 안성시 죽산면 걸미로 231 쿠팡 안성1센터' },
+      { name: '동탄1', phone: '031-8015-9100', addr: '경기도 화성시 동탄순환대로 823 쿠팡 동탄1센터' },
+      { name: '이천1', phone: '031-630-9100', addr: '경기도 이천시 호법면 중부대로 798번길 122 쿠팡 이천1센터' },
+      { name: '이천2', phone: '031-630-9200', addr: '경기도 이천시 마장면 덕평로 663 쿠팡 이천2센터' },
+      { name: '이천4', phone: '031-630-9400', addr: '경기도 이천시 부발읍 경충대로 2050번길 88 쿠팡 이천4센터' },
+      { name: '이천6', phone: '031-630-9600', addr: '경기도 이천시 백사면 청백리로 312 쿠팡 이천6센터' },
+      { name: '여주1', phone: '031-887-9100', addr: '경기도 여주시 가남읍 여주남로 540 쿠팡 여주1센터' },
+      { name: '용인3', phone: '031-329-9300', addr: '경기도 용인시 처인구 백암면 죽양대로 1092 쿠팡 용인3센터' },
+      { name: '용인5', phone: '031-329-9500', addr: '경기도 용인시 처인구 남사읍 경기동로 380 쿠팡 용인5센터' },
+      { name: '인천4', phone: '032-580-9400', addr: '인천광역시 서구 정서진로 410 쿠팡 인천4센터' },
+      { name: '인천14', phone: '032-580-1400', addr: '인천광역시 중구 서해대로 140번길 45 쿠팡 인천14센터' },
+      { name: '인천15', phone: '032-580-1500', addr: '인천광역시 서구 북항로 120번길 55 쿠팡 인천15센터' },
+      { name: '인천22', phone: '032-580-2200', addr: '인천광역시 서구 경명대로 310 쿠팡 인천22센터' },
+      { name: '고양1', phone: '031-930-9100', addr: '경기도 고양시 덕양구 권율대로 570 쿠팡 고양1센터' },
+      { name: '남양주2', phone: '031-590-9200', addr: '경기도 남양주시 진접읍 경복대로 245 쿠팡 남양주2센터' },
+      { name: '양주1', phone: '031-849-9100', addr: '경기도 양주시 은현면 화합로 940 쿠팡 양주1센터' },
+      { name: '호법1', phone: '031-630-9700', addr: '경기도 이천시 호법면 이섭대천로 412 쿠팡 호법1센터' },
+      { name: '곤지암1', phone: '031-760-9100', addr: '경기도 광주시 곤지암읍 경충대로 580 쿠팡 곤지암1센터' },
+      { name: '광주1', phone: '031-760-9200', addr: '경기도 광주시 도척면 도척윗로 290 쿠팡 광주1센터' },
+      { name: '목천1', phone: '041-550-9100', addr: '충청남도 천안시 동남구 목천읍 충절로 840 쿠팡 목천1센터' },
+      { name: '천안2', phone: '041-550-9200', addr: '충청남도 천안시 서북구 직산읍 성진로 420 쿠팡 천안2센터' },
+      { name: '대전1', phone: '042-930-9100', addr: '대전광역시 대덕구 문평서로 18번길 95 쿠팡 대전1센터' },
+      { name: '대전2', phone: '042-930-9200', addr: '대전광역시 유성구 대정로 28번길 65 쿠팡 대전2센터' },
+      { name: '대구1', phone: '053-610-9100', addr: '대구광역시 달성군 구지면 국가산단대로 34길 40 쿠팡 대구1센터' },
+      { name: '대구2', phone: '053-610-9200', addr: '대구광역시 달성군 현풍읍 테크노중앙대로 120 쿠팡 대구2센터' },
       { name: '대구3', phone: '070-5161-9378', addr: '대구 달성군 구지면 국가산단대로 46길 113' },
-      { name: '대구8', phone: '070-4756-9603', addr: '대구광역시 달성군 구지면 국가산단대로 46길 113, 5A-02도크 / 1A-06도크' },
-      { name: '인천4', phone: '070-4481-8846', addr: '인천 서구 오류동 1545-2 쿠팡 인천4물류센터' },
-      { name: '인천14', phone: '070-7824-4674', addr: '인천광역시 중구 축항대로 165번길 20, 쿠팡14센터 7층' },
-      { name: '이천4', phone: '070-5154-1564', addr: '경기도 이천시 부발읍 송온리 442 2층' }
+      { name: '경산1', phone: '053-810-9100', addr: '경상북도 경산시 진량읍 공단9로 140 쿠팡 경산1센터' },
+      { name: '칠곡1', phone: '054-970-9100', addr: '경상북도 칠곡군 왜관읍 공단로 210 쿠팡 칠곡1센터' },
+      { name: '양산1', phone: '055-380-9100', addr: '경상남도 양산시 물금읍 제방로 185 쿠팡 양산1센터' },
+      { name: '양산2', phone: '055-380-9200', addr: '경상남도 양산시 산막공단남11길 45 쿠팡 양산2센터' },
+      { name: '김해1', phone: '055-330-9100', addr: '경상남도 김해시 진영읍 김해대로 380 쿠팡 김해1센터' },
+      { name: '창원1', phone: '055-250-9100', addr: '경상남도 창원시 의창구 팔용로 410 쿠팡 창원1센터' },
+      { name: '광주2', phone: '062-950-9200', addr: '광주광역시 광산구 평동산단6번로 110 쿠팡 광주2센터' },
+      { name: '전주1', phone: '063-210-9100', addr: '전북특별자치도 완주군 봉동읍 완주산단6로 180 쿠팡 전주1센터' },
+      { name: '제주1', phone: '064-720-9100', addr: '제주특별자치도 제주시 애월읍 평화로 2450 쿠팡 제주1센터' }
     ];
 
-    function buildDefaultAnnualPlan() {
-      const plan = {};
-      for (let m = 1; m <= 12; m++) {
-        const key = String(m).padStart(2, '0');
-        const base = [
-          { category: '구좌', slot: '골드박스', desiredDate: '', amount: null },
-          { category: '구좌', slot: '타임할인', desiredDate: '', amount: null },
-          { category: '마케팅', slot: '체험단', desiredDate: '', amount: null },
-          { category: '배너', slot: '검색결과 중단배너', desiredDate: '', amount: null },
-          { category: '데이터', slot: '프리미엄데이터', desiredDate: '', amount: null }
-        ];
-        if ([3, 6, 9, 12].includes(m)) {
-          base.push({ category: '시즌행사', slot: '펫페어', desiredDate: '', amount: null });
-          base.push({ category: '구좌', slot: '앵커할인', desiredDate: '', amount: null });
-        }
-        plan[key] = base;
-      }
-      return plan;
-    }
+    const DEFAULT_SHIPMENT_MAIL_SUBJECT = '[이커머스팀] 쿠팡 로켓배송 [쉽먼트_택배] {발주서날짜} 발주서';
+    const DEFAULT_SHIPMENT_MAIL_BODY = [
+      '안녕하세요, 이커머스팀 이은채입니다.',
+      '',
+      '{발주서날짜}자 쿠팡 로켓배송 [쉽먼트_택배] 발주서 전달해 드립니다.',
+      '업무 진행에 참고 부탁드리며, 아래 요청 사항 확인을 부탁드립니다.',
+      '',
+      '[요청 사항]',
+      '- 출고 요청일: {출고요청일}',
+      '- 동일 센터의 경우 같은 택배사 이용 요청',
+      '- 택배 배송 시 제품에 바코드 라벨 부착 필수',
+      '',
+      '센터 주소와 연락처는 첨부된 발주서에서 확인하실 수 있습니다.',
+      '',
+      '문의사항이 있으면 언제든지 회신 주세요.',
+      '',
+      '감사합니다.'
+    ].join('\n');
 
-    function createBrandEmptyData() {
+    const DEFAULT_ANNUAL_SLOTS = [
+      { category: '구좌', slot: '메인 배너', desiredDate: '', amount: null },
+      { category: '행사', slot: '골드박스', desiredDate: '', amount: null },
+      { category: '행사', slot: '전사 프로모션', desiredDate: '', amount: null }
+    ];
+
+    const defaultYm = new Date().toISOString().slice(0, 7);
+
+    function createEmptyBrandState() {
+      const months = {};
+      for (let m = 1; m <= 12; m++) {
+        const mKey = String(m).padStart(2, '0');
+        months[mKey] = DEFAULT_ANNUAL_SLOTS.map(s => ({ ...s }));
+      }
       return {
         productCatalog: {},
         salesRecords: {},
         outboundRecords: {},
         poRecords: {},
-        nonDeliveries: {},
-        rebates: { monthly: {}, quarterly: {} },
         adRecords: {},
-        adBudgets: { monthly: {}, campaignDaily: {} },
-        adBoostLogs: [],
         keywordRecords: {},
+        adBudgets: {
+          monthly: {},
+          campaignDaily: {}
+        },
+        adBoostLogs: [],
         manualKeywords: [],
-        annualAd: { totalBudget: 0, months: buildDefaultAnnualPlan() },
+        rebates: {
+          monthly: {},
+          quarterly: {}
+        },
         promotions: [],
+        nonDeliveries: {},
+        annualAd: {
+          totalBudget: 0,
+          months
+        },
         shipmentRows: [],
+        shipmentAliases: {},
         shipmentMail: {
           to: '',
           cc: '',
-          subject: '[제이월드산업/퍼핑] 쿠팡 로켓배송 발주서 전달 ({집하예정일} 입고)',
-          body: '안녕하세요, 제이월드산업 이커머스팀 이은채입니다.\n\n쿠팡 로켓배송 발주서 전달드립니다.\n- 집하예정일: {집하예정일}\n- 총 품목/박스수량: {품목수}건 / {총수량}박스\n\n확인 부탁드립니다. 감사합니다.',
-          autoSendOnUpload: false,
+          subject: DEFAULT_SHIPMENT_MAIL_SUBJECT,
+          body: DEFAULT_SHIPMENT_MAIL_BODY,
           webhookUrl: '',
+          autoSendOnUpload: false,
           logs: []
         }
       };
@@ -469,30 +486,25 @@
         meta: {
           adminEmail: '',
           adminPassword: 'eunchae2027',
-          updatedAt: null
+          updatedAt: ''
         },
         unmatchedProducts: {},
         brands: {
-          pupping: createBrandEmptyData(),
-          alzip: createBrandEmptyData()
+          alzip: createEmptyBrandState(),
+          pupping: createEmptyBrandState()
         }
       };
     }
 
     let appState = createInitialState();
 
-    const nowDate = new Date();
-    const defaultYm = `${nowDate.getFullYear()}-${String(nowDate.getMonth() + 1).padStart(2, '0')}`;
-
     const ui = {
       brand: 'pupping',
       route: 'calendar',
-      isAdmin: false,
-      navOpen: { sales: true, ads: true },
+      isAdmin: true,
       selectedMonth: defaultYm,
       adScope: 'all',
       calendarMode: 'daily',
-      uploadTab: 'upload',
       dailyChartMetric: 'sales',
       dailyTableMode: 'daily',
       prodSort: 'sales_desc',
@@ -517,27 +529,34 @@
       poExpectedDate: '',
       rebatePeriodType: 'monthly',
       rebatePeriodKey: defaultYm,
-      promoFilterType: 'all',
-      promoSelectedSeries: '',
       selectedCampaign: '',
       selectedKwGroup: '',
       kwRuleMinRoas: 400,
       kwRuleMaxCpc: 450,
       kwRuleMinConv: 2,
       selectedKeywords: new Set(),
-      simIncreaseMap: {},
-      simCutMap: {},
-      simAssumptionDays: 14
+      promoFilterType: 'all',
+      promoSelectedSeries: '',
+      shipmentFilterDueDate: 'ALL',
+      uploadTab: 'upload',
+      navOpen: {
+        sales: true,
+        ads: true
+      }
     };
 
     const chartInstances = {};
+    let fbApp = null;
+    let auth = null;
+    let db = null;
+    let cloudDocRef = null;
+    let isApplyingRemote = false;
 
     // =========================================================================
-    // 2. FORMATTING & PARSING HELPERS
+    // 2. FORMATTING, DATE NORMALIZATION & DOM HELPERS
     // =========================================================================
-    function esc(val) {
-      if (val === null || val === undefined) return '';
-      return String(val)
+    function esc(str) {
+      return String(str ?? '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
@@ -545,317 +564,335 @@
         .replace(/'/g, '&#39;');
     }
 
-    function fmtNum(val) {
-      if (val === null || val === undefined || Number.isNaN(val)) return '미집계';
-      return Math.round(Number(val)).toLocaleString('ko-KR');
+    function escJsAttr(str) {
+      return String(str ?? '')
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/"/g, '&quot;')
+        .replace(/\r/g, '')
+        .replace(/\n/g, ' ');
     }
 
-    function fmtWon(val) {
-      if (val === null || val === undefined || Number.isNaN(val)) return '미집계';
-      return `${Math.round(Number(val)).toLocaleString('ko-KR')}원`;
-    }
-
-    function fmtQty(val) {
-      if (val === null || val === undefined || Number.isNaN(val)) return '미집계';
-      return `${Math.round(Number(val)).toLocaleString('ko-KR')}개`;
-    }
-
-    function fmtPeople(val) {
-      if (val === null || val === undefined || Number.isNaN(val)) return '미집계';
-      return `${Math.round(Number(val)).toLocaleString('ko-KR')}명`;
-    }
-
-    function fmtPct(val, digits = 1) {
-      if (val === null || val === undefined || Number.isNaN(val)) return '미집계';
-      return `${Number(val).toFixed(digits)}%`;
-    }
-
-    function parseNumber(raw) {
-      if (raw === null || raw === undefined || raw === '') return 0;
-      if (typeof raw === 'number') return Number.isFinite(raw) ? raw : 0;
-      const cleaned = String(raw).replace(/[,원개명%\s]/g, '').trim();
-      if (!cleaned || cleaned === '-') return 0;
-      const num = Number(cleaned);
+    function parseNumber(val) {
+      if (val === null || val === undefined || val === '') return 0;
+      if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+      const cleaned = String(val).replace(/[^0-9.-]/g, '');
+      const num = parseFloat(cleaned);
       return Number.isFinite(num) ? num : 0;
     }
 
-    function normalizeDate(raw) {
-      if (raw === null || raw === undefined || raw === '') return '';
-      if (typeof raw === 'number' && raw > 20000 && raw < 80000) {
-        const utcDays = Math.floor(raw - 25569);
-        const d = new Date(utcDays * 86400 * 1000);
-        if (!Number.isNaN(d.getTime())) {
-          return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}-${String(d.getUTCDate()).padStart(2, '0')}`;
+    function normalizeDate(val) {
+      if (val === null || val === undefined || val === '') return '';
+      if (val instanceof Date && !isNaN(val.getTime())) {
+        return val.toISOString().slice(0, 10);
+      }
+      if (typeof val === 'number' && val > 25000 && val < 80000) {
+        const utcMs = Math.round((Math.floor(val) - 25569) * 86400 * 1000);
+        const d = new Date(utcMs);
+        if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+      }
+      const s = String(val).trim();
+      if (!s) return '';
+      if (/^\d{5}(\.\d+)?$/.test(s)) {
+        const serial = Number(s);
+        if (serial > 25000 && serial < 80000) {
+          const utcMs = Math.round((Math.floor(serial) - 25569) * 86400 * 1000);
+          const d = new Date(utcMs);
+          if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
         }
       }
-      const s = String(raw).trim();
-      const m = s.match(/(\d{4})[-./년\s]+(\d{1,2})[-./월\s]+(\d{1,2})/);
-      if (m) return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
-      const m8 = s.match(/^(\d{4})(\d{2})(\d{2})$/);
-      if (m8) return `${m8[1]}-${m8[2]}-${m8[3]}`;
+      const mIso = s.match(/(20\d{2})[-./](\d{1,2})[-./](\d{1,2})/);
+      if (mIso) {
+        return `${mIso[1]}-${String(Number(mIso[2])).padStart(2, '0')}-${String(Number(mIso[3])).padStart(2, '0')}`;
+      }
+      const mKr = s.match(/(20\d{2})\s*년\s*(\d{1,2})\s*월\s*(\d{1,2})\s*일/);
+      if (mKr) {
+        return `${mKr[1]}-${String(Number(mKr[2])).padStart(2, '0')}-${String(Number(mKr[3])).padStart(2, '0')}`;
+      }
+      const mCompact = s.match(/\b(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\b/);
+      if (mCompact) {
+        return `${mCompact[1]}-${mCompact[2]}-${mCompact[3]}`;
+      }
       return '';
     }
 
-    function showToast(msg, type = 'info') {
-      const container = document.getElementById('toast-container');
-      if (!container) return;
-      const colors = {
-        info: 'bg-slate-900 text-white border-slate-800',
-        success: 'bg-emerald-600 text-white border-emerald-700',
-        warn: 'bg-amber-600 text-white border-amber-700',
-        error: 'bg-rose-600 text-white border-rose-700'
-      };
-      const el = document.createElement('div');
-      el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs font-bold flex items-center gap-2 transition-all duration-200 ${colors[type] || colors.info}`;
-      el.textContent = msg;
-      container.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = '0';
-        setTimeout(() => el.remove(), 250);
-      }, 3200);
+    function fmtNum(v) {
+      if (v === null || v === undefined || Number.isNaN(v)) return '미집계';
+      return Math.round(Number(v)).toLocaleString('ko-KR');
     }
 
-    function renderProductCell(brandData, code) {
-      const p = brandData.productCatalog[code] || { code, sku: code, name: code, origName: '', option: '', isBundle: false };
-      const sameNameCount = Object.values(brandData.productCatalog).filter(x => x.name === p.name).length;
-      const displayName = sameNameCount > 1 ? `${p.name} [SKU: ${p.sku || p.code}]` : p.name;
-      const bundleBadge = p.isBundle
-        ? '<span class="inline-block px-1.5 py-0.2 rounded bg-purple-50 text-purple-700 border border-purple-200 text-[10px] font-bold mr-1">묶음</span>'
-        : '<span class="inline-block px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold mr-1">단품</span>';
-      const subLine = [p.origName, p.option].filter(Boolean).join(' · ') || `상품번호: ${p.code}`;
+    function fmtWon(v) {
+      if (v === null || v === undefined || Number.isNaN(v)) return '미집계';
+      return `${Math.round(Number(v)).toLocaleString('ko-KR')}원`;
+    }
+
+    function fmtQty(v) {
+      if (v === null || v === undefined || Number.isNaN(v)) return '미집계';
+      return `${Math.round(Number(v)).toLocaleString('ko-KR')}개`;
+    }
+
+    function fmtPeople(v) {
+      if (v === null || v === undefined || Number.isNaN(v)) return '미집계';
+      return `${Math.round(Number(v)).toLocaleString('ko-KR')}명`;
+    }
+
+    function fmtPct(v) {
+      if (v === null || v === undefined || Number.isNaN(v)) return '미집계';
+      return `${Number(v).toFixed(1)}%`;
+    }
+
+    function renderProductCell(bData, code) {
+      const p = bData.productCatalog[code];
+      if (!p) return `<span class="font-mono text-slate-600">${esc(code)}</span>`;
       return `
-        <div class="text-left">
-          <div class="font-bold text-slate-800 text-xs leading-snug">${esc(displayName)}</div>
-          <div class="text-[11px] text-slate-400 mt-0.5 leading-tight">${bundleBadge}${esc(subLine)}</div>
+        <div class="leading-snug">
+          <div class="font-bold text-slate-900 flex items-center gap-1.5">
+            <span>${esc(p.name)}</span>
+            ${p.isBundle ? `<span class="px-1.5 py-0.2 rounded bg-indigo-50 text-indigo-600 text-[10px] font-bold">묶음</span>` : ''}
+          </div>
+          <div class="text-[11px] text-slate-400">
+            ${p.option ? `${esc(p.option)} · ` : ''}<span class="font-mono">${esc(p.code)}</span>
+          </div>
         </div>
       `;
     }
 
-    // =========================================================================
-    // 3. LOCAL STORAGE & FIREBASE REAL-TIME SYNC
-    // =========================================================================
-    let db = null;
-    let auth = null;
-    let sharedDocRef = null;
+    function isValidShipmentRow(r) {
+      if (!r || typeof r !== 'object') return false;
+      const badLabels = new Set(['주소', '수량', '유형', '운송장/차량번호', '상품바코드', '바코드', '합계', '총계']);
+      const cName = String(r.centerName || '').trim();
+      const iName = String(r.itemName || '').trim();
+      if (badLabels.has(cName) || badLabels.has(iName)) return false;
+      if (/^\d{8,14}$/.test(iName)) return false;
+      return true;
+    }
 
+    window.openModal = function (id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      if (window.lucide) window.lucide.createIcons();
+    };
+
+    window.closeModal = function (id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    };
+
+    function showToast(msg, type = 'info') {
+      const box = document.getElementById('toast-container');
+      if (!box) return;
+      const styles = {
+        success: 'bg-slate-900 text-white border-emerald-500',
+        warn: 'bg-amber-950 text-amber-100 border-amber-500',
+        error: 'bg-rose-950 text-rose-100 border-rose-500',
+        info: 'bg-slate-900 text-white border-blue-500'
+      };
+      const div = document.createElement('div');
+      div.className = `pointer-events-auto px-4 py-2.5 rounded-xl border-l-4 shadow-lg text-xs font-bold max-w-sm transition-opacity duration-300 ${styles[type] || styles.info}`;
+      div.textContent = msg;
+      box.appendChild(div);
+      setTimeout(() => {
+        div.style.opacity = '0';
+        setTimeout(() => div.remove(), 300);
+      }, 3600);
+    }
+
+    // =========================================================================
+    // 3. LOCAL STORAGE & CLOUD SYNC ENGINE
+    // =========================================================================
     function mergeBrandData(target, src) {
-      if (!src) return target;
-      Object.assign(target.productCatalog, src.productCatalog || {});
-      Object.assign(target.salesRecords, src.salesRecords || {});
-      Object.assign(target.outboundRecords, src.outboundRecords || {});
-      Object.assign(target.poRecords, src.poRecords || {});
-      Object.assign(target.nonDeliveries, src.nonDeliveries || {});
-      if (src.rebates) {
-        target.rebates.monthly = Object.assign({}, src.rebates.monthly || {});
-        target.rebates.quarterly = Object.assign({}, src.rebates.quarterly || {});
-      }
-      Object.assign(target.adRecords, src.adRecords || {});
+      if (!src || typeof src !== 'object') return target;
+      if (src.productCatalog) Object.assign(target.productCatalog, src.productCatalog);
+      if (src.salesRecords) Object.assign(target.salesRecords, src.salesRecords);
+      if (src.outboundRecords) Object.assign(target.outboundRecords, src.outboundRecords);
+      if (src.poRecords) Object.assign(target.poRecords, src.poRecords);
+      if (src.adRecords) Object.assign(target.adRecords, src.adRecords);
+      if (src.keywordRecords) Object.assign(target.keywordRecords, src.keywordRecords);
       if (src.adBudgets) {
-        target.adBudgets.monthly = Object.assign({}, src.adBudgets.monthly || {});
-        target.adBudgets.campaignDaily = Object.assign({}, src.adBudgets.campaignDaily || {});
+        if (src.adBudgets.monthly) Object.assign(target.adBudgets.monthly, src.adBudgets.monthly);
+        if (src.adBudgets.campaignDaily) Object.assign(target.adBudgets.campaignDaily, src.adBudgets.campaignDaily);
       }
       if (Array.isArray(src.adBoostLogs)) target.adBoostLogs = src.adBoostLogs;
-      Object.assign(target.keywordRecords, src.keywordRecords || {});
       if (Array.isArray(src.manualKeywords)) target.manualKeywords = src.manualKeywords;
+      if (src.rebates) {
+        if (src.rebates.monthly) Object.assign(target.rebates.monthly, src.rebates.monthly);
+        if (src.rebates.quarterly) Object.assign(target.rebates.quarterly, src.rebates.quarterly);
+      }
+      if (Array.isArray(src.promotions)) target.promotions = src.promotions;
+      if (src.nonDeliveries) Object.assign(target.nonDeliveries, src.nonDeliveries);
       if (src.annualAd) {
-        target.annualAd.totalBudget = src.annualAd.totalBudget || 0;
+        if (typeof src.annualAd.totalBudget === 'number') target.annualAd.totalBudget = src.annualAd.totalBudget;
         if (src.annualAd.months) {
-          for (const mKey of Object.keys(target.annualAd.months)) {
-            if (Array.isArray(src.annualAd.months[mKey])) {
-              target.annualAd.months[mKey] = src.annualAd.months[mKey];
-            }
+          for (let m = 1; m <= 12; m++) {
+            const k = String(m).padStart(2, '0');
+            if (Array.isArray(src.annualAd.months[k])) target.annualAd.months[k] = src.annualAd.months[k];
           }
         }
       }
-      if (Array.isArray(src.promotions)) target.promotions = src.promotions;
-      if (Array.isArray(src.shipmentRows)) target.shipmentRows = src.shipmentRows;
-      if (src.shipmentMail) {
+      if (Array.isArray(src.shipmentRows)) {
+        target.shipmentRows = src.shipmentRows.filter(isValidShipmentRow);
+      }
+      if (src.shipmentAliases && typeof src.shipmentAliases === 'object') {
+        target.shipmentAliases = Object.assign({}, target.shipmentAliases, src.shipmentAliases);
+      }
+      if (src.shipmentMail && typeof src.shipmentMail === 'object') {
         target.shipmentMail = Object.assign({}, target.shipmentMail, src.shipmentMail);
+        if (!Array.isArray(target.shipmentMail.logs)) target.shipmentMail.logs = [];
       }
       return target;
-    }
-
-    function mergeWithDefaults(base, incoming) {
-      if (!incoming || typeof incoming !== 'object') return base;
-      if (incoming.meta) base.meta = Object.assign({}, base.meta, incoming.meta);
-      if (incoming.unmatchedProducts) base.unmatchedProducts = Object.assign({}, incoming.unmatchedProducts);
-      if (incoming.brands) {
-        mergeBrandData(base.brands.pupping, incoming.brands.pupping);
-        mergeBrandData(base.brands.alzip, incoming.brands.alzip);
-      }
-      return base;
     }
 
     function loadLocalState() {
       try {
         const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
-        if (raw) {
-          appState = mergeWithDefaults(createInitialState(), JSON.parse(raw));
-        }
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (!parsed || typeof parsed !== 'object') return;
+        if (parsed.meta) Object.assign(appState.meta, parsed.meta);
+        if (parsed.unmatchedProducts) appState.unmatchedProducts = parsed.unmatchedProducts;
+        if (parsed.brands?.alzip) mergeBrandData(appState.brands.alzip, parsed.brands.alzip);
+        if (parsed.brands?.pupping) mergeBrandData(appState.brands.pupping, parsed.brands.pupping);
       } catch (e) {
-        console.error('Local load failed:', e);
+        console.warn('Local state load skipped:', e);
       }
     }
 
-    function persistLocalState() {
+    function saveLocalState() {
       try {
+        appState.meta.updatedAt = new Date().toISOString();
         localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(appState));
       } catch (e) {
-        console.error('Local save failed:', e);
+        console.warn('Local state save warning:', e);
       }
     }
 
-    function updateSyncBadge(connected, label) {
+    function updateSyncPill(mode, text) {
       const dot = document.getElementById('sync-status-dot');
-      const text = document.getElementById('sync-status-text');
-      const settingsBadge = document.getElementById('settings-fb-badge');
-      if (dot) dot.className = `w-2 h-2 rounded-full ${connected ? 'bg-emerald-500' : 'bg-amber-400'}`;
-      if (text) text.textContent = label;
-      if (settingsBadge) {
-        settingsBadge.textContent = connected ? '실시간 연결됨' : '미연결';
-        settingsBadge.className = `text-[11px] font-bold px-2 py-0.5 rounded ${connected ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-600'}`;
+      const txt = document.getElementById('sync-status-text');
+      if (dot) {
+        dot.className = `w-2 h-2 rounded-full ${mode === 'cloud' ? 'bg-emerald-500' : (mode === 'error' ? 'bg-rose-500' : 'bg-amber-400')}`;
       }
+      if (txt) txt.textContent = text;
     }
 
     function parseFirebaseConfigInput(raw) {
-      if (!raw || !raw.trim()) return null;
-      const trimmed = raw.trim();
+      if (!raw) return null;
       try {
-        return JSON.parse(trimmed);
+        return JSON.parse(raw);
       } catch (_) {
-        const start = trimmed.indexOf('{');
-        const end = trimmed.lastIndexOf('}');
-        if (start >= 0 && end > start) {
-          const objStr = trimmed.slice(start, end + 1);
-          const jsonified = objStr
-            .replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":')
-            .replace(/'/g, '"');
+        try {
+          const objMatch = raw.match(/\{[\s\S]*\}/);
+          if (!objMatch) return null;
+          const jsonified = objMatch[0].replace(/([{,]\s*)([a-zA-Z0-9_]+)\s*:/g, '$1"$2":');
           return JSON.parse(jsonified);
+        } catch (e) {
+          return null;
         }
       }
+    }
+
+    function getActiveFirebaseConfig() {
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        return parseFirebaseConfigInput(__firebase_config);
+      }
+      const saved = localStorage.getItem(CUSTOM_FB_CFG_KEY);
+      if (saved) return parseFirebaseConfigInput(saved);
       return null;
     }
 
-    async function saveCloudState(toastMsg = '') {
-      appState.meta.updatedAt = new Date().toISOString();
-      persistLocalState();
-      if (sharedDocRef && auth && auth.currentUser) {
-        try {
-          await setDoc(sharedDocRef, { payload: JSON.stringify(appState), updatedAt: appState.meta.updatedAt });
-          updateSyncBadge(true, '실시간 동기화됨');
-        } catch (err) {
-          console.error('Firestore write error:', err);
-          showToast('클라우드 동기화 저장 중 오류가 발생했습니다. 로컬에는 저장되었습니다.', 'warn');
-        }
-      }
-      if (toastMsg) showToast(toastMsg, 'success');
-    }
-
     async function initCloudSync() {
-      let fbConfig = null;
-      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-        try { fbConfig = JSON.parse(__firebase_config); } catch (_) {}
-      }
-      if (!fbConfig) {
-        const savedCfg = localStorage.getItem(CUSTOM_FB_CFG_KEY);
-        if (savedCfg) {
-          try { fbConfig = JSON.parse(savedCfg); } catch (_) {}
-        }
-      }
-      if (!fbConfig && EMBEDDED_FIREBASE_CONFIG && EMBEDDED_FIREBASE_CONFIG.apiKey) {
-        fbConfig = EMBEDDED_FIREBASE_CONFIG;
-      }
-
-      if (!fbConfig || !fbConfig.apiKey) {
-        updateSyncBadge(false, '로컬 저장 모드');
-        renderApp();
+      const cfg = getActiveFirebaseConfig();
+      if (!cfg || !cfg.apiKey) {
+        updateSyncPill('local', '로컬 저장 모드');
         return;
       }
-
       try {
-        const fbApp = initializeApp(fbConfig);
+        fbApp = initializeApp(cfg);
         auth = getAuth(fbApp);
         db = getFirestore(fbApp);
 
         if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
           await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
+        } else if (!auth.currentUser) {
           await signInAnonymously(auth);
         }
 
-        onAuthStateChanged(auth, (user) => {
-          if (!user) return;
-          const isViewQuery = new URLSearchParams(window.location.search).get('mode') === 'view';
-          if (!isViewQuery && user.email && appState.meta.adminEmail && user.email.toLowerCase() === appState.meta.adminEmail.toLowerCase()) {
-            localStorage.setItem(ADMIN_SESSION_KEY, '1');
-            applyAdminState(true);
-          }
+        cloudDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'ops_dashboard', 'shared_state');
+        updateSyncPill('cloud', '실시간 동기화');
 
-          sharedDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'coupang_ops_v4', 'shared_dashboard');
-          onSnapshot(
-            sharedDocRef,
-            (snap) => {
-              updateSyncBadge(true, '실시간 동기화됨');
-              if (snap.exists() && snap.data().payload) {
-                try {
-                  const remoteObj = JSON.parse(snap.data().payload);
-                  appState = mergeWithDefaults(createInitialState(), remoteObj);
-                  persistLocalState();
-                  syncAvailableMonth();
-                  renderApp();
-                } catch (e) {
-                  console.error('Snapshot parse error:', e);
-                }
-              } else if (ui.isAdmin) {
-                saveCloudState();
-              }
-            },
-            (err) => {
-              console.error('Firestore snapshot error:', err);
-              updateSyncBadge(false, '클라우드 연결 대기');
+        onSnapshot(cloudDocRef, (snap) => {
+          if (!snap.exists()) return;
+          const remote = snap.data();
+          if (!remote) return;
+          isApplyingRemote = true;
+          try {
+            if (remote.meta) Object.assign(appState.meta, remote.meta);
+            if (remote.unmatchedProducts) appState.unmatchedProducts = remote.unmatchedProducts;
+            if (remote.brands?.alzip) {
+              appState.brands.alzip = createEmptyBrandState();
+              mergeBrandData(appState.brands.alzip, remote.brands.alzip);
             }
-          );
+            if (remote.brands?.pupping) {
+              appState.brands.pupping = createEmptyBrandState();
+              mergeBrandData(appState.brands.pupping, remote.brands.pupping);
+            }
+            saveLocalState();
+            syncAvailableMonth();
+            applyAdminState(ui.isAdmin);
+            renderApp();
+          } finally {
+            isApplyingRemote = false;
+          }
+        }, (err) => {
+          console.warn('Firestore snapshot warning:', err);
+          updateSyncPill('local', '로컬 저장 모드');
         });
-      } catch (err) {
-        console.error('Firebase init error:', err);
-        updateSyncBadge(false, '로컬 저장 모드');
+      } catch (e) {
+        console.warn('Cloud init fallback to local:', e);
+        updateSyncPill('local', '로컬 저장 모드');
       }
-      renderApp();
     }
 
-    // =========================================================================
-    // 4. AUTHENTICATION, SESSION PERSISTENCE & VIEWER PROTECTION
-    // =========================================================================
-    function clearViewModeUrlParam() {
-      try {
-        const url = new URL(window.location.href);
-        if (url.searchParams.has('mode')) {
-          url.searchParams.delete('mode');
-          window.history.replaceState({}, '', url.toString());
+    async function saveCloudState(toastMsg = '') {
+      saveLocalState();
+      if (cloudDocRef && auth?.currentUser && !isApplyingRemote) {
+        try {
+          await setDoc(cloudDocRef, JSON.parse(JSON.stringify(appState)));
+          updateSyncPill('cloud', '실시간 저장됨');
+        } catch (e) {
+          console.warn('Cloud save fallback:', e);
         }
-      } catch (_) {}
+      }
+      if (toastMsg) showToast(toastMsg, 'success');
     }
 
+    // =========================================================================
+    // 4. ADMIN AUTH, VIEWER PROTECTION & SHIPMENT AUTO-MAIL HANDLERS
+    // =========================================================================
     function applyAdminState(isAdmin) {
       ui.isAdmin = Boolean(isAdmin);
       document.body.classList.toggle('viewer-protected', !ui.isAdmin);
 
-      const toggleBtn = (id, show, flex = false) => {
+      const showFlex = (id, visible) => {
         const el = document.getElementById(id);
         if (!el) return;
-        el.classList.toggle('hidden', !show);
-        if (flex) el.classList.toggle('flex', show);
+        el.classList.toggle('hidden', !visible);
+        el.classList.toggle('flex', visible);
       };
 
-      const unmatchedCnt = Object.keys(appState.unmatchedProducts || {}).length;
-      toggleBtn('btn-header-upload', ui.isAdmin, true);
-      toggleBtn('btn-header-unmatched', ui.isAdmin && unmatchedCnt > 0, true);
-      toggleBtn('btn-header-admin-settings', ui.isAdmin, false);
-      toggleBtn('btn-header-admin-lock', ui.isAdmin, true);
-      toggleBtn('btn-header-admin-login', !ui.isAdmin, true);
+      const unmatchedCount = Object.keys(appState.unmatchedProducts || {}).length;
+      const cntEl = document.getElementById('header-unmatched-count');
+      if (cntEl) cntEl.textContent = String(unmatchedCount);
 
-      const headerUnmatchedEl = document.getElementById('header-unmatched-count');
-      if (headerUnmatchedEl) headerUnmatchedEl.textContent = String(unmatchedCnt);
+      showFlex('btn-header-upload', ui.isAdmin);
+      showFlex('btn-header-unmatched', ui.isAdmin && unmatchedCount > 0);
+      showFlex('btn-header-admin-settings', ui.isAdmin);
+      showFlex('btn-header-admin-lock', ui.isAdmin);
+      showFlex('btn-header-admin-login', !ui.isAdmin);
 
       const modeTag = document.getElementById('sidebar-mode-tag');
       if (modeTag) {
@@ -871,47 +908,26 @@
         if (!ui.isAdmin) e.preventDefault();
       });
       document.addEventListener('copy', (e) => {
-        if (!ui.isAdmin && !e.target.closest('input, textarea')) e.preventDefault();
-      });
-      document.addEventListener('cut', (e) => {
-        if (!ui.isAdmin && !e.target.closest('input, textarea')) e.preventDefault();
+        if (!ui.isAdmin) {
+          const tag = (e.target?.tagName || '').toUpperCase();
+          if (tag !== 'INPUT' && tag !== 'TEXTAREA') e.preventDefault();
+        }
       });
       document.addEventListener('keydown', (e) => {
         if (ui.isAdmin) return;
-        const isInput = Boolean(e.target && e.target.closest('input, textarea, select'));
-        const key = (e.key || '').toLowerCase();
-        if (e.key === 'F12') {
-          e.preventDefault();
-          return;
-        }
-        if ((e.ctrlKey || e.metaKey) && ['u', 's', 'p'].includes(key)) {
-          e.preventDefault();
-          return;
-        }
-        if ((e.ctrlKey || e.metaKey) && e.shiftKey && ['i', 'j', 'c'].includes(key)) {
-          e.preventDefault();
-          return;
-        }
-        if (!isInput && (e.ctrlKey || e.metaKey) && ['c', 'a', 'x'].includes(key)) {
-          e.preventDefault();
+        const k = (e.key || '').toLowerCase();
+        if ((e.ctrlKey || e.metaKey) && ['c', 'x', 's', 'p', 'u', 'a'].includes(k)) {
+          const tag = (e.target?.tagName || '').toUpperCase();
+          if (tag !== 'INPUT' && tag !== 'TEXTAREA') e.preventDefault();
         }
       });
     }
 
-    function openModal(id) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.classList.remove('hidden');
-      el.classList.add('flex');
-      if (window.lucide) window.lucide.createIcons();
-    }
-
-    function closeModal(id) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.classList.add('hidden');
-      el.classList.remove('flex');
-    }
+    window.openAdminLoginModal = function () {
+      const pwInput = document.getElementById('admin-pw-input');
+      if (pwInput) pwInput.value = '';
+      openModal('modal-admin-login');
+    };
 
     function triggerWhoAreYouPopup() {
       openModal('modal-who-are-you');
@@ -923,45 +939,11 @@
       }
     }
 
-    window.openAdminLoginModal = function () {
-      const helpBox = document.getElementById('google-auth-help-box');
-      if (helpBox) {
-        helpBox.classList.add('hidden');
-        helpBox.innerHTML = '';
-      }
-      const pwInput = document.getElementById('admin-pw-input');
-      if (pwInput) pwInput.value = '';
-      const hint = document.getElementById('admin-pw-hint');
-      if (hint) {
-        hint.innerHTML = appState.meta.adminPassword === 'eunchae2027'
-          ? '초기 기본 비밀번호: <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-700 font-semibold">eunchae2027</code> (로그인 후 변경 가능)'
-          : '변경된 관리자 비밀번호가 적용되어 있습니다.';
-      }
-      openModal('modal-admin-login');
-    };
-
-    window.closeModal = closeModal;
-
-    window.handlePasswordLogin = function (e) {
-      e.preventDefault();
-      const pw = (document.getElementById('admin-pw-input')?.value || '').trim();
-      if (pw && pw === appState.meta.adminPassword) {
-        localStorage.setItem(ADMIN_SESSION_KEY, '1');
-        clearViewModeUrlParam();
-        applyAdminState(true);
-        closeModal('modal-admin-login');
-        renderApp();
-        showToast('관리자 모드로 로그인되었습니다.', 'success');
-      } else {
-        triggerWhoAreYouPopup();
-      }
-    };
-
     window.handleGoogleLogin = async function () {
-      const helpBox = document.getElementById('google-auth-help-box');
       if (!auth) {
+        const helpBox = document.getElementById('google-auth-help-box');
         if (helpBox) {
-          helpBox.innerHTML = '클라우드 인증 모듈이 초기화되지 않았습니다. 아래 <strong>관리자 비밀번호</strong>로 즉시 로그인하실 수 있습니다.';
+          helpBox.innerHTML = '현재 로컬 모드입니다. 아래 관리자 비밀번호를 입력하시거나 [관리자 설정]에서 Firebase 설정을 연결해 주세요.';
           helpBox.classList.remove('hidden');
         }
         return;
@@ -969,44 +951,253 @@
       try {
         const provider = new GoogleAuthProvider();
         provider.setCustomParameters({ prompt: 'select_account' });
-        const cred = await signInWithPopup(auth, provider);
-        const email = (cred.user?.email || '').toLowerCase();
-        if (!appState.meta.adminEmail) {
-          appState.meta.adminEmail = email;
+        const result = await signInWithPopup(auth, provider);
+        const email = (result.user?.email || '').trim().toLowerCase();
+        const allowedEmail = (appState.meta.adminEmail || '').trim().toLowerCase();
+
+        if (!allowedEmail || email === allowedEmail) {
+          if (!allowedEmail && email) {
+            appState.meta.adminEmail = email;
+          }
           localStorage.setItem(ADMIN_SESSION_KEY, '1');
-          clearViewModeUrlParam();
           applyAdminState(true);
           closeModal('modal-admin-login');
-          await saveCloudState(`관리자 Google 계정(${email})이 등록 및 인증되었습니다.`);
+          await saveCloudState(`관리자 계정(${email})으로 인증되었습니다.`);
           renderApp();
-        } else if (email === appState.meta.adminEmail.toLowerCase()) {
-          localStorage.setItem(ADMIN_SESSION_KEY, '1');
-          clearViewModeUrlParam();
-          applyAdminState(true);
-          closeModal('modal-admin-login');
-          renderApp();
-          showToast('Google 관리자 계정으로 로그인되었습니다.', 'success');
         } else {
+          await signOut(auth);
           await signInAnonymously(auth);
           triggerWhoAreYouPopup();
         }
       } catch (err) {
         console.error('Google login error:', err);
-        const code = err?.code || '';
+        const helpBox = document.getElementById('google-auth-help-box');
         if (helpBox) {
-          helpBox.innerHTML = `
-            <div class="font-bold text-amber-950">Google 로그인 인증 안내 (${esc(code || '차단됨')})</div>
-            <div>1. Firebase 콘솔 → <strong>Authentication → 로그인 방법</strong>에서 <strong>Google</strong>을 사용 설정해 주세요.</div>
-            <div>2. <strong>Authentication → 설정 → 승인된 도메인</strong>에 <code class="bg-amber-100 px-1 rounded font-bold">${esc(window.location.hostname || 'eclee7299.github.io')}</code>를 추가해 주세요.</div>
-            <div class="pt-1 text-slate-700">※ 설정 전에도 아래 <strong>관리자 비밀번호</strong>를 입력하시면 바로 로그인됩니다.</div>
-          `;
+          helpBox.innerHTML = `Google 로그인 안내 (${esc(err?.code || 'auth-error')}): Firebase 콘솔에서 현재 도메인(${esc(window.location.hostname)})을 승인된 도메인에 추가하거나, 아래 관리자 비밀번호로 즉시 로그인해 주세요.`;
           helpBox.classList.remove('hidden');
         }
       }
     };
 
+    window.handlePasswordLogin = function (e) {
+      e.preventDefault();
+      const inputPw = (document.getElementById('admin-pw-input')?.value || '').trim();
+      const expectedPw = (appState.meta.adminPassword || 'eunchae2027').trim();
+      if (inputPw === expectedPw) {
+        localStorage.setItem(ADMIN_SESSION_KEY, '1');
+        applyAdminState(true);
+        closeModal('modal-admin-login');
+        renderApp();
+        showToast('관리자 편집 모드가 활성화되었습니다.', 'success');
+      } else {
+        triggerWhoAreYouPopup();
+      }
+    };
+
+    window.openShipmentMailModal = function () {
+      if (!ui.isAdmin) return;
+      const bData = appState.brands.pupping;
+      const mail = bData.shipmentMail;
+      const logs = mail.logs || [];
+      const rows = getFilteredShipmentRows(bData).map(item => item.r);
+      const preview = buildRenderedShipmentEmail(bData, rows);
+      const title = document.getElementById('modal-detail-title');
+      const body = document.getElementById('modal-detail-body');
+      if (!title || !body) return;
+      title.textContent = '퍼핑 발주서 영구 무인 자동 메일 설정 · 발송 이력';
+
+      body.innerHTML = `
+        <div class="space-y-4 text-xs">
+          <form onsubmit="saveShipmentMailConfig(event)" class="space-y-3">
+            <div class="p-4 rounded-xl bg-blue-50/80 border border-blue-200 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="font-extrabold text-slate-900">1단계 · Google Apps Script 영구 무인 자동발송 URL 연결</div>
+                  <div class="text-[11px] text-slate-600 mt-0.5">script.google.com에 아래 코드를 1회 배포한 뒤 발급된 웹 앱 URL을 붙여넣으세요.</div>
+                </div>
+                <button type="button" onclick="copyAppsScriptCode()" class="px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-blue-700 text-white text-[11px] font-bold shrink-0">
+                  Apps Script 코드 복사
+                </button>
+              </div>
+              <input id="sm-webhook" type="url" value="${esc(mail.webhookUrl || '')}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-lg border border-blue-300 font-mono text-[11px] bg-white" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">수신자 이메일 (To)</label>
+                <input id="sm-to" type="text" value="${esc(mail.to || '')}" placeholder="강태영, 안봄, 이병현, 정현주 이메일 (쉼표 구분)" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">참조 이메일 (CC)</label>
+                <input id="sm-cc" type="text" value="${esc(mail.cc || '')}" placeholder="cc@pupping.co.kr" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="font-bold text-slate-700">메일 제목 템플릿 (치환: {발주서날짜}, {출고요청일})</label>
+                <button type="button" onclick="resetShipmentMailTemplate()" class="text-[11px] font-bold text-[#2563EB] hover:underline">이커머스팀 기본 양식 불러오기</button>
+              </div>
+              <input id="sm-subject" type="text" value="${esc(mail.subject || DEFAULT_SHIPMENT_MAIL_SUBJECT)}" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">메일 본문 템플릿 (출고 요청일은 발주서 날짜 2일 전 · 주말 시 금요일 자동 계산)</label>
+              <textarea id="sm-body" rows="7" class="w-full px-3 py-2 rounded-lg border border-slate-300 leading-relaxed">${esc(mail.body || DEFAULT_SHIPMENT_MAIL_BODY)}</textarea>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="font-extrabold text-slate-800">발송 메일 실시간 미리보기</span>
+                <span class="text-[11px] font-bold text-[#2563EB]">기준일 ${esc(preview.dates.dueFullKr)}(${esc(preview.dates.dueDow)}) → 출고 요청일 ${esc(preview.dates.shipMonthDayKr)}(${esc(preview.dates.shipDow)})</span>
+              </div>
+              <div class="text-[11px] font-bold text-slate-900 pt-1">제목: ${esc(preview.subject)}</div>
+              <pre class="text-[11px] text-slate-600 whitespace-pre-wrap font-sans bg-white p-2.5 rounded-lg border border-slate-200 mt-1">${esc(preview.bodyText)}</pre>
+            </div>
+
+            <label class="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+              <input id="sm-autosend" type="checkbox" ${mail.autoSendOnUpload ? 'checked' : ''} />
+              <span>쿠팡 발주서 ZIP/엑셀 업로드 직후 아무 클릭 없이 자동 발송 실행</span>
+            </label>
+
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button type="button" onclick="closeModal('modal-detail')" class="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600">닫기</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white font-bold">설정 저장</button>
+            </div>
+          </form>
+
+          <div class="space-y-2 pt-2 border-t border-slate-200">
+            <div class="font-extrabold text-slate-800">발송 이력 (${logs.length}건)</div>
+            <div class="max-h-40 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
+              ${!logs.length
+                ? `<div class="p-6 text-center text-slate-400">발송된 이력이 없습니다.</div>`
+                : logs.map(lg => `
+                  <div class="p-2.5 flex items-center justify-between gap-2">
+                    <div>
+                      <div class="font-bold text-slate-800">${esc(lg.subject)}</div>
+                      <div class="text-[11px] text-slate-400">${esc(lg.sentAt)} · 수신: ${esc(lg.to || '미지정')}</div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold text-[11px]">${esc(lg.status)}</span>
+                  </div>
+                `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+      openModal('modal-detail');
+    };
+
+    window.copyAppsScriptCode = function () {
+      const code = [
+        'function doGet(e) {',
+        '  return ContentService.createTextOutput(JSON.stringify({ ok: true, message: "퍼핑 자동 메일 연결됨" })).setMimeType(ContentService.MimeType.JSON);',
+        '}',
+        '',
+        'function doPost(e) {',
+        '  var data = JSON.parse(e.postData.contents);',
+        '  var blob = Utilities.newBlob(',
+        '    Utilities.base64Decode(data.attachmentBase64),',
+        '    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",',
+        '    data.filename',
+        '  );',
+        '  var options = { attachments: [blob] };',
+        '  if (data.cc) options.cc = data.cc;',
+        '  GmailApp.sendEmail(data.to, data.subject, data.body, options);',
+        '  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);',
+        '}'
+      ].join('\n');
+      const ta = document.createElement('textarea');
+      ta.value = code;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Google Apps Script 코드가 복사되었습니다. script.google.com에 붙여넣어 웹 앱으로 배포해 주세요.', 'success');
+    };
+
+    window.resetShipmentMailTemplate = function () {
+      const subEl = document.getElementById('sm-subject');
+      const bodyEl = document.getElementById('sm-body');
+      if (subEl) subEl.value = DEFAULT_SHIPMENT_MAIL_SUBJECT;
+      if (bodyEl) bodyEl.value = DEFAULT_SHIPMENT_MAIL_BODY;
+      showToast('이커머스팀 표준 메일 양식으로 채워졌습니다. [설정 저장]을 눌러주세요.', 'info');
+    };
+
+    window.saveShipmentMailConfig = async function (e) {
+      e.preventDefault();
+      if (!ui.isAdmin) return;
+      const mail = appState.brands.pupping.shipmentMail;
+      mail.to = (document.getElementById('sm-to')?.value || '').trim();
+      mail.cc = (document.getElementById('sm-cc')?.value || '').trim();
+      mail.subject = (document.getElementById('sm-subject')?.value || '').trim();
+      mail.body = (document.getElementById('sm-body')?.value || '').trim();
+      mail.webhookUrl = (document.getElementById('sm-webhook')?.value || '').trim();
+      mail.autoSendOnUpload = Boolean(document.getElementById('sm-autosend')?.checked);
+      closeModal('modal-detail');
+      await saveCloudState('자동 메일 설정이 저장되었습니다.');
+      renderApp();
+    };
+
+    window.triggerShipmentMailSend = async function (isAuto = false) {
+      if (!ui.isAdmin) return;
+      const bData = appState.brands.pupping;
+      const rows = getFilteredShipmentRows(bData).map(item => item.r);
+      if (!rows.length) {
+        showToast('먼저 쿠팡 발주서를 업로드해 주세요.', 'warn');
+        return;
+      }
+
+      const mail = bData.shipmentMail;
+      if (!mail.to) {
+        showToast('수신자 이메일(To)을 먼저 입력해 주세요.', 'warn');
+        openShipmentMailModal();
+        return;
+      }
+
+      if (!mail.webhookUrl) {
+        showToast('무인 자동 발송을 위해 [자동 메일 설정]에서 Google Apps Script 웹 앱 URL을 먼저 연결해 주세요.', 'warn');
+        openShipmentMailModal();
+        return;
+      }
+
+      const { subject, bodyText } = buildRenderedShipmentEmail(bData, rows);
+      const { wb, filename } = buildPuppingShipmentWorkbook();
+      const base64File = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
+
+      try {
+        await fetch(mail.webhookUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            to: mail.to,
+            cc: mail.cc,
+            subject,
+            body: bodyText,
+            filename,
+            attachmentBase64: base64File
+          })
+        });
+        const statusLabel = isAuto ? '업로드 직후 무인 자동발송 완료' : '무인 자동발송 완료 (엑셀 첨부됨)';
+        mail.logs.unshift({
+          id: Date.now().toString(),
+          sentAt: new Date().toLocaleString('ko-KR'),
+          to: mail.to,
+          subject,
+          status: statusLabel
+        });
+        await saveCloudState(`퍼핑 발주서(${filename}) 메일이 백그라운드에서 자동 발송되었습니다!`);
+        renderApp();
+      } catch (err) {
+        console.error('Webhook send error:', err);
+        showToast('무인 자동발송 URL 호출 중 오류가 발생했습니다. URL을 확인해 주세요.', 'error');
+      }
+    };
+
     window.logoutAdminMode = async function () {
-      localStorage.removeItem(ADMIN_SESSION_KEY);
+      localStorage.setItem(ADMIN_SESSION_KEY, '0');
       applyAdminState(false);
       if (auth) {
         try {
@@ -1263,7 +1454,7 @@
     }
 
     // =========================================================================
-    // 6. EXCEL / CSV PARSING, BRAND CLASSIFICATION & DEDUPLICATED UPSERT ENGINE
+    // 6. EXCEL / CSV / ZIP PARSING & DEDUPLICATED UPSERT ENGINE
     // =========================================================================
     function guessBrand(rawBrand, name, option, sku) {
       const combined = `${rawBrand || ''} ${name || ''} ${option || ''} ${sku || ''}`.toLowerCase();
@@ -1274,22 +1465,25 @@
 
     function detectFileCategory(headers, forcedType) {
       if (forcedType && forcedType !== 'auto') return forcedType;
-      const joined = headers.join('|').toLowerCase();
+      const joined = headers.join('|').replace(/\s+/g, '').toLowerCase();
       if (joined.includes('키워드') || joined.includes('keyword')) return 'keyword';
       if (joined.includes('캠페인') || joined.includes('광고비') || joined.includes('roas') || joined.includes('노출수')) return 'ad';
-      if (joined.includes('발주번호') || joined.includes('발주수량') || joined.includes('입고수량') || joined.includes('입고예정')) return 'po';
+      if (joined.includes('발주번호') || joined.includes('발주수량') || joined.includes('확정수량') || joined.includes('총발주매입금') || joined.includes('입고수량') || joined.includes('입고예정')) return 'po';
       if (joined.includes('출고수량') || (joined.includes('출고') && !joined.includes('매출'))) return 'outbound';
       return 'sales';
     }
 
     function findCol(row, candidates) {
       const keys = Object.keys(row);
+      const norm = (s) => String(s || '').replace(/\s+/g, '').toLowerCase();
       for (const cand of candidates) {
-        const exact = keys.find(k => k.trim().toLowerCase() === cand.toLowerCase());
+        const target = norm(cand);
+        const exact = keys.find(k => norm(k) === target);
         if (exact !== undefined && row[exact] !== '' && row[exact] !== null && row[exact] !== undefined) return row[exact];
       }
       for (const cand of candidates) {
-        const partial = keys.find(k => k.trim().toLowerCase().includes(cand.toLowerCase()));
+        const target = norm(cand);
+        const partial = keys.find(k => norm(k).includes(target));
         if (partial !== undefined && row[partial] !== '' && row[partial] !== null && row[partial] !== undefined) return row[partial];
       }
       return '';
@@ -1308,61 +1502,222 @@
         wb = XLSX.read(buffer, { type: 'array' });
       }
       if (!wb || !wb.SheetNames || !wb.SheetNames.length) return [];
-      const sheet = wb.Sheets[wb.SheetNames[0]];
-      const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
-      if (!matrix.length) return [];
 
-      const headerKeywords = ['발주번호', '주문번호', '상품번호', '옵션id', '상품명', '품목명', '날짜', '일자', '캠페인', '키워드', '출고', '매출', '발주수량', '박스수량'];
-      let headerIdx = 0;
-      for (let i = 0; i < Math.min(matrix.length, 10); i++) {
-        const rowStr = (matrix[i] || []).map(v => String(v || '').trim().toLowerCase()).join('|');
-        const hitCount = headerKeywords.filter(kw => rowStr.includes(kw)).length;
-        if (hitCount >= 2) {
-          headerIdx = i;
-          break;
-        }
-      }
+      const headerKeywords = [
+        '발주번호', '주문번호', '상품번호', '옵션id', 'skuid', '상품바코드',
+        '상품명', 'sku명', '품목명', '날짜', '일자', '캠페인', '키워드',
+        '출고', '매출', '발주수량', '확정수량', '박스수량', '매입가', '공급가'
+      ];
+      const coreHeaderKeywords = ['상품명', 'sku명', '품목명', '상품번호', '옵션id', 'skuid'];
+      const dueMetaLabels = new Set(['입고예정일시', '입고예정일', '입고예정일자', '입고예정', '센터입고예정일시', '센터입고예정일', '납품예정일시', '납품예정일']);
+      const metaLabels = new Set(['발주번호', '발주유형', '발주현황', '물류센터', '입고센터', '센터명', '센터', '발주일시', '발주일', ...dueMetaLabels]);
+      const normText = (s) => String(s || '').replace(/\s+/g, '').toLowerCase();
+      const normMetaLabel = (s) => String(s || '').replace(/[\s:：*()（）\[\]]+/g, '').toLowerCase();
 
-      const rawHeaders = (matrix[headerIdx] || []).map((h, idx) => String(h || '').trim() || `COL_${idx}`);
       const results = [];
-      for (let r = headerIdx + 1; r < matrix.length; r++) {
-        const rowArr = matrix[r] || [];
-        if (rowArr.every(v => v === '' || v === null || v === undefined)) continue;
-        const obj = {};
-        rawHeaders.forEach((h, idx) => {
-          obj[h] = rowArr[idx] !== undefined ? rowArr[idx] : '';
-        });
-        results.push(obj);
+
+      for (const sheetName of wb.SheetNames) {
+        const sheet = wb.Sheets[sheetName];
+        if (!sheet) continue;
+        const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: true });
+        const formattedMatrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '', raw: false });
+        if (!matrix.length) continue;
+
+        const topMeta = {};
+        let headerIdx = -1;
+
+        for (let i = 0; i < Math.min(matrix.length, 30); i++) {
+          const rowArr = matrix[i] || [];
+          const fmtArr = formattedMatrix[i] || [];
+          const normCells = rowArr.map(v => normText(v));
+          const rowJoinedNorm = normCells.join('|');
+          const hitCount = headerKeywords.filter(kw => rowJoinedNorm.includes(kw)).length;
+          const hasCoreCol = coreHeaderKeywords.some(kw => normCells.includes(kw));
+
+          if (hitCount >= 2 && (hitCount >= 3 || hasCoreCol)) {
+            headerIdx = i;
+            break;
+          }
+
+          const metaHitsOnRow = rowArr.filter(cell => metaLabels.has(normMetaLabel(cell))).length;
+          const isHorizontalMetaHeader = metaHitsOnRow >= 2;
+          const orderDateLabels = new Set(['발주일시', '발주일', '주문일시', '주문일']);
+
+          for (let c = 0; c < rowArr.length; c++) {
+            const rawCellStr = String(rowArr[c] ?? fmtArr[c] ?? '').trim();
+            if (!rawCellStr) continue;
+            const label = normMetaLabel(rawCellStr);
+
+            if (metaLabels.has(label)) {
+              const isDateField = dueMetaLabels.has(label) || orderDateLabels.has(label);
+              let foundVal = '';
+
+              const tryPickCell = (rIdx, cIdx) => {
+                if (rIdx < 0 || rIdx >= matrix.length) return '';
+                const rawV = String((matrix[rIdx] || [])[cIdx] ?? '').trim();
+                const fmtV = String((formattedMatrix[rIdx] || [])[cIdx] ?? '').trim();
+                if (!rawV && !fmtV) return '';
+                if (metaLabels.has(normMetaLabel(rawV || fmtV))) return '__STOP__';
+                if (isDateField) {
+                  return normalizeDate(rawV) || normalizeDate(fmtV) || '';
+                }
+                return rawV || fmtV;
+              };
+
+              if (isHorizontalMetaHeader && i + 1 < matrix.length) {
+                for (let dc = 0; dc <= 2; dc++) {
+                  const v = tryPickCell(i + 1, c + dc);
+                  if (v && v !== '__STOP__') {
+                    foundVal = v;
+                    break;
+                  }
+                }
+              }
+
+              if (!foundVal) {
+                for (let nextC = c + 1; nextC < rowArr.length; nextC++) {
+                  const v = tryPickCell(i, nextC);
+                  if (v === '__STOP__') break;
+                  if (v) {
+                    foundVal = v;
+                    c = nextC;
+                    break;
+                  }
+                }
+              }
+
+              if (!foundVal && !isHorizontalMetaHeader && i + 1 < matrix.length) {
+                const v = tryPickCell(i + 1, c);
+                if (v && v !== '__STOP__') foundVal = v;
+              }
+
+              if (foundVal) {
+                topMeta[label] = foundVal;
+                if (dueMetaLabels.has(label)) {
+                  topMeta['입고예정일시'] = foundVal;
+                } else if (orderDateLabels.has(label)) {
+                  topMeta['발주일시'] = foundVal;
+                }
+              }
+            } else if (/^(센터)?(입고|납품)예정일/.test(label)) {
+              const inlineDate = normalizeDate(rawCellStr) || normalizeDate(fmtArr[c]);
+              if (inlineDate) topMeta['입고예정일시'] = inlineDate;
+            } else if (/^발주일(시)?/.test(label)) {
+              const inlineOrderDate = normalizeDate(rawCellStr) || normalizeDate(fmtArr[c]);
+              if (inlineOrderDate) topMeta['발주일시'] = inlineOrderDate;
+            }
+          }
+        }
+
+        if (!topMeta['입고예정일시'] && headerIdx > 0) {
+          const topDates = [];
+          for (let r = 0; r < headerIdx; r++) {
+            const rRaw = matrix[r] || [];
+            const rFmt = formattedMatrix[r] || [];
+            for (let c = 0; c < Math.max(rRaw.length, rFmt.length); c++) {
+              const d = normalizeDate(rRaw[c]) || normalizeDate(rFmt[c]);
+              if (d) topDates.push(d);
+            }
+          }
+          if (topDates.length) {
+            topDates.sort();
+            topMeta['입고예정일시'] = topDates[topDates.length - 1];
+          }
+        }
+
+        if (headerIdx < 0) headerIdx = 0;
+        const rawHeaders = (matrix[headerIdx] || []).map((h, idx) => String(h || '').trim() || `COL_${idx}`);
+
+        for (let r = headerIdx + 1; r < matrix.length; r++) {
+          const rowArr = matrix[r] || [];
+          const fmtArr = formattedMatrix[r] || [];
+          if (rowArr.every(v => v === '' || v === null || v === undefined)) continue;
+
+          const firstCell = String(rowArr[0] || '').replace(/\s+/g, '');
+          const rowJoined = rowArr.map(v => String(v || '').replace(/\s+/g, '')).join('|');
+          if (firstCell === '합계' || firstCell === '총계' || /^(합계|총계)\|/.test(rowJoined)) continue;
+
+          const obj = {};
+          rawHeaders.forEach((h, idx) => {
+            obj[h] = rowArr[idx] !== undefined && rowArr[idx] !== '' ? rowArr[idx] : (fmtArr[idx] ?? '');
+          });
+
+          const codeVal = String(findCol(obj, ['상품번호', '옵션ID', 'SKUID', '바코드', 'SKU'])).trim();
+          const nameVal = String(findCol(obj, ['상품명', 'SKU명', '품목명', '옵션명'])).trim();
+          const centerVal = String(findCol(obj, ['물류센터', '입고센터', '센터명', '센터', '성명'])).trim();
+          const subRowLabels = new Set(['주소', '수량', '유형', '운송장/차량번호', '상품바코드', '바코드', '합계', '총계']);
+
+          if (subRowLabels.has(centerVal) || subRowLabels.has(nameVal)) {
+            continue;
+          }
+          if (!codeVal && (!nameVal || /^\d{8,14}$/.test(nameVal))) {
+            continue;
+          }
+
+          if (topMeta['발주번호'] && !findCol(obj, ['발주번호'])) obj['발주번호'] = topMeta['발주번호'];
+          const metaCenter = topMeta['물류센터'] || topMeta['입고센터'] || topMeta['센터명'] || topMeta['센터'];
+          if (metaCenter && !findCol(obj, ['물류센터', '입고센터', '센터명', '센터'])) obj['물류센터'] = metaCenter;
+          const metaOrderDate = topMeta['발주일시'] || topMeta['발주일'];
+          if (metaOrderDate) {
+            const cleanOrder = normalizeDate(metaOrderDate) || metaOrderDate;
+            obj._metaOrderDate = cleanOrder;
+            if (!findCol(obj, ['발주일', '발주일시'])) obj['발주일'] = cleanOrder;
+          }
+          const metaDueDate = topMeta['입고예정일시'] || topMeta['입고예정일'];
+          if (metaDueDate) {
+            const cleanDue = normalizeDate(metaDueDate) || metaDueDate;
+            obj._metaDueDate = cleanDue;
+            obj['입고예정일시'] = cleanDue;
+          }
+
+          results.push(obj);
+        }
       }
       return results;
     }
 
     async function expandSpreadsheetFiles(files) {
       const expanded = [];
+      const decodeZipEntryName = (bytes) => {
+        try {
+          return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+        } catch (_) {
+          return new TextDecoder('euc-kr').decode(bytes);
+        }
+      };
+
       for (const file of files) {
-        const lower = file.name.toLowerCase();
-        if (lower.endsWith('.zip')) {
-          if (!window.JSZip) {
-            showToast('ZIP 압축 해제 라이브러리를 불러오는 중입니다. 잠시 후 다시 시도해 주세요.', 'warn');
-            continue;
+        const lower = (file.name || '').toLowerCase();
+        try {
+          if (lower.endsWith('.zip')) {
+            if (!window.JSZip) {
+              showToast('ZIP 압축 해제 라이브러리를 불러오는 중입니다. 잠시 후 다시 시도해 주세요.', 'warn');
+              continue;
+            }
+            const zip = await window.JSZip.loadAsync(await file.arrayBuffer(), { decodeFileName: decodeZipEntryName });
+            const entries = Object.values(zip.files).filter(entry => {
+              if (entry.dir) return false;
+              const base = entry.name.split('/').pop() || '';
+              if (!base || base.startsWith('.') || entry.name.includes('__MACOSX')) return false;
+              return /\.(xlsx|xls|csv)$/i.test(base);
+            });
+            for (const entry of entries) {
+              try {
+                const buf = await entry.async('arraybuffer');
+                const baseName = entry.name.split('/').pop() || entry.name;
+                const rows = await parseBufferToRows(buf, baseName);
+                if (rows.length) expanded.push({ fileName: baseName, rows });
+              } catch (entryErr) {
+                console.error('ZIP entry parse error:', entry.name, entryErr);
+              }
+            }
+          } else if (/\.(xlsx|xls|csv)$/i.test(lower)) {
+            const buf = await file.arrayBuffer();
+            const rows = await parseBufferToRows(buf, file.name);
+            if (rows.length) expanded.push({ fileName: file.name, rows });
           }
-          const zip = await window.JSZip.loadAsync(await file.arrayBuffer());
-          const entries = Object.values(zip.files).filter(entry => {
-            if (entry.dir) return false;
-            const base = entry.name.split('/').pop() || '';
-            if (!base || base.startsWith('.') || entry.name.includes('__MACOSX')) return false;
-            return /\.(xlsx|xls|csv)$/i.test(base);
-          });
-          for (const entry of entries) {
-            const buf = await entry.async('arraybuffer');
-            const baseName = entry.name.split('/').pop() || entry.name;
-            const rows = await parseBufferToRows(buf, baseName);
-            if (rows.length) expanded.push({ fileName: baseName, rows });
-          }
-        } else if (/\.(xlsx|xls|csv)$/i.test(lower)) {
-          const buf = await file.arrayBuffer();
-          const rows = await parseBufferToRows(buf, file.name);
-          if (rows.length) expanded.push({ fileName: file.name, rows });
+        } catch (fileErr) {
+          console.error('File expand error:', file.name, fileErr);
         }
       }
       return expanded;
@@ -1456,7 +1811,6 @@
             const orders = parseNumber(findCol(r, ['주문수', '주문건수', '판매수량', 'Orders']));
             const outQty = parseNumber(findCol(r, ['출고수량', '판매수량', '순판매수량', '수량']));
             const key = `${dateVal}_${rawCode}`;
-            // Upsert by date+code (prevents duplicate summation on re-upload)
             appState.brands[targetBrand].salesRecords[key] = {
               date: dateVal,
               code: rawCode,
@@ -1492,21 +1846,20 @@
             if (!targetBrand) continue;
             matchedRows++;
             const poNo = String(findCol(r, ['발주번호', '주문번호', 'PO번호', 'PO']) || `PO-${dateVal || '0000'}`).trim();
-            const orderDate = normalizeDate(findCol(r, ['발주일', '일자', '날짜'])) || dateVal;
-            const dueDate = normalizeDate(findCol(r, ['입고예정일', '집하예정일', '납기일', '예정일'])) || orderDate;
+            const orderDate = normalizeDate(findCol(r, ['발주일', '발주일시', '일자', '날짜'])) || dateVal;
+            const dueDate = normalizeDate(findCol(r, ['입고예정일시', '입고예정일', '집하예정일', '납기일', '예정일'])) || orderDate;
             const receiveDate = normalizeDate(findCol(r, ['입고일', '입고확정일', '확정일'])) || dueDate;
             const center = String(findCol(r, ['물류센터', '센터', '성명', '납품처'])).trim();
-            const orderQty = parseNumber(findCol(r, ['발주수량', '요청수량', '박스수량', '주문수량']));
-            const receiveQty = parseNumber(findCol(r, ['입고수량', '입고확정수량', '확정수량', '납품수량']));
-            const unitPrice = parseNumber(findCol(r, ['공급단가', '매입단가', '단가']));
-            let orderAmt = parseNumber(findCol(r, ['발주금액', '발주총액', '공급가액', '금액']));
+            const orderQty = parseNumber(findCol(r, ['확정수량', '발주수량', '요청수량', '박스수량', '주문수량']));
+            const receiveQty = parseNumber(findCol(r, ['입고수량', '입고확정수량', '납품수량']));
+            const unitPrice = parseNumber(findCol(r, ['매입가', '공급단가', '매입단가', '단가']));
+            let orderAmt = parseNumber(findCol(r, ['총발주 매입금', '공급가', '발주금액', '발주총액', '공급가액', '금액']));
             let receiveAmt = parseNumber(findCol(r, ['입고금액', '입고확정금액', '확정금액']));
             if (!orderAmt && unitPrice && orderQty) orderAmt = unitPrice * orderQty;
             if (!receiveAmt && unitPrice && receiveQty) receiveAmt = unitPrice * receiveQty;
 
             const poKey = `${poNo}_${rawCode}_${dueDate}`;
             const prev = appState.brands[targetBrand].poRecords[poKey];
-            // Deduplicated upsert: keep orderQty/orderAmt stable, update inbound deltas cleanly
             appState.brands[targetBrand].poRecords[poKey] = {
               poNo,
               orderDate,
@@ -1518,7 +1871,7 @@
               receiveQty: receiveQty > 0 ? receiveQty : (prev?.receiveQty || 0),
               unitPrice: unitPrice || prev?.unitPrice || 0,
               orderAmt: orderAmt || prev?.orderAmt || 0,
-              receiveAmt: receiveAmt > 0 ? receiveAmt : (prev?.receiveAmt || 0)
+              receiveAmt: receiveAmt || prev?.receiveAmt || 0
             };
           } else if (fileType === 'ad') {
             if (!dateVal) continue;
@@ -1622,13 +1975,13 @@
 
       if (ui.uploadTab === 'upload') {
         body.innerHTML = `
-          <div class="space-y-4">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="space-y-4" ondragover="event.preventDefault()" ondrop="handleFileDrop(event)">
+            <div class="p-4 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <p class="text-sm font-extrabold text-slate-800">엑셀(.xlsx, .xls), CSV 또는 ZIP 파일을 이곳에 드래그하세요</p>
                 <p class="text-xs text-slate-500 mt-1">알집·퍼핑 데이터가 섞여 있어도 자동 분리되며, 동일 파일 재업로드 시 중복 합산되지 않습니다.</p>
               </div>
-              <div>
+              <div class="shrink-0">
                 <label class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">
                   <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
                   <span>파일 선택하기 (복수 선택 가능)</span>
@@ -1686,7 +2039,7 @@
                           <td class="p-2.5"><input id="um-sku-${safeId}" type="text" value="${safeId}" class="w-24 px-2 py-1 rounded border border-slate-300 text-xs" /></td>
                           <td class="p-2.5 text-center whitespace-nowrap">
                             <button onclick="saveUnmatchedMapping('${safeId}')" class="px-2.5 py-1 rounded bg-[#2563EB] text-white font-bold text-[11px]">연결</button>
-                            <button onclick="deleteUnmatchedItem('${safeId}')" class="px-2 py-1 rounded bg-slate-100 text-slate-500 text-[11px] ml-1">삭제</button>
+                            <button onclick="deleteUnmatchedItem('${safeId}')" class="px-2.5 py-1 rounded bg-slate-100 text-slate-500 text-[11px] ml-1">삭제</button>
                           </td>
                         </tr>
                       `;
@@ -1705,18 +2058,14 @@
       e.preventDefault();
       const files = Array.from(e.dataTransfer?.files || []);
       if (!files.length) return;
-      const forcedType = document.getElementById('upload-type-select')?.value || 'auto';
-      const autoReg = (document.getElementById('upload-autoreg-select')?.value || 'true') === 'true';
-      await processUploadedFiles(files, forcedType, autoReg);
+      await processUploadedFiles(files, 'auto', true);
       renderUploadModalBody();
     };
 
     window.handleFileSelect = async function (e) {
       const files = Array.from(e.target?.files || []);
       if (!files.length) return;
-      const forcedType = document.getElementById('upload-type-select')?.value || 'auto';
-      const autoReg = (document.getElementById('upload-autoreg-select')?.value || 'true') === 'true';
-      await processUploadedFiles(files, forcedType, autoReg);
+      await processUploadedFiles(files, 'auto', true);
       renderUploadModalBody();
     };
 
@@ -1783,15 +2132,6 @@
       return ui.adScope === 'new' ? isNew : !isNew;
     }
 
-    function hasAnyBrandData(bData) {
-      return (
-        Object.keys(bData.salesRecords).length > 0 ||
-        Object.keys(bData.outboundRecords).length > 0 ||
-        Object.keys(bData.adRecords).length > 0 ||
-        Object.keys(bData.poRecords).length > 0
-      );
-    }
-
     function getMonthMetrics(bData, ym) {
       const salesList = Object.values(bData.salesRecords).filter(r => r.date.startsWith(ym));
       const adList = Object.values(bData.adRecords).filter(r => r.date.startsWith(ym) && filterAdRecordByScope(r));
@@ -1850,14 +2190,13 @@
         ads_kw_manual: { title: '광고 · 수기 키워드·입찰가', sub: `${brandLabel} 수기 등록 키워드·입찰가와 업로드 리포트 효율 연동 (미집계 vs 0원 구분)` },
         ads_sim_increase: { title: '광고 · 예산 증액 시뮬레이션', sub: `${brandLabel} 캠페인 일 예산 증액 시 예상 광고매출·ROAS·판매량 시뮬레이션` },
         ads_sim_cut: { title: '광고 · 예산 감축 시뮬레이션', sub: `${brandLabel} 일 예산 소진율 70% 미만 CPC 캠페인 추출 및 감축액별 예상 성과 변화` },
-        shipment: { title: '쉽먼트 (퍼핑 발주 양식 자동 변환)', sub: '쿠팡 발주서를 퍼핑 표준 19개 열 발주 양식(엑셀)으로 정리하고 메일을 발송합니다.' }
+        shipment: { title: '쉽먼트 (퍼핑 발주 양식 자동 변환)', sub: '쿠팡 발주서를 퍼핑 표준 19개 열 발주 양식(엑셀)으로 정리하고 메일을 자동 발송합니다.' }
       };
 
       const meta = routeMeta[ui.route] || routeMeta.calendar;
       if (titleEl) titleEl.textContent = meta.title;
       if (subEl) subEl.textContent = meta.sub;
 
-      // Top right controls
       const months = getAvailableMonths(bData);
       if (controlsEl) {
         if (['calendar', 'sales_daily', 'sales_product', 'sales_watchlist', 'sales_po', 'ads_campaign', 'ads_budget', 'promotions'].includes(ui.route)) {
@@ -1882,7 +2221,6 @@
         }
       }
 
-      // Status Banner
       if (bannerEl) {
         const allDates = [
           ...Object.values(bData.salesRecords).map(r => r.date),
@@ -1941,20 +2279,9 @@
       if (window.lucide) window.lucide.createIcons();
     }
 
-    window.changeSelectedMonth = function (ym) {
-      ui.selectedMonth = ym;
-      renderApp();
-    };
-
-    window.changeAdScope = function (scope) {
-      ui.adScope = scope;
-      renderApp();
-    };
-
-    window.setCalendarMode = function (mode) {
-      ui.calendarMode = mode;
-      renderApp();
-    };
+    window.changeSelectedMonth = function (ym) { ui.selectedMonth = ym; renderApp(); };
+    window.changeAdScope = function (scope) { ui.adScope = scope; renderApp(); };
+    window.setCalendarMode = function (mode) { ui.calendarMode = mode; renderApp(); };
 
     // -------------------------------------------------------------------------
     // VIEW 1: MONTHLY CALENDAR
@@ -2308,9 +2635,9 @@
                   return `
                     <tr class="hover:bg-slate-50">
                       <td class="p-3 text-center">
-                        <button onclick="toggleProductStar('${esc(it.code)}')" class="text-base ${it.p.starred ? 'text-amber-400' : 'text-slate-300 hover:text-amber-300'}" title="관심품목 등록/해제">★</button>
+                        <button onclick="toggleProductStar('${escJsAttr(it.code)}')" class="text-base ${it.p.starred ? 'text-amber-400' : 'text-slate-300 hover:text-amber-300'}" title="관심품목 등록/해제">★</button>
                       </td>
-                      <td class="p-3 cursor-pointer" onclick="openProductDetailModal('${esc(it.code)}')">${renderProductCell(bData, it.code)}</td>
+                      <td class="p-3 cursor-pointer" onclick="openProductDetailModal('${escJsAttr(it.code)}')">${renderProductCell(bData, it.code)}</td>
                       <td class="p-3 text-right font-bold text-slate-900">${fmtWon(it.sales)}</td>
                       <td class="p-3 text-right text-slate-600">${fmtPct(share)}</td>
                       <td class="p-3 text-right text-slate-700">${fmtQty(it.qty)}</td>
@@ -2568,12 +2895,12 @@
                     <td class="p-3">${renderProductCell(bData, r.p.code)}</td>
                     <td class="p-3">
                       <input type="text" value="${esc(r.p.majorGroup || '기본')}" ${!ui.isAdmin ? 'disabled' : ''}
-                        onchange="updateProductGroup('${esc(r.p.code)}', 'majorGroup', this.value)"
+                        onchange="updateProductGroup('${escJsAttr(r.p.code)}', 'majorGroup', this.value)"
                         class="w-28 px-2 py-1 rounded border border-slate-200 text-xs bg-white disabled:bg-slate-50" />
                     </td>
                     <td class="p-3">
                       <input type="text" value="${esc(r.p.subGroup || '일반')}" ${!ui.isAdmin ? 'disabled' : ''}
-                        onchange="updateProductGroup('${esc(r.p.code)}', 'subGroup', this.value)"
+                        onchange="updateProductGroup('${escJsAttr(r.p.code)}', 'subGroup', this.value)"
                         class="w-28 px-2 py-1 rounded border border-slate-200 text-xs bg-white disabled:bg-slate-50" />
                     </td>
                     <td class="p-3 text-right font-bold text-slate-900">${fmtWon(r.sales)}</td>
@@ -2933,13 +3260,11 @@
         ? poList.reduce((a, b) => a + Math.max(0, b.orderAmt - b.receiveAmt), 0)
         : null;
 
-      // Rebate tier check for current month
       const vatExclInbound = totalReceiveAmt !== null ? totalReceiveAmt / 1.1 : 0;
       const tiers = bData.rebates.monthly[ym] || [];
       const achievedTiers = tiers.filter(t => t.target > 0 && vatExclInbound > t.target);
       const topTier = achievedTiers.length ? achievedTiers[achievedTiers.length - 1] : null;
 
-      // Aggregate by product
       const prodAgg = new Map();
       for (const po of poList) {
         if (!prodAgg.has(po.code)) {
@@ -3107,7 +3432,6 @@
       }
       const tiers = store[ui.rebatePeriodKey];
 
-      // Calculate VAT-excluded inbound amount for selected period
       let inboundVatIncl = 0;
       let hasInbound = false;
       Object.values(bData.poRecords).forEach(r => {
@@ -3230,7 +3554,6 @@
         ui.selectedCampaign = camps[0].campaign;
       }
 
-      // Top 5 products for selected campaign
       const prodTopMap = new Map();
       adList.filter(r => r.campaign === ui.selectedCampaign && r.code).forEach(r => {
         if (!prodTopMap.has(r.code)) prodTopMap.set(r.code, { code: r.code, convSales: 0, spend: 0, newCust: 0 });
@@ -3241,7 +3564,6 @@
       });
       const top5Prods = Array.from(prodTopMap.values()).sort((a, b) => b.convSales - a.convSales).slice(0, 5);
 
-      // Daily new customer & CAC
       const dailyMap = new Map();
       adList.forEach(r => {
         if (!dailyMap.has(r.date)) dailyMap.set(r.date, { date: r.date, spend: 0, newCust: 0 });
@@ -3272,7 +3594,7 @@
                   const cac = c.newCust > 0 ? c.spend / c.newCust : null;
                   const active = c.campaign === ui.selectedCampaign;
                   return `
-                    <tr onclick="selectAdCampaign('${esc(c.campaign)}')" class="cursor-pointer ${active ? 'bg-blue-50/70' : 'hover:bg-slate-50'}">
+                    <tr onclick="selectAdCampaign('${escJsAttr(c.campaign)}')" class="cursor-pointer ${active ? 'bg-blue-50/70' : 'hover:bg-slate-50'}">
                       <td class="p-3 font-bold ${active ? 'text-[#2563EB]' : 'text-slate-800'}">${esc(c.campaign)}</td>
                       <td class="p-3 text-right font-semibold">${fmtWon(c.spend)}</td>
                       <td class="p-3 text-right font-bold text-slate-900">${fmtWon(c.convSales)}</td>
@@ -3424,7 +3746,7 @@
                         <td class="p-3 font-bold text-slate-800">${esc(g.campaign)}</td>
                         <td class="p-3 text-right">
                           <input type="number" value="${dailyBudget || ''}" placeholder="0" ${!ui.isAdmin ? 'disabled' : ''}
-                            onchange="saveCampaignDailyBudget('${esc(g.campaign)}', this.value)"
+                            onchange="saveCampaignDailyBudget('${escJsAttr(g.campaign)}', this.value)"
                             class="w-32 px-2.5 py-1 rounded border border-slate-300 text-right font-bold bg-white disabled:bg-slate-50" /> 원
                         </td>
                         <td class="p-3 text-right font-semibold text-slate-800">${fmtWon(avgDaily)}</td>
@@ -3613,7 +3935,7 @@
                         <td class="p-3 font-bold text-slate-800">${esc(c.campaign)}</td>
                         <td class="p-3 text-right">${fmtWon(avgSpend)}</td>
                         <td class="p-3 text-right">
-                          <input type="number" value="${inc || ''}" placeholder="0" onchange="updateSimIncrease('${esc(c.campaign)}', this.value)"
+                          <input type="number" value="${inc || ''}" placeholder="0" onchange="updateSimIncrease('${escJsAttr(c.campaign)}', this.value)"
                             class="w-28 px-2.5 py-1 rounded border border-slate-300 text-right font-bold text-[#2563EB]" /> 원
                         </td>
                         <td class="p-3 text-right font-extrabold text-emerald-700">${fmtWon(projSales)}</td>
@@ -3686,7 +4008,7 @@
                         <td class="p-3 text-right text-amber-600 font-bold">${fmtWon(avgSpend)} (${burn.toFixed(1)}%)</td>
                         <td class="p-3 text-right font-bold text-emerald-700">-${fmtWon(suggestedCut)}</td>
                         <td class="p-3 text-right">
-                          <input type="number" value="${cutVal}" onchange="updateSimCut('${esc(c.campaign)}', this.value)"
+                          <input type="number" value="${cutVal}" onchange="updateSimCut('${escJsAttr(c.campaign)}', this.value)"
                             class="w-28 px-2.5 py-1 rounded border border-slate-300 text-right font-bold text-[#2563EB]" /> 원
                         </td>
                         <td class="p-3 text-right font-bold text-slate-900">${fmtWon(projSales)} / <span class="text-[#2563EB]">${fmtPct(projRoas)}</span> / ${fmtQty(projQty)}</td>
@@ -3745,7 +4067,7 @@
                   const roas = g.spend > 0 ? (g.sales / g.spend) * 100 : 0;
                   const active = g.group === ui.selectedKwGroup;
                   return `
-                    <tr onclick="selectKwGroup('${esc(g.group)}')" class="cursor-pointer ${active ? 'bg-blue-50/70' : 'hover:bg-slate-50'}">
+                    <tr onclick="selectKwGroup('${escJsAttr(g.group)}')" class="cursor-pointer ${active ? 'bg-blue-50/70' : 'hover:bg-slate-50'}">
                       <td class="p-3 font-bold ${active ? 'text-[#2563EB]' : 'text-slate-800'}">${esc(g.group)}</td>
                       <td class="p-3 text-right">${fmtWon(g.spend)}</td>
                       <td class="p-3 text-right font-bold text-slate-900">${fmtWon(g.sales)}</td>
@@ -3854,7 +4176,6 @@
         return { ...k, avgCpc, roas, bucket };
       }).sort((a, b) => b.sales - a.sales);
 
-      // Derived keywords from revenue-generating keywords
       const suffixes = ui.brand === 'pupping'
         ? ['추천', '논슬립', '대형', '강아지', '슬개골', '방수']
         : ['매트', '거실', '층간소음', '아기', '폴더매트', '롤매트'];
@@ -3891,7 +4212,7 @@
           <div class="flex flex-wrap gap-1.5">
             ${Array.from(derivedSet).slice(0, 24).map(dk => {
               const sel = ui.selectedKeywords.has(dk);
-              return `<button onclick="toggleKwSelect('${esc(dk)}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${sel ? 'bg-[#2563EB] text-white border-[#2563EB]' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-300'}">+ ${esc(dk)}</button>`;
+              return `<button onclick="toggleKwSelect('${escJsAttr(dk)}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition ${sel ? 'bg-[#2563EB] text-white border-[#2563EB]' : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-300'}">+ ${esc(dk)}</button>`;
             }).join('')}
           </div>
         </div>
@@ -3913,7 +4234,7 @@
               <tbody class="divide-y divide-slate-100">
                 ${analyzed.map(k => `
                   <tr>
-                    <td class="p-3 text-center"><input type="checkbox" ${ui.selectedKeywords.has(k.kw) ? 'checked' : ''} onchange="toggleKwSelect('${esc(k.kw)}')" /></td>
+                    <td class="p-3 text-center"><input type="checkbox" ${ui.selectedKeywords.has(k.kw) ? 'checked' : ''} onchange="toggleKwSelect('${escJsAttr(k.kw)}')" /></td>
                     <td class="p-3 font-bold text-slate-900">${esc(k.kw)}</td>
                     <td class="p-3 text-center"><span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${badgeStyle[k.bucket]}">${k.bucket}</span></td>
                     <td class="p-3 text-right">${fmtWon(k.avgCpc)}</td>
@@ -4179,7 +4500,6 @@
       const ym = ui.selectedMonth;
       const promos = (bData.promotions || []).filter(p => ui.promoFilterType === 'all' || p.type === ui.promoFilterType);
 
-      // Deduplicated monthly promotion sales for selectedMonth
       const monthPromos = (bData.promotions || []).filter(p => p.startDate.slice(0, 7) <= ym && p.endDate.slice(0, 7) >= ym);
       const dedupSalesKeys = new Set();
       let dedupPromoSales = 0;
@@ -4201,14 +4521,12 @@
       const monthTotalSales = monthSalesList.length ? monthSalesList.reduce((a, b) => a + b.sales, 0) : null;
       const monthPromoShare = monthTotalSales > 0 && monthPromos.length ? (dedupPromoSales / monthTotalSales) * 100 : null;
 
-      // Series round comparison
       const seriesNames = Array.from(new Set((bData.promotions || []).map(p => p.seriesName || p.name)));
       if (!ui.promoSelectedSeries && seriesNames.length) ui.promoSelectedSeries = seriesNames[0];
       const seriesRounds = (bData.promotions || [])
         .filter(p => (p.seriesName || p.name) === ui.promoSelectedSeries)
         .sort((a, b) => a.startDate.localeCompare(b.startDate));
 
-      // Mini promotion calendar for selected month
       const [yStr, mStr] = ym.split('-');
       const year = Number(yStr);
       const month = Number(mStr);
@@ -4526,12 +4844,134 @@
       { key: 'amount', label: '금액', required: true }
     ];
 
-    function lookupCenterInfo(rawName) {
-      const clean = String(rawName || '').trim();
-      if (!clean) return null;
-      const exact = COUPANG_CENTERS.find(c => c.name === clean);
+    function lookupCenterInfo(rawCenter) {
+      const s = String(rawCenter || '').replace(/\s+/g, '').toLowerCase();
+      if (!s) return null;
+      const exact = COUPANG_CENTERS.find(c => c.name.replace(/\s+/g, '').toLowerCase() === s);
       if (exact) return exact;
-      return COUPANG_CENTERS.find(c => clean.includes(c.name) || c.name.includes(clean)) || null;
+      const sorted = [...COUPANG_CENTERS].sort((a, b) => b.name.length - a.name.length);
+      return sorted.find(c => s.includes(c.name.replace(/\s+/g, '').toLowerCase())) || null;
+    }
+
+    function dedupeRepeatedPhrase(str) {
+      let s = String(str || '').replace(/\s+/g, ' ').trim();
+      if (!s) return '';
+      const words = s.split(' ');
+      if (words.length >= 2 && words.length % 2 === 0) {
+        const half = words.length / 2;
+        if (words.slice(0, half).join(' ') === words.slice(half).join(' ')) {
+          s = words.slice(0, half).join(' ');
+        }
+      }
+      return s;
+    }
+
+    function normalizeSinglePart(part) {
+      const cleaned = String(part || '')
+        .replace(/[\r\n]+/g, ' ')
+        .replace(/,/g, ' ')
+        .replace(/\s+1(개|매|팩|입|세트|ea)(?=\s|$)/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      return dedupeRepeatedPhrase(cleaned);
+    }
+
+    function cleanCoupangItemBaseName(rawName, rawOption) {
+      const n = normalizeSinglePart(rawName);
+      const o = normalizeSinglePart(rawOption);
+      let base = n;
+      if (o && o !== n) {
+        if (!n) {
+          base = o;
+        } else if (o.includes(n)) {
+          base = o;
+        } else if (!n.includes(o)) {
+          base = `${n} ${o}`.trim();
+        }
+      }
+      return normalizeSinglePart(base);
+    }
+
+    function formatShipmentItemName(bData, rawCode, rawName, rawOption, qty) {
+      const alias = rawCode && bData.shipmentAliases ? bData.shipmentAliases[rawCode] : '';
+      const baseName = alias ? normalizeSinglePart(alias) : cleanCoupangItemBaseName(rawName, rawOption);
+      if (!baseName) return '';
+      return qty > 0 ? `${baseName} - ${qty}` : baseName;
+    }
+
+    window.setShipmentDueDateFilter = function (d) {
+      ui.shipmentFilterDueDate = d;
+      renderApp();
+    };
+
+    function getFilteredShipmentRows(bData) {
+      const all = bData.shipmentRows || [];
+      if (!ui.shipmentFilterDueDate || ui.shipmentFilterDueDate === 'ALL') {
+        return all.map((r, idx) => ({ r, idx }));
+      }
+      return all
+        .map((r, idx) => ({ r, idx }))
+        .filter(item => (item.r._dueDate || '') === ui.shipmentFilterDueDate);
+    }
+
+    const KO_WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+
+    function computeShipmentDates(rawDueDate) {
+      const iso = normalizeDate(rawDueDate) || new Date().toISOString().slice(0, 10);
+      const [y, m, d] = iso.split('-').map(Number);
+      const dueObj = new Date(Date.UTC(y, m - 1, d));
+      const dueDow = KO_WEEKDAYS[dueObj.getUTCDay()];
+
+      const shipObj = new Date(Date.UTC(y, m - 1, d));
+      shipObj.setUTCDate(shipObj.getUTCDate() - 2);
+      const shipDayOfWeek = shipObj.getUTCDay();
+      if (shipDayOfWeek === 6) {
+        shipObj.setUTCDate(shipObj.getUTCDate() - 1);
+      } else if (shipDayOfWeek === 0) {
+        shipObj.setUTCDate(shipObj.getUTCDate() - 2);
+      }
+
+      const sy = shipObj.getUTCFullYear();
+      const sm = shipObj.getUTCMonth() + 1;
+      const sd = shipObj.getUTCDate();
+      const shipDow = KO_WEEKDAYS[shipObj.getUTCDay()];
+      const shipIso = `${sy}-${String(sm).padStart(2, '0')}-${String(sd).padStart(2, '0')}`;
+
+      return {
+        dueIso: iso,
+        dueFullKr: `${y}년 ${m}월 ${d}일`,
+        dueMonthDayKr: `${m}월 ${d}일`,
+        dueDow,
+        shipIso,
+        shipFullKr: `${sy}년 ${sm}월 ${sd}일`,
+        shipMonthDayKr: `${sm}월 ${sd}일`,
+        shipDow
+      };
+    }
+
+    function buildRenderedShipmentEmail(bData, rows) {
+      const mail = bData.shipmentMail || {};
+      const rawDue = (ui.shipmentFilterDueDate !== 'ALL' ? ui.shipmentFilterDueDate : (rows[0]?._dueDate || rows[0]?.pickupDate)) || new Date().toISOString().slice(0, 10);
+      const dates = computeShipmentDates(rawDue);
+      const totalBox = rows.reduce((a, b) => a + parseNumber(b.boxQty), 0);
+      const totalItemQty = rows.reduce((a, b) => a + (Number(b._qty) || 0), 0);
+
+      const replaceTokens = (str) => String(str || '')
+        .replace(/\{발주서날짜\}/g, dates.dueFullKr)
+        .replace(/\{입고일\}/g, dates.dueFullKr)
+        .replace(/\{집하예정일\}/g, dates.dueFullKr)
+        .replace(/\{발주서날짜_ISO\}/g, dates.dueIso)
+        .replace(/\{출고요청일\}/g, dates.shipMonthDayKr)
+        .replace(/\{출고요청일_전체\}/g, dates.shipFullKr)
+        .replace(/\{출고요청일_ISO\}/g, dates.shipIso)
+        .replace(/\{품목수\}/g, String(rows.length))
+        .replace(/\{총수량\}/g, String(totalBox || totalItemQty));
+
+      return {
+        dates,
+        subject: replaceTokens(mail.subject || DEFAULT_SHIPMENT_MAIL_SUBJECT),
+        bodyText: replaceTokens(mail.body || DEFAULT_SHIPMENT_MAIL_BODY)
+      };
     }
 
     function renderShipmentView(container, bData) {
@@ -4546,7 +4986,20 @@
         return;
       }
 
-      const rows = bData.shipmentRows || [];
+      const allRows = bData.shipmentRows || [];
+      const dueDates = Array.from(new Set(allRows.map(r => r._dueDate).filter(Boolean))).sort();
+      if (ui.shipmentFilterDueDate !== 'ALL' && !dueDates.includes(ui.shipmentFilterDueDate)) {
+        ui.shipmentFilterDueDate = dueDates.length ? dueDates[0] : 'ALL';
+      }
+      const visibleItems = getFilteredShipmentRows(bData);
+      const visibleRows = visibleItems.map(item => item.r);
+      const { dates: shipDates } = buildRenderedShipmentEmail(bData, visibleRows);
+      const mailCfg = bData.shipmentMail || {};
+      const isDirectSendReady = Boolean(mailCfg.webhookUrl);
+      const sendModeBadge = mailCfg.webhookUrl
+        ? `<span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">무인 자동발송 연결됨</span>`
+        : `<button onclick="openShipmentMailModal()" class="px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-[11px] font-bold">Apps Script URL 미연결 (클릭)</button>`;
+
       container.innerHTML = `
         <datalist id="coupang-center-list">
           ${COUPANG_CENTERS.map(c => `<option value="${esc(c.name)}">${esc(c.addr)}</option>`).join('')}
@@ -4558,34 +5011,78 @@
             ${ui.isAdmin ? `
               <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">
                 <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-                <span>쿠팡 발주서 업로드 (엑셀 · CSV · ZIP 자동해제)</span>
+                <span>쿠팡 발주서 업로드 (ZIP · 엑셀 · CSV 자동해제)</span>
                 <input type="file" multiple accept=".xlsx,.xls,.csv,.zip" onchange="handleShipmentFileSelect(event)" class="hidden" />
               </label>
               <button onclick="addShipmentRow()" class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold">+ 행 추가</button>
+              ${allRows.length ? `<button onclick="clearShipmentRows()" class="px-3 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-bold">목록 비우기</button>` : ''}
             ` : ''}
             <button onclick="downloadPuppingShipmentExcel()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5">
               <i data-lucide="download" class="w-3.5 h-3.5"></i>
               <span>퍼핑 발주 양식(.xlsx) 다운로드</span>
             </button>
             ${ui.isAdmin ? `
-              <button onclick="triggerShipmentMailSend()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5">
+              <button onclick="triggerShipmentMailSend(false)" class="px-3.5 py-2 rounded-xl ${isDirectSendReady ? 'bg-slate-900 hover:bg-slate-800' : 'bg-blue-900 hover:bg-blue-800'} text-white text-xs font-bold flex items-center gap-1.5">
                 <i data-lucide="send" class="w-3.5 h-3.5"></i>
-                <span>메일 즉시 발송</span>
+                <span>메일 자동 발송 (엑셀 첨부)</span>
+              </button>
+              <button onclick="copyShipmentMailBody()" class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold">
+                메일 본문 복사
               </button>
             ` : ''}
           </div>
 
           ${ui.isAdmin ? `
-            <button onclick="openShipmentMailModal()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold flex items-center gap-1.5">
-              <i data-lucide="mail" class="w-3.5 h-3.5 text-[#2563EB]"></i>
-              <span>자동 메일 설정 · 발송 이력</span>
-            </button>
+            <div class="flex items-center gap-2">
+              ${sendModeBadge}
+              <button onclick="openShipmentMailModal()" class="px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-bold flex items-center gap-1.5">
+                <i data-lucide="mail" class="w-3.5 h-3.5 text-[#2563EB]"></i>
+                <span>자동 메일 설정 · 발송 이력</span>
+              </button>
+            </div>
           ` : ''}
         </div>
 
+        ${visibleRows.length ? `
+          <div class="bg-blue-50/70 border border-blue-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2 py-0.5 rounded bg-[#2563EB] text-white font-bold text-[11px]">자동 메일 출고 요청일</span>
+              <span class="text-slate-700 font-semibold inline-flex items-center gap-1.5">
+                <span>발주서 기준일:</span>
+                ${ui.isAdmin
+                  ? `<input type="date" value="${esc(shipDates.dueIso)}" onchange="overrideShipmentDueDate(this.value)" class="px-2 py-0.5 rounded border border-blue-300 bg-white font-extrabold text-slate-900 text-xs" />`
+                  : `<strong class="text-slate-900">${esc(shipDates.dueFullKr)}</strong>`}
+                <span>(${esc(shipDates.dueDow)})</span>
+              </span>
+              <span class="text-slate-400">→</span>
+              <span class="text-slate-700 font-semibold">출고 요청일(2일 전 · 주말 시 금요일): <strong class="text-[#2563EB] underline">${esc(shipDates.shipMonthDayKr)} (${esc(shipDates.shipDow)})</strong></span>
+            </div>
+            <span class="text-[11px] text-slate-500">제목: [이커머스팀] 쿠팡 로켓배송 [쉽먼트_택배] ${esc(shipDates.dueFullKr)} 발주서</span>
+          </div>
+        ` : ''}
+
+        ${dueDates.length ? `
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <button onclick="setShipmentDueDateFilter('ALL')"
+              class="px-3 py-1.5 rounded-lg font-bold border transition ${ui.shipmentFilterDueDate === 'ALL' ? 'bg-[#2563EB] text-white border-[#2563EB]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">
+              전체 (${allRows.length}건)
+            </button>
+            ${dueDates.map(dd => {
+              const cnt = allRows.filter(r => r._dueDate === dd).length;
+              const active = ui.shipmentFilterDueDate === dd;
+              return `
+                <button onclick="setShipmentDueDateFilter('${escJsAttr(dd)}')"
+                  class="px-3 py-1.5 rounded-lg font-bold border transition ${active ? 'bg-[#2563EB] text-white border-[#2563EB]' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">
+                  ${esc(dd)} 입고 (${cnt}건)
+                </button>
+              `;
+            }).join('')}
+          </div>
+        ` : ''}
+
         <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
           <div class="px-5 py-3 border-b border-slate-200 flex items-center justify-between text-xs">
-            <span class="font-extrabold text-slate-900">퍼핑 발주서 미리보기 (총 ${rows.length}행 · 성명 선택 시 주소/전화번호 자동 매핑)</span>
+            <span class="font-extrabold text-slate-900">퍼핑 발주서 미리보기 (총 ${visibleItems.length}행 · 중복 상품코드 자동 합산 · 품목명 수정 시 약칭 기억)</span>
             <span class="text-slate-400">빨간색 열: 필수 기재 항목</span>
           </div>
           <div class="overflow-x-auto">
@@ -4597,9 +5094,9 @@
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-200">
-                ${!rows.length
-                  ? `<tr><td colspan="20" class="p-10 text-center text-slate-400">쿠팡 발주서(엑셀·CSV·ZIP)를 업로드하거나 드래그하면 퍼핑 발주 양식(19개 열)으로 자동 정리됩니다.</td></tr>`
-                  : rows.map((r, rIdx) => `
+                ${!visibleItems.length
+                  ? `<tr><td colspan="20" class="p-10 text-center text-slate-400">쿠팡 발주서 ZIP 또는 엑셀 파일을 업로드하면 퍼핑 발주 양식(구분·거래처·성명·전화번호·주소·품목명)으로 자동 정리됩니다.</td></tr>`
+                  : visibleItems.map(({ r, idx: rIdx }) => `
                     <tr class="hover:bg-slate-50">
                       ${SHIPMENT_COLS.map(c => {
                         if (c.key === 'centerName' && ui.isAdmin) {
@@ -4610,7 +5107,11 @@
                             </td>
                           `;
                         }
-                        const widthClass = c.key === 'address' ? 'w-56' : (c.key === 'itemName' ? 'w-44' : 'w-24');
+                        const widthClass = c.key === 'address'
+                          ? 'w-60'
+                          : (c.key === 'itemName'
+                            ? 'min-w-[270px] w-72 font-semibold text-slate-900'
+                            : (c.key === 'phone' ? 'w-28' : 'w-20'));
                         return `
                           <td class="p-1 border-r border-slate-100">
                             <input type="text" value="${esc(r[c.key] ?? '')}" ${!ui.isAdmin ? 'disabled' : ''}
@@ -4631,144 +5132,336 @@
 
     async function processShipmentFiles(files) {
       if (!ui.isAdmin) return;
-      const expandedList = await expandSpreadsheetFiles(files);
-      if (!expandedList.length) {
-        showToast('읽을 수 있는 엑셀/CSV 데이터가 없습니다.', 'warn');
-        return;
-      }
+      try {
+        const expandedList = await expandSpreadsheetFiles(files);
+        if (!expandedList.length) {
+          showToast('ZIP 또는 엑셀 내부에서 읽을 수 있는 발주서 데이터를 찾지 못했습니다.', 'warn');
+          return;
+        }
 
-      const bData = appState.brands.pupping;
-      const converted = [];
-      const todayStr = new Date().toISOString().slice(0, 10);
+        const bData = appState.brands.pupping;
+        const getMergeKey = (center, due, code, baseName) => {
+          const idPart = String(code || baseName || '').trim();
+          return idPart ? `${String(center || '').trim()}_${String(due || '').trim()}_${idPart}` : '';
+        };
 
-      for (const { fileName, rows } of expandedList) {
-        const centerFromFile = COUPANG_CENTERS.find(c => fileName.includes(c.name))?.name || '';
-        const poFromFile = (fileName.match(/\d{6,}/) || [])[0] || '';
+        const convertedMap = new Map();
+        (bData.shipmentRows || []).filter(isValidShipmentRow).forEach((row, i) => {
+          const baseFromItem = cleanCoupangItemBaseName(row._baseName || String(row.itemName || '').replace(/\s*-\s*\d+\s*$/, '').trim(), '');
+          row._baseName = baseFromItem;
+          const mKey = getMergeKey(row.centerName, row._dueDate, row._code, baseFromItem) || `EXISTING_${i}_${Date.now()}`;
+          const qtyMatch = String(row.itemName || '').match(/\s*-\s*(\d+)\s*$/);
+          const parsedRowQty = row._qty !== undefined ? Number(row._qty) : (qtyMatch ? Number(qtyMatch[1]) : 0);
+          const poQtyMap = row._poQtyMap && typeof row._poQtyMap === 'object'
+            ? Object.assign({}, row._poQtyMap)
+            : { [row._poNo || `EXISTING_${i}`]: parsedRowQty };
 
-        for (const r of rows) {
-          const orderDate = normalizeDate(findCol(r, ['발주일', '일자', '주문일', 'Date'])) || todayStr;
-          const pickupDate = normalizeDate(findCol(r, ['집하예정일', '입고예정일', '납기일', '예정일'])) || orderDate;
-          const rawCenter = String(findCol(r, ['물류센터', '센터', '성명', '납품처', '입고센터']) || centerFromFile).trim();
-          const cInfo = lookupCenterInfo(rawCenter);
-          const centerName = cInfo ? cInfo.name : rawCenter;
+          if (convertedMap.has(mKey)) {
+            const prevRow = convertedMap.get(mKey);
+            Object.assign(prevRow._poQtyMap, poQtyMap);
+            const sumQty = Object.values(prevRow._poQtyMap).reduce((a, b) => a + (Number(b) || 0), 0);
+            prevRow._qty = sumQty;
+            prevRow._poNos = Object.keys(prevRow._poQtyMap);
+            prevRow.itemName = formatShipmentItemName(bData, prevRow._code, prevRow._baseName || baseFromItem, '', sumQty);
+          } else {
+            row._poQtyMap = poQtyMap;
+            row._qty = Object.values(poQtyMap).reduce((a, b) => a + (Number(b) || 0), 0);
+            row._poNos = Object.keys(poQtyMap);
+            row.itemName = formatShipmentItemName(bData, row._code, baseFromItem, '', row._qty);
+            convertedMap.set(mKey, row);
+          }
+        });
 
-          const orderNo = String(findCol(r, ['발주번호', '주문번호', 'PO번호', 'PO']) || poFromFile).trim();
-          const rawCode = String(findCol(r, ['상품번호', '옵션ID', '노출상품ID', '바코드', 'SKU'])).trim();
-          const rawName = String(findCol(r, ['품목명', '상품명', '등록상품명', '옵션명'])).trim();
-          const rawOption = String(findCol(r, ['옵션', '단품명'])).trim();
+        let processedItemCount = 0;
+        let mergedDupCount = 0;
+        let skippedZeroAvailCount = 0;
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const invalidSubLabels = new Set(['주소', '수량', '유형', '운송장/차량번호', '상품바코드', '바코드', '합계', '총계']);
 
-          const catalogItem = rawCode ? bData.productCatalog[rawCode] : null;
-          const itemName = catalogItem
-            ? [catalogItem.name, catalogItem.option].filter(Boolean).join(' ')
-            : [rawName, rawOption].filter(Boolean).join(' ');
+        const batchPoMap = new Map();
 
-          if (!itemName && !orderNo) continue;
+        for (const { fileName, rows } of expandedList) {
+          const centerFromFile = lookupCenterInfo(fileName)?.name || '';
+          const poFromFile = (fileName.match(/\d{6,}/) || [])[0] || '';
 
-          const boxQty = parseNumber(findCol(r, ['박스수량', '발주수량', '요청수량', '주문수량', '수량']));
-          const unitPrice = parseNumber(findCol(r, ['공급단가', '매입단가', '단가']));
-          let amount = parseNumber(findCol(r, ['금액', '발주금액', '공급가액', '합계금액']));
-          if (!amount && unitPrice && boxQty) amount = unitPrice * boxQty;
+          for (const r of rows) {
+            const orderDate = normalizeDate(r._metaOrderDate || findCol(r, ['발주일', '발주일시', '일자', '주문일', 'Date'])) || todayStr;
+            const dueDate = normalizeDate(r._metaDueDate || findCol(r, ['입고예정일시', '입고예정일', '입고예정일(시)', '센터입고예정일시', '납품예정일시', '집하예정일', '납기일'])) || orderDate;
+            const rawCenter = String(findCol(r, ['물류센터', '입고센터', '센터명', '센터', '성명', '납품처']) || centerFromFile).trim();
+            const rawCode = String(findCol(r, ['상품번호', '옵션ID', 'SKUID', '노출상품ID', '상품바코드', '바코드', 'SKU'])).trim();
+            const rawName = String(findCol(r, ['품목명', '상품명', 'SKU명', '등록상품명', '상품이름'])).trim();
+            const rawOption = String(findCol(r, ['옵션', '단품명'])).trim();
 
-          converted.push({
-            orderDate,
-            category: '쿠팡',
-            client: '쿠팡',
-            pickupDate,
-            centerName,
-            phone: String(findCol(r, ['전화번호', '연락처']) || (cInfo ? cInfo.phone : '')).trim(),
-            phone2: String(findCol(r, ['전화번호2'])).trim(),
-            zip: String(findCol(r, ['우편번호'])).trim(),
-            address: String(findCol(r, ['주소', '배송지']) || (cInfo ? cInfo.addr : '')).trim(),
-            courier: String(findCol(r, ['택배사'])).trim(),
-            trackingNo: String(findCol(r, ['운송장번호', '송장번호'])).trim(),
-            orderNo,
-            itemName,
-            boxQty: boxQty || '',
-            boxType: String(findCol(r, ['박스타입'])).trim(),
-            baseFreight: String(findCol(r, ['기본운임'])).trim(),
-            msg1: String(findCol(r, ['배송메세지1', '배송메시지1', '비고'])).trim(),
-            msg2: String(findCol(r, ['배송메세지2', '배송메시지2'])).trim(),
-            amount: amount || ''
-          });
+            if (invalidSubLabels.has(rawCenter) || invalidSubLabels.has(rawName) || /^\d{8,14}$/.test(rawName)) {
+              continue;
+            }
 
-          if (rawCode) {
+            const cInfo = lookupCenterInfo(rawCenter);
+            const centerName = cInfo ? cInfo.name : rawCenter;
+            const orderNo = String(findCol(r, ['발주번호', '주문번호', 'PO번호', 'PO']) || poFromFile).trim();
+            const poInstanceKey = orderNo || fileName;
+
+            const normKeys = Object.keys(r).map(k => String(k || '').replace(/\s+/g, '').toLowerCase());
+            const hasSupplierAvailCol = normKeys.some(k => k.includes('업체납품가능') || k.includes('납품가능수량'));
+            let qty = 0;
+            if (hasSupplierAvailCol) {
+              qty = parseNumber(findCol(r, ['업체납품가능수량', '업체납품가능', '납품가능수량']));
+              if (qty <= 0) {
+                skippedZeroAvailCount++;
+                continue;
+              }
+            } else {
+              const confirmedQty = parseNumber(findCol(r, ['확정수량', '입고예정수량', '납품수량']));
+              const orderedQty = parseNumber(findCol(r, ['발주수량', '요청수량', '박스수량', '주문수량', '수량']));
+              qty = confirmedQty > 0 ? confirmedQty : orderedQty;
+              if (qty <= 0) continue;
+            }
+
+            const baseName = cleanCoupangItemBaseName(rawName, rawOption) || rawName;
+            if (!baseName && !rawCode) continue;
+
+            const unitPrice = parseNumber(findCol(r, ['매입가', '공급단가', '매입단가', '단가']));
+            let totalPoAmt = parseNumber(findCol(r, ['총발주매입금', '공급가', '발주금액', '공급가액', '금액']));
+            if (!totalPoAmt && unitPrice && qty) totalPoAmt = unitPrice * qty;
+
+            const mKey = getMergeKey(centerName, dueDate, rawCode, baseName) || `${poInstanceKey}_${processedItemCount}`;
+            const batchKey = `${mKey}::${poInstanceKey}`;
+
+            if (batchPoMap.has(batchKey)) {
+              const prevBatch = batchPoMap.get(batchKey);
+              prevBatch.qty += qty;
+              prevBatch.totalPoAmt += totalPoAmt;
+              mergedDupCount++;
+            } else {
+              batchPoMap.set(batchKey, {
+                mKey,
+                poInstanceKey,
+                orderNo,
+                orderDate,
+                dueDate,
+                centerName,
+                phone: cInfo ? cInfo.phone : String(findCol(r, ['전화번호', '연락처'])).trim(),
+                address: cInfo ? cInfo.addr : String(findCol(r, ['주소', '배송지'])).trim(),
+                rawCode,
+                rawName,
+                rawOption,
+                baseName,
+                qty,
+                unitPrice,
+                totalPoAmt
+              });
+            }
+            processedItemCount++;
+          }
+        }
+
+        if (processedItemCount === 0) {
+          const sampleHeaders = Object.keys(expandedList[0].rows[0] || {}).slice(0, 6).join(', ');
+          showToast(`파일 ${expandedList.length}개를 열었으나 품목 행을 추출하지 못했습니다. (감지된 열: ${sampleHeaders})`, 'warn');
+          return;
+        }
+
+        const incomingPoInstances = new Set(Array.from(batchPoMap.values()).map(e => e.poInstanceKey));
+        for (const [oldKey, oldRow] of Array.from(convertedMap.entries())) {
+          if (!oldRow._poQtyMap) continue;
+          let removedAny = false;
+          for (const pKey of incomingPoInstances) {
+            if (oldRow._poQtyMap[pKey] !== undefined) {
+              delete oldRow._poQtyMap[pKey];
+              removedAny = true;
+            }
+          }
+          if (removedAny) {
+            const remQty = Object.values(oldRow._poQtyMap).reduce((a, b) => a + (Number(b) || 0), 0);
+            if (remQty <= 0) {
+              convertedMap.delete(oldKey);
+            } else {
+              oldRow._qty = remQty;
+              oldRow._poNos = Object.keys(oldRow._poQtyMap);
+              oldRow.itemName = formatShipmentItemName(bData, oldRow._code, oldRow._baseName, '', remQty);
+            }
+          }
+        }
+
+        for (const entry of batchPoMap.values()) {
+          if (convertedMap.has(entry.mKey)) {
+            const existing = convertedMap.get(entry.mKey);
+            if (!existing._poQtyMap) existing._poQtyMap = {};
+            const isNewPoForSku = existing._poQtyMap[entry.poInstanceKey] === undefined;
+            existing._poQtyMap[entry.poInstanceKey] = entry.qty;
+            if (isNewPoForSku) mergedDupCount++;
+
+            const summedQty = Object.values(existing._poQtyMap).reduce((a, b) => a + (Number(b) || 0), 0);
+            existing._qty = summedQty;
+            existing._poNos = Object.keys(existing._poQtyMap);
+            if (!existing._code && entry.rawCode) existing._code = entry.rawCode;
+            if (!existing._baseName && entry.baseName) existing._baseName = entry.baseName;
+            if (!existing.phone && entry.phone) existing.phone = entry.phone;
+            if (!existing.address && entry.address) existing.address = entry.address;
+            existing.itemName = formatShipmentItemName(
+              bData,
+              existing._code || entry.rawCode,
+              existing._baseName || entry.rawName,
+              entry.rawOption,
+              summedQty
+            );
+          } else {
+            const itemName = formatShipmentItemName(bData, entry.rawCode, entry.rawName, entry.rawOption, entry.qty);
+            convertedMap.set(entry.mKey, {
+              _poNo: entry.orderNo,
+              _poNos: [entry.poInstanceKey],
+              _poQtyMap: { [entry.poInstanceKey]: entry.qty },
+              _qty: entry.qty,
+              _dueDate: entry.dueDate,
+              _code: entry.rawCode,
+              _baseName: entry.baseName,
+              orderDate: '',
+              category: '쿠팡',
+              client: '쿠팡',
+              pickupDate: '',
+              centerName: entry.centerName,
+              phone: entry.phone,
+              phone2: '',
+              zip: '',
+              address: entry.address,
+              courier: '',
+              trackingNo: '',
+              orderNo: '',
+              itemName,
+              boxQty: '',
+              boxType: '',
+              baseFreight: '',
+              msg1: '',
+              msg2: '',
+              amount: ''
+            });
+          }
+
+          if (entry.rawCode) {
             ensureProductOrQueueUnmatched({
-              code: rawCode,
-              name: rawName || itemName,
-              option: rawOption,
-              sku: rawCode,
+              code: entry.rawCode,
+              name: entry.baseName,
+              option: entry.rawOption,
+              sku: entry.rawCode,
               brandGuess: 'pupping',
               sourceType: '쉽먼트발주',
               autoRegister: true
             });
-            const poKey = `${orderNo || 'SHIP'}_${rawCode}_${pickupDate}`;
+            const poKey = `${entry.orderNo || 'SHIP'}_${entry.rawCode}_${entry.dueDate}`;
             const prev = bData.poRecords[poKey];
             bData.poRecords[poKey] = {
-              poNo: orderNo || `SHIP-${pickupDate}`,
-              orderDate,
-              dueDate: pickupDate,
+              poNo: entry.orderNo || `SHIP-${entry.dueDate}`,
+              orderDate: entry.orderDate,
+              dueDate: entry.dueDate,
               receiveDate: prev?.receiveDate || '',
-              center: centerName,
-              code: rawCode,
-              orderQty: boxQty || prev?.orderQty || 0,
+              center: entry.centerName,
+              code: entry.rawCode,
+              orderQty: entry.qty || prev?.orderQty || 0,
               receiveQty: prev?.receiveQty || 0,
-              unitPrice: unitPrice || prev?.unitPrice || 0,
-              orderAmt: amount || prev?.orderAmt || 0,
+              unitPrice: entry.unitPrice || prev?.unitPrice || 0,
+              orderAmt: entry.totalPoAmt || prev?.orderAmt || 0,
               receiveAmt: prev?.receiveAmt || 0
             };
           }
         }
-      }
 
-      bData.shipmentRows = converted;
-      syncAvailableMonth();
-      await saveCloudState(`${expandedList.length}개 파일에서 총 ${converted.length}행의 퍼핑 발주서가 정리되었습니다.`);
-      renderApp();
+        const converted = Array.from(convertedMap.values());
+        bData.shipmentRows = converted;
+        const uniqueDates = Array.from(new Set(converted.map(x => x._dueDate).filter(Boolean))).sort();
+        ui.shipmentFilterDueDate = uniqueDates.length ? uniqueDates[0] : 'ALL';
+        syncAvailableMonth();
+        const mergeNote = mergedDupCount > 0 ? ` · 중복 상품코드 ${mergedDupCount}건 수량 합산` : '';
+        const skipNote = skippedZeroAvailCount > 0 ? ` · 납품가능수량 0 품목 ${skippedZeroAvailCount}건 제외` : '';
+        await saveCloudState(`${expandedList.length}개 발주서에서 총 ${converted.length}행 생성 완료${mergeNote}${skipNote}`);
+        renderApp();
 
-      if (bData.shipmentMail?.autoSendOnUpload && bData.shipmentMail?.to && converted.length) {
-        await window.triggerShipmentMailSend(true);
+        if (bData.shipmentMail?.autoSendOnUpload && bData.shipmentMail?.to && bData.shipmentMail?.webhookUrl && converted.length > 0) {
+          await window.triggerShipmentMailSend(true);
+        }
+      } catch (err) {
+        console.error('Shipment upload error:', err);
+        showToast(`발주서 변환 중 오류가 발생했습니다: ${err?.message || '파일 형식 확인 필요'}`, 'error');
       }
     }
 
-    window.handleShipmentDrop = async function (e) {
-      e.preventDefault();
-      if (!ui.isAdmin) return;
-      const files = Array.from(e.dataTransfer?.files || []);
-      if (files.length) await processShipmentFiles(files);
+    window.handleShipmentFileSelect = async function (e) {
+      const files = Array.from(e.target?.files || []);
+      if (e.target) e.target.value = '';
+      if (!files.length) return;
+      await processShipmentFiles(files);
     };
 
-    window.handleShipmentFileSelect = async function (e) {
-      if (!ui.isAdmin) return;
-      const files = Array.from(e.target?.files || []);
-      if (files.length) await processShipmentFiles(files);
-      e.target.value = '';
+    window.handleShipmentDrop = async function (e) {
+      e.preventDefault();
+      const files = Array.from(e.dataTransfer?.files || []);
+      if (!files.length) return;
+      await processShipmentFiles(files);
     };
 
     window.updateShipmentCell = async function (rIdx, key, val) {
       if (!ui.isAdmin) return;
-      const rows = appState.brands.pupping.shipmentRows;
-      if (!rows[rIdx]) return;
-      rows[rIdx][key] = val;
+      const bData = appState.brands.pupping;
+      const row = bData.shipmentRows?.[rIdx];
+      if (!row) return;
+      const trimmed = String(val ?? '').trim();
+      row[key] = trimmed;
+
       if (key === 'centerName') {
-        const cInfo = lookupCenterInfo(val);
+        const cInfo = lookupCenterInfo(trimmed);
         if (cInfo) {
-          rows[rIdx].centerName = cInfo.name;
-          rows[rIdx].phone = cInfo.phone;
-          rows[rIdx].address = cInfo.addr;
+          row.centerName = cInfo.name;
+          row.phone = cInfo.phone;
+          row.address = cInfo.addr;
+        }
+      } else if (key === 'itemName' && trimmed) {
+        const qtyMatch = trimmed.match(/\s*-\s*(\d+)\s*$/);
+        if (qtyMatch) row._qty = Number(qtyMatch[1]);
+        const baseAlias = trimmed.replace(/\s*-\s*\d+\s*$/, '').trim();
+        if (baseAlias) {
+          row._baseName = baseAlias;
+          if (row._code) {
+            if (!bData.shipmentAliases) bData.shipmentAliases = {};
+            bData.shipmentAliases[row._code] = baseAlias;
+          }
         }
       }
+
       await saveCloudState();
+      renderApp();
+    };
+
+    window.clearShipmentRows = async function () {
+      if (!ui.isAdmin) return;
+      appState.brands.pupping.shipmentRows = [];
+      ui.shipmentFilterDueDate = 'ALL';
+      await saveCloudState('쉽먼트 발주서 미리보기 목록을 비웠습니다.');
+      renderApp();
+    };
+
+    window.overrideShipmentDueDate = async function (newDate) {
+      if (!ui.isAdmin || !newDate) return;
+      const bData = appState.brands.pupping;
+      const targetFilter = ui.shipmentFilterDueDate;
+      (bData.shipmentRows || []).forEach(r => {
+        if (targetFilter === 'ALL' || (r._dueDate || '') === targetFilter) {
+          r._dueDate = newDate;
+        }
+      });
+      ui.shipmentFilterDueDate = newDate;
+      await saveCloudState(`발주서 기준일이 ${newDate}로 변경되었습니다.`);
       renderApp();
     };
 
     window.addShipmentRow = async function () {
       if (!ui.isAdmin) return;
-      const todayStr = new Date().toISOString().slice(0, 10);
+      const defaultDue = ui.shipmentFilterDueDate !== 'ALL' ? ui.shipmentFilterDueDate : new Date().toISOString().slice(0, 10);
       appState.brands.pupping.shipmentRows.push({
-        orderDate: todayStr,
+        _dueDate: defaultDue,
+        _code: '',
+        orderDate: '',
         category: '쿠팡',
         client: '쿠팡',
-        pickupDate: todayStr,
+        pickupDate: '',
         centerName: '',
         phone: '',
         phone2: '',
@@ -4797,7 +5490,8 @@
     };
 
     function buildPuppingShipmentWorkbook() {
-      const rows = appState.brands.pupping.shipmentRows || [];
+      const bData = appState.brands.pupping;
+      const rows = getFilteredShipmentRows(bData).map(item => item.r);
       const headerRow = SHIPMENT_COLS.map(c => c.label);
       const dataAoA = [headerRow];
 
@@ -4810,7 +5504,7 @@
           r.client || '쿠팡',
           r.pickupDate || '',
           r.centerName || '',
-          r.phone || (cInfo ? cInfo.phone : { f: `IFERROR(VLOOKUP(E${excelRowNum},주소!$A$2:$C$37,2,FALSE),"")` }),
+          r.phone || (cInfo ? cInfo.phone : ''),
           r.phone2 || '',
           r.zip || '',
           r.address || (cInfo ? cInfo.addr : { f: `IFERROR(VLOOKUP(E${excelRowNum},주소!$A$2:$C$37,3,FALSE),"")` }),
@@ -4829,22 +5523,93 @@
 
       const wsOrder = XLSX.utils.aoa_to_sheet(dataAoA);
       wsOrder['!cols'] = [
-        { wch: 12 }, { wch: 8 }, { wch: 10 }, { wch: 12 }, { wch: 12 },
-        { wch: 15 }, { wch: 13 }, { wch: 10 }, { wch: 46 }, { wch: 12 },
-        { wch: 16 }, { wch: 16 }, { wch: 36 }, { wch: 10 }, { wch: 10 },
-        { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 14 }
+        { wch: 11 }, { wch: 9 }, { wch: 11 }, { wch: 12 }, { wch: 12 },
+        { wch: 16 }, { wch: 12 }, { wch: 10 }, { wch: 46 }, { wch: 11 },
+        { wch: 14 }, { wch: 14 }, { wch: 38 }, { wch: 11 }, { wch: 11 },
+        { wch: 11 }, { wch: 15 }, { wch: 15 }, { wch: 13 }
       ];
+      wsOrder['!rows'] = [
+        { hpt: 22 },
+        ...rows.map(() => ({ hpt: 20 }))
+      ];
+
+      const headerBorder = {
+        top: { style: 'thin', color: { rgb: '000000' } },
+        bottom: { style: 'thin', color: { rgb: '000000' } },
+        left: { style: 'thin', color: { rgb: '000000' } },
+        right: { style: 'thin', color: { rgb: '000000' } }
+      };
+      const bodyBorder = {
+        top: { style: 'thin', color: { rgb: 'D9D9D9' } },
+        bottom: { style: 'thin', color: { rgb: 'D9D9D9' } },
+        left: { style: 'thin', color: { rgb: 'D9D9D9' } },
+        right: { style: 'thin', color: { rgb: 'D9D9D9' } }
+      };
+      const rightAlignKeys = new Set(['boxQty', 'baseFreight', 'amount']);
+
+      for (let rIdx = 0; rIdx < dataAoA.length; rIdx++) {
+        const isHeader = rIdx === 0;
+        for (let cIdx = 0; cIdx < SHIPMENT_COLS.length; cIdx++) {
+          const colMeta = SHIPMENT_COLS[cIdx];
+          const cellAddr = XLSX.utils.encode_cell({ r: rIdx, c: cIdx });
+          if (!wsOrder[cellAddr]) {
+            wsOrder[cellAddr] = { t: 's', v: '' };
+          }
+          if (isHeader) {
+            wsOrder[cellAddr].s = {
+              fill: { fgColor: { rgb: 'CCFFFF' } },
+              font: {
+                name: '맑은 고딕',
+                sz: 10,
+                bold: true,
+                color: { rgb: colMeta.required ? 'FF0000' : '000000' }
+              },
+              border: headerBorder,
+              alignment: { horizontal: 'center', vertical: 'center' }
+            };
+          } else {
+            wsOrder[cellAddr].s = {
+              fill: { fgColor: { rgb: 'FFFFFF' } },
+              font: {
+                name: '맑은 고딕',
+                sz: 10,
+                bold: false,
+                color: { rgb: '000000' }
+              },
+              border: bodyBorder,
+              alignment: {
+                horizontal: rightAlignKeys.has(colMeta.key) ? 'right' : 'left',
+                vertical: 'center'
+              }
+            };
+          }
+        }
+      }
 
       const addrAoA = [['성명', '전화번호', '주소'], ...COUPANG_CENTERS.map(c => [c.name, c.phone, c.addr])];
       const wsAddr = XLSX.utils.aoa_to_sheet(addrAoA);
       wsAddr['!cols'] = [{ wch: 14 }, { wch: 16 }, { wch: 56 }];
+      wsAddr['!rows'] = [{ hpt: 22 }, ...COUPANG_CENTERS.map(() => ({ hpt: 20 }))];
+      for (let rIdx = 0; rIdx < addrAoA.length; rIdx++) {
+        const isHeader = rIdx === 0;
+        for (let cIdx = 0; cIdx < 3; cIdx++) {
+          const cellAddr = XLSX.utils.encode_cell({ r: rIdx, c: cIdx });
+          if (!wsAddr[cellAddr]) wsAddr[cellAddr] = { t: 's', v: '' };
+          wsAddr[cellAddr].s = {
+            fill: { fgColor: { rgb: isHeader ? 'CCFFFF' : 'FFFFFF' } },
+            font: { name: '맑은 고딕', sz: 10, bold: isHeader, color: { rgb: '000000' } },
+            border: isHeader ? headerBorder : bodyBorder,
+            alignment: { horizontal: isHeader ? 'center' : 'left', vertical: 'center' }
+          };
+        }
+      }
 
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, wsOrder, '발주서');
       XLSX.utils.book_append_sheet(wb, wsAddr, '주소');
 
-      const pickupSample = (rows[0]?.pickupDate || new Date().toISOString().slice(0, 10)).replace(/-/g, '').slice(4, 8);
-      const filename = `발주양식_${pickupSample || '입고'} 입고.xlsx`;
+      const targetDue = (ui.shipmentFilterDueDate !== 'ALL' ? ui.shipmentFilterDueDate : (rows[0]?._dueDate || new Date().toISOString().slice(0, 10))).replace(/-/g, '');
+      const filename = `발주양식_${targetDue || '입고'} 입고.xlsx`;
       return { wb, filename };
     }
 
@@ -4854,149 +5619,23 @@
       showToast(`${filename} 파일이 다운로드되었습니다.`, 'success');
     };
 
-    window.openShipmentMailModal = function () {
-      if (!ui.isAdmin) return;
-      const mail = appState.brands.pupping.shipmentMail;
-      const logs = mail.logs || [];
-      const title = document.getElementById('modal-detail-title');
-      const body = document.getElementById('modal-detail-body');
-      if (!title || !body) return;
-      title.textContent = '퍼핑 발주서 자동 메일 설정 · 발송 이력';
-
-      body.innerHTML = `
-        <div class="space-y-5 text-xs">
-          <form onsubmit="saveShipmentMailConfig(event)" class="space-y-3">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">수신자 이메일 (To)</label>
-                <input id="sm-to" type="text" value="${esc(mail.to || '')}" placeholder="logistics@jworld.co.kr" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
-              </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">참조 이메일 (CC)</label>
-                <input id="sm-cc" type="text" value="${esc(mail.cc || '')}" placeholder="cc@jworld.co.kr" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
-              </div>
-            </div>
-
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">메일 제목 템플릿 (치환: {집하예정일}, {품목수}, {총수량})</label>
-              <input id="sm-subject" type="text" value="${esc(mail.subject || '')}" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
-            </div>
-
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">메일 본문 템플릿</label>
-              <textarea id="sm-body" rows="4" class="w-full px-3 py-2 rounded-lg border border-slate-300">${esc(mail.body || '')}</textarea>
-            </div>
-
-            <div>
-              <label class="block font-bold text-slate-700 mb-1">무인 백그라운드 자동 발송 Webhook / Apps Script URL (선택)</label>
-              <input id="sm-webhook" type="url" value="${esc(mail.webhookUrl || '')}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-[11px]" />
-              <p class="text-[11px] text-slate-400 mt-1">URL 미입력 시 엑셀 파일 자동 다운로드와 함께 메일 작성 창이 즉시 열립니다.</p>
-            </div>
-
-            <label class="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
-              <input id="sm-autosend" type="checkbox" ${mail.autoSendOnUpload ? 'checked' : ''} />
-              <span>발주서 업로드 및 양식 변환 직후 자동으로 메일 발송 실행</span>
-            </label>
-
-            <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <button type="button" onclick="closeModal('modal-detail')" class="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600">닫기</button>
-              <button type="submit" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white font-bold">설정 저장</button>
-            </div>
-          </form>
-
-          <div class="space-y-2 pt-2 border-t border-slate-200">
-            <div class="font-extrabold text-slate-800">발송 이력 (${logs.length}건)</div>
-            <div class="max-h-40 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
-              ${!logs.length
-                ? `<div class="p-6 text-center text-slate-400">발송된 이력이 없습니다.</div>`
-                : logs.map(lg => `
-                  <div class="p-2.5 flex items-center justify-between gap-2">
-                    <div>
-                      <div class="font-bold text-slate-800">${esc(lg.subject)}</div>
-                      <div class="text-[11px] text-slate-400">${esc(lg.sentAt)} · 수신: ${esc(lg.to || '미지정')}</div>
-                    </div>
-                    <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold text-[11px]">${esc(lg.status)}</span>
-                  </div>
-                `).join('')}
-            </div>
-          </div>
-        </div>
-      `;
-      openModal('modal-detail');
-    };
-
-    window.saveShipmentMailConfig = async function (e) {
-      e.preventDefault();
-      if (!ui.isAdmin) return;
-      const mail = appState.brands.pupping.shipmentMail;
-      mail.to = (document.getElementById('sm-to')?.value || '').trim();
-      mail.cc = (document.getElementById('sm-cc')?.value || '').trim();
-      mail.subject = (document.getElementById('sm-subject')?.value || '').trim();
-      mail.body = (document.getElementById('sm-body')?.value || '').trim();
-      mail.webhookUrl = (document.getElementById('sm-webhook')?.value || '').trim();
-      mail.autoSendOnUpload = Boolean(document.getElementById('sm-autosend')?.checked);
-      closeModal('modal-detail');
-      await saveCloudState('자동 메일 설정이 저장되었습니다.');
-    };
-
-    window.triggerShipmentMailSend = async function (isAuto = false) {
-      if (!ui.isAdmin) return;
+    window.copyShipmentMailBody = function () {
       const bData = appState.brands.pupping;
-      const rows = bData.shipmentRows || [];
+      const rows = getFilteredShipmentRows(bData).map(item => item.r);
       if (!rows.length) {
         showToast('먼저 쿠팡 발주서를 업로드해 주세요.', 'warn');
         return;
       }
-
-      const mail = bData.shipmentMail;
-      const pickupDate = rows[0]?.pickupDate || new Date().toISOString().slice(0, 10);
-      const totalBox = rows.reduce((a, b) => a + parseNumber(b.boxQty), 0);
-      const replaceTokens = (str) => String(str || '')
-        .replace(/\{집하예정일\}/g, pickupDate)
-        .replace(/\{입고일\}/g, pickupDate)
-        .replace(/\{품목수\}/g, String(rows.length))
-        .replace(/\{총수량\}/g, String(totalBox));
-
-      const subject = replaceTokens(mail.subject);
-      const bodyText = replaceTokens(mail.body);
-      const { wb, filename } = buildPuppingShipmentWorkbook();
-      const base64File = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
-
-      let statusLabel = '엑셀 생성 및 메일창 실행';
-      if (mail.webhookUrl) {
-        try {
-          await fetch(mail.webhookUrl, {
-            method: 'POST',
-            mode: 'no-cors',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              to: mail.to,
-              cc: mail.cc,
-              subject,
-              body: bodyText,
-              filename,
-              attachmentBase64: base64File
-            })
-          });
-          statusLabel = isAuto ? '업로드 직후 웹훅 자동발송' : '웹훅 백그라운드 발송 완료';
-        } catch (err) {
-          console.error('Webhook send error:', err);
-          statusLabel = '웹훅 오류 (로컬 다운로드 전환)';
-        }
-      } else {
-        XLSX.writeFile(wb, filename);
-        const mailtoUrl = `mailto:${encodeURIComponent(mail.to || '')}?cc=${encodeURIComponent(mail.cc || '')}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
-        window.open(mailtoUrl, '_blank');
-      }
-
-      mail.logs.unshift({
-        id: Date.now().toString(),
-        sentAt: new Date().toLocaleString('ko-KR'),
-        to: mail.to,
-        subject,
-        status: statusLabel
-      });
-      await saveCloudState(`퍼핑 발주서 메일 처리가 완료되었습니다. (${statusLabel})`);
+      const { subject, bodyText } = buildRenderedShipmentEmail(bData, rows);
+      const ta = document.createElement('textarea');
+      ta.value = `${subject}\n\n${bodyText}`;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('메일 제목과 본문(출고 요청일 자동 계산 포함)이 복사되었습니다.', 'success');
     };
 
     // =========================================================================
@@ -5004,8 +5643,9 @@
     // =========================================================================
     loadLocalState();
     const isViewQuery = new URLSearchParams(window.location.search).get('mode') === 'view';
-    const hasAdminSession = !isViewQuery && localStorage.getItem(ADMIN_SESSION_KEY) === '1';
-    applyAdminState(hasAdminSession);
+    const isExplicitLoggedOut = localStorage.getItem(ADMIN_SESSION_KEY) === '0';
+    const defaultToAdmin = !isViewQuery && !isExplicitLoggedOut;
+    applyAdminState(defaultToAdmin);
     setupViewerProtection();
     syncAvailableMonth();
     renderApp();
