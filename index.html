@@ -8,6 +8,7 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
@@ -1294,22 +1295,82 @@
       return '';
     }
 
-    async function readSpreadsheetFile(file) {
-      const buffer = await file.arrayBuffer();
-      const lowerName = file.name.toLowerCase();
+    async function parseBufferToRows(buffer, fileName) {
+      const lowerName = (fileName || '').toLowerCase();
+      let wb;
       if (lowerName.endsWith('.csv')) {
         let text = new TextDecoder('utf-8').decode(buffer);
         if (text.includes('\uFFFD')) {
           text = new TextDecoder('euc-kr').decode(buffer);
         }
-        const wb = XLSX.read(text, { type: 'string' });
-        const sheet = wb.Sheets[wb.SheetNames[0]];
-        return XLSX.utils.sheet_to_json(sheet, { defval: '' });
+        wb = XLSX.read(text, { type: 'string' });
       } else {
-        const wb = XLSX.read(buffer, { type: 'array' });
-        const sheet = wb.Sheets[wb.SheetNames[0]];
-        return XLSX.utils.sheet_to_json(sheet, { defval: '' });
+        wb = XLSX.read(buffer, { type: 'array' });
       }
+      if (!wb || !wb.SheetNames || !wb.SheetNames.length) return [];
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+      if (!matrix.length) return [];
+
+      const headerKeywords = ['발주번호', '주문번호', '상품번호', '옵션id', '상품명', '품목명', '날짜', '일자', '캠페인', '키워드', '출고', '매출', '발주수량', '박스수량'];
+      let headerIdx = 0;
+      for (let i = 0; i < Math.min(matrix.length, 10); i++) {
+        const rowStr = (matrix[i] || []).map(v => String(v || '').trim().toLowerCase()).join('|');
+        const hitCount = headerKeywords.filter(kw => rowStr.includes(kw)).length;
+        if (hitCount >= 2) {
+          headerIdx = i;
+          break;
+        }
+      }
+
+      const rawHeaders = (matrix[headerIdx] || []).map((h, idx) => String(h || '').trim() || `COL_${idx}`);
+      const results = [];
+      for (let r = headerIdx + 1; r < matrix.length; r++) {
+        const rowArr = matrix[r] || [];
+        if (rowArr.every(v => v === '' || v === null || v === undefined)) continue;
+        const obj = {};
+        rawHeaders.forEach((h, idx) => {
+          obj[h] = rowArr[idx] !== undefined ? rowArr[idx] : '';
+        });
+        results.push(obj);
+      }
+      return results;
+    }
+
+    async function expandSpreadsheetFiles(files) {
+      const expanded = [];
+      for (const file of files) {
+        const lower = file.name.toLowerCase();
+        if (lower.endsWith('.zip')) {
+          if (!window.JSZip) {
+            showToast('ZIP 압축 해제 라이브러리를 불러오는 중입니다. 잠시 후 다시 시도해 주세요.', 'warn');
+            continue;
+          }
+          const zip = await window.JSZip.loadAsync(await file.arrayBuffer());
+          const entries = Object.values(zip.files).filter(entry => {
+            if (entry.dir) return false;
+            const base = entry.name.split('/').pop() || '';
+            if (!base || base.startsWith('.') || entry.name.includes('__MACOSX')) return false;
+            return /\.(xlsx|xls|csv)$/i.test(base);
+          });
+          for (const entry of entries) {
+            const buf = await entry.async('arraybuffer');
+            const baseName = entry.name.split('/').pop() || entry.name;
+            const rows = await parseBufferToRows(buf, baseName);
+            if (rows.length) expanded.push({ fileName: baseName, rows });
+          }
+        } else if (/\.(xlsx|xls|csv)$/i.test(lower)) {
+          const buf = await file.arrayBuffer();
+          const rows = await parseBufferToRows(buf, file.name);
+          if (rows.length) expanded.push({ fileName: file.name, rows });
+        }
+      }
+      return expanded;
+    }
+
+    async function readSpreadsheetFile(file) {
+      const expanded = await expandSpreadsheetFiles([file]);
+      return expanded.flatMap(item => item.rows);
     }
 
     function findProductBrandByCode(code) {
@@ -1564,39 +1625,14 @@
           <div class="space-y-4">
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">파일 유형 선택</label>
-                <select id="upload-type-select" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold">
-                  <option value="auto">자동 판별 (매출 · 출고 · 발주 · 광고 · 키워드)</option>
-                  <option value="sales">매출 리포트</option>
-                  <option value="outbound">출고 로우데이터</option>
-                  <option value="po">발주 · 입고 내역서</option>
-                  <option value="ad">광고 캠페인 성과 리포트</option>
-                  <option value="keyword">광고 키워드 리포트</option>
-                </select>
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 mb-1">신규 상품번호 처리 방식</label>
-                <select id="upload-autoreg-select" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold">
-                  <option value="true">상품명이 있으면 브랜드 자동 분류 후 즉시 등록</option>
-                  <option value="false">미매칭 보관함으로 보내 수기 확인 후 연결</option>
-                </select>
-              </div>
-            </div>
-
-            <div ondragover="event.preventDefault()" ondrop="handleFileDrop(event)"
-              class="border-2 border-dashed border-slate-300 hover:border-[#2563EB] rounded-2xl p-8 text-center bg-slate-50/70 transition space-y-3">
-              <div class="w-11 h-11 rounded-2xl bg-blue-100 text-[#2563EB] mx-auto flex items-center justify-center">
-                <i data-lucide="file-spreadsheet" class="w-6 h-6"></i>
-              </div>
-              <div>
-                <p class="text-sm font-extrabold text-slate-800">엑셀(.xlsx, .xls) 또는 CSV 파일을 이곳에 드래그하세요</p>
+                <p class="text-sm font-extrabold text-slate-800">엑셀(.xlsx, .xls), CSV 또는 ZIP 파일을 이곳에 드래그하세요</p>
                 <p class="text-xs text-slate-500 mt-1">알집·퍼핑 데이터가 섞여 있어도 자동 분리되며, 동일 파일 재업로드 시 중복 합산되지 않습니다.</p>
               </div>
               <div>
                 <label class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">
                   <i data-lucide="folder-open" class="w-3.5 h-3.5"></i>
                   <span>파일 선택하기 (복수 선택 가능)</span>
-                  <input type="file" multiple accept=".xlsx,.xls,.csv" onchange="handleFileSelect(event)" class="hidden" />
+                  <input type="file" multiple accept=".xlsx,.xls,.csv,.zip" onchange="handleFileSelect(event)" class="hidden" />
                 </label>
               </div>
             </div>
@@ -4172,6 +4208,24 @@
         .filter(p => (p.seriesName || p.name) === ui.promoSelectedSeries)
         .sort((a, b) => a.startDate.localeCompare(b.startDate));
 
+      // Mini promotion calendar for selected month
+      const [yStr, mStr] = ym.split('-');
+      const year = Number(yStr);
+      const month = Number(mStr);
+      const firstDay = new Date(year, month - 1, 1).getDay();
+      const daysInMonth = new Date(year, month, 0).getDate();
+      const calCells = [];
+      for (let i = 0; i < firstDay; i++) calCells.push(null);
+      for (let d = 1; d <= daysInMonth; d++) {
+        const ds = `${ym}-${String(d).padStart(2, '0')}`;
+        const activeNames = Array.from(new Set(
+          monthPromos
+            .filter(p => p.startDate <= ds && p.endDate >= ds)
+            .map(p => p.seriesName || p.name)
+        ));
+        calCells.push({ day: d, ds, activeNames });
+      }
+
       container.innerHTML = `
         <div class="bg-white border border-slate-200 rounded-2xl p-5 space-y-4">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -4195,6 +4249,41 @@
             <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50">
               <div class="text-xs font-semibold text-slate-500">${ym} 행사 매출 비중</div>
               <div class="text-xl font-extrabold text-emerald-600 mt-1.5 tabular-nums">${fmtPct(monthPromoShare)}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+          <div class="px-5 py-3 border-b border-slate-200 flex items-center justify-between text-xs">
+            <span class="font-extrabold text-slate-900">${year}년 ${month}월 프로모션 일정 캘린더</span>
+            <span class="text-slate-400">동일 행사 다음 회차 등록 시 행사명만 깔끔하게 표기됩니다</span>
+          </div>
+          <div class="overflow-x-auto">
+            <div class="min-w-[760px]">
+              <div class="grid grid-cols-7 border-b border-slate-200 bg-slate-50/60 text-center text-xs font-bold py-2">
+                <div class="text-rose-500">일</div>
+                <div class="text-slate-600">월</div>
+                <div class="text-slate-600">화</div>
+                <div class="text-slate-600">수</div>
+                <div class="text-slate-600">목</div>
+                <div class="text-slate-600">금</div>
+                <div class="text-[#2563EB]">토</div>
+              </div>
+              <div class="grid grid-cols-7 divide-x divide-y divide-slate-200">
+                ${calCells.map((cell, idx) => {
+                  if (!cell) return `<div class="min-h-[82px] bg-slate-50/30"></div>`;
+                  const dow = idx % 7;
+                  const dayColor = dow === 0 ? 'text-rose-500' : (dow === 6 ? 'text-[#2563EB]' : 'text-slate-700');
+                  return `
+                    <div class="min-h-[82px] p-2 space-y-1">
+                      <div class="text-xs font-extrabold ${dayColor}">${cell.day}</div>
+                      <div class="space-y-1">
+                        ${cell.activeNames.map(nm => `<div class="px-1.5 py-0.5 rounded bg-blue-50 text-[#2563EB] border border-blue-100 text-[10px] font-bold truncate">${esc(nm)}</div>`).join('')}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
             </div>
           </div>
         </div>
@@ -4287,6 +4376,24 @@
       `;
     }
 
+    window.togglePromoTypeFields = function () {
+      const type = document.getElementById('pr-type')?.value || 'oneday';
+      const endWrap = document.getElementById('pr-end-wrap');
+      const startLabel = document.getElementById('pr-start-label');
+      const allWrap = document.getElementById('pr-all-wrap');
+      if (type === 'oneday') {
+        if (startLabel) startLabel.textContent = '행사일';
+        if (endWrap) endWrap.classList.add('hidden');
+        if (allWrap) allWrap.classList.add('hidden');
+        const allChk = document.getElementById('pr-all');
+        if (allChk) allChk.checked = false;
+      } else {
+        if (startLabel) startLabel.textContent = '시작일';
+        if (endWrap) endWrap.classList.remove('hidden');
+        if (allWrap) allWrap.classList.remove('hidden');
+      }
+    };
+
     window.openPromoModal = function () {
       if (!ui.isAdmin) return;
       const bData = appState.brands[ui.brand];
@@ -4296,7 +4403,7 @@
       title.textContent = '프로모션 등록 (원데이·타임세일 / 전사행사)';
       body.innerHTML = `
         <form onsubmit="submitPromoForm(event)" class="space-y-3 text-xs">
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block font-bold mb-1">행사 유형</label>
               <select id="pr-type" onchange="togglePromoTypeFields()" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-bold">
@@ -4305,69 +4412,71 @@
               </select>
             </div>
             <div>
-              <label class="block font-bold mb-1">행사명 (달력 표기명)</label>
+              <label class="block font-bold mb-1">행사명 (동일 행사명 입력 시 회차 자동 연결)</label>
               <input id="pr-name" type="text" required placeholder="예: 골드박스, 펫페어" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
             </div>
             <div>
-              <label class="block font-bold mb-1">시작일</label>
+              <label id="pr-start-label" class="block font-bold mb-1">행사일</label>
               <input id="pr-start" type="date" required value="${new Date().toISOString().slice(0, 10)}" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
             </div>
-            <div>
-              <label class="block font-bold mb-1">종료일 (원데이는 시작일과 동일)</label>
-              <input id="pr-end" type="date" required value="${new Date().toISOString().slice(0, 10)}" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+            <div id="pr-end-wrap" class="hidden">
+              <label class="block font-bold mb-1">종료일</label>
+              <input id="pr-end" type="date" value="${new Date().toISOString().slice(0, 10)}" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
             </div>
-          </div>
-          <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block font-bold mb-1">할인율 (%)</label>
-              <input id="pr-rate" type="number" step="0.1" value="15" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
-            </div>
-            <div class="flex items-end pb-2">
-              <label class="inline-flex items-center gap-2 font-bold cursor-pointer">
-                <input id="pr-all" type="checkbox" onchange="togglePromoAllProducts()" />
-                <span>전상품 참여 (전사행사 전체 적용)</span>
-              </label>
+              <input id="pr-rate" type="number" step="0.1" placeholder="예: 15" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
             </div>
           </div>
-          <div id="pr-prod-box" class="max-h-48 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
-            ${!products.length
-              ? `<div class="p-4 text-center text-slate-400">등록된 상품이 없습니다.</div>`
-              : products.map(p => `
-                <label class="flex items-center gap-2 p-2 hover:bg-slate-50 cursor-pointer">
-                  <input type="checkbox" name="pr-codes" value="${esc(p.code)}" />
-                  <span class="font-bold">${esc(p.name)}</span>
-                  <span class="text-slate-400">(${esc(p.code)})</span>
-                </label>
-              `).join('')}
+
+          <div id="pr-all-wrap" class="hidden pt-1">
+            <label class="inline-flex items-center gap-2 font-bold text-[#2563EB] cursor-pointer">
+              <input id="pr-all" type="checkbox" />
+              <span>전상품 대상 행사로 적용</span>
+            </label>
           </div>
-          <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="closeModal('modal-detail')" class="px-4 py-2 rounded-xl border border-slate-200 font-bold">취소</button>
-            <button type="submit" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white font-bold">등록</button>
+
+          <div>
+            <label class="block font-bold mb-1">참여 상품 선택 (개별 선택 시)</label>
+            <div class="max-h-48 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
+              ${!products.length
+                ? `<div class="p-5 text-center text-slate-400">등록된 상품이 없습니다. 먼저 데이터를 업로드해 주세요.</div>`
+                : products.map(p => `
+                  <label class="flex items-center gap-2 p-2 hover:bg-slate-50 cursor-pointer">
+                    <input type="checkbox" name="pr-codes" value="${esc(p.code)}" />
+                    <span class="font-bold text-slate-800">${esc(p.name)}</span>
+                    <span class="text-slate-400">(${esc(p.option || p.code)})</span>
+                  </label>
+                `).join('')}
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+            <button type="button" onclick="closeModal('modal-detail')" class="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600">취소</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white font-bold">프로모션 저장</button>
           </div>
         </form>
       `;
       openModal('modal-detail');
     };
 
-    window.togglePromoTypeFields = function () {};
-    window.togglePromoAllProducts = function () {
-      const isAll = document.getElementById('pr-all')?.checked;
-      const box = document.getElementById('pr-prod-box');
-      if (box) box.classList.toggle('opacity-40', Boolean(isAll));
-    };
-
     window.submitPromoForm = async function (e) {
       e.preventDefault();
       if (!ui.isAdmin) return;
-      const name = document.getElementById('pr-name').value.trim();
       const type = document.getElementById('pr-type').value;
+      const name = document.getElementById('pr-name').value.trim();
       const startDate = document.getElementById('pr-start').value;
-      const endDate = document.getElementById('pr-end').value || startDate;
+      const endDate = type === 'oneday' ? startDate : (document.getElementById('pr-end').value || startDate);
       const discountRate = parseNumber(document.getElementById('pr-rate').value);
-      const allProducts = document.getElementById('pr-all').checked;
-      const productCodes = allProducts ? [] : Array.from(document.querySelectorAll('input[name="pr-codes"]:checked')).map(el => el.value);
+      const allProducts = type === 'sitewide' && Boolean(document.getElementById('pr-all')?.checked);
+      const productCodes = Array.from(document.querySelectorAll('input[name="pr-codes"]:checked')).map(el => el.value);
 
-      appState.brands[ui.brand].promotions.unshift({
+      if (!allProducts && !productCodes.length) {
+        showToast('참여 상품을 1개 이상 선택하거나 전상품을 체크해 주세요.', 'warn');
+        return;
+      }
+
+      appState.brands[ui.brand].promotions.push({
         id: Date.now().toString(),
         type,
         name,
@@ -4378,8 +4487,9 @@
         allProducts,
         productCodes
       });
+      ui.promoSelectedSeries = name;
       closeModal('modal-detail');
-      await saveCloudState('프로모션이 등록되었습니다.');
+      await saveCloudState('프로모션 일정이 등록되었습니다.');
       renderApp();
     };
 
@@ -4392,7 +4502,7 @@
     };
 
     // -------------------------------------------------------------------------
-    // VIEW 19: PUPPING SHIPMENT (EXACT 19-COL FORM + 36 CENTERS VLOOKUP + MAIL MODAL)
+    // VIEW 19: PUPPING SHIPMENT (19-COLUMN STANDARD ORDER SHEET + ZIP + EMAIL)
     // -------------------------------------------------------------------------
     const SHIPMENT_COLS = [
       { key: 'orderDate', label: '발주일', required: false },
@@ -4416,12 +4526,20 @@
       { key: 'amount', label: '금액', required: true }
     ];
 
+    function lookupCenterInfo(rawName) {
+      const clean = String(rawName || '').trim();
+      if (!clean) return null;
+      const exact = COUPANG_CENTERS.find(c => c.name === clean);
+      if (exact) return exact;
+      return COUPANG_CENTERS.find(c => clean.includes(c.name) || c.name.includes(clean)) || null;
+    }
+
     function renderShipmentView(container, bData) {
       if (ui.brand !== 'pupping') {
         container.innerHTML = `
-          <div class="bg-white border border-slate-200 rounded-2xl p-12 text-center space-y-4">
-            <div class="text-sm font-extrabold text-slate-800">[쉽먼트] 탭은 퍼핑(Pupping) 전용 기능입니다.</div>
-            <p class="text-xs text-slate-500">상단 브랜드 버튼 또는 아래 버튼을 눌러 퍼핑 대시보드로 전환해 주세요.</p>
+          <div class="bg-white border border-slate-200 rounded-2xl p-12 text-center space-y-3">
+            <div class="text-sm font-extrabold text-slate-800">쉽먼트 메뉴는 [퍼핑] 브랜드 전용 기능입니다.</div>
+            <p class="text-xs text-slate-500">상단 브랜드 탭에서 퍼핑을 선택하시면 쿠팡 발주서 업로드 및 퍼핑 발주 양식 자동 변환을 이용하실 수 있습니다.</p>
             <button onclick="switchBrand('pupping')" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white text-xs font-bold">퍼핑 대시보드로 전환</button>
           </div>
         `;
@@ -4429,15 +4547,19 @@
       }
 
       const rows = bData.shipmentRows || [];
-
       container.innerHTML = `
-        <div class="bg-white border border-slate-200 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3">
+        <datalist id="coupang-center-list">
+          ${COUPANG_CENTERS.map(c => `<option value="${esc(c.name)}">${esc(c.addr)}</option>`).join('')}
+        </datalist>
+
+        <div ondragover="event.preventDefault()" ondrop="handleShipmentDrop(event)"
+          class="bg-white border border-slate-200 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-3 transition hover:border-blue-300">
           <div class="flex flex-wrap items-center gap-2">
             ${ui.isAdmin ? `
               <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">
                 <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-                <span>쿠팡 발주서 업로드 (양식 자동 변환)</span>
-                <input type="file" accept=".xlsx,.xls,.csv" onchange="handleShipmentFileSelect(event)" class="hidden" />
+                <span>쿠팡 발주서 업로드 (엑셀 · CSV · ZIP 자동해제)</span>
+                <input type="file" multiple accept=".xlsx,.xls,.csv,.zip" onchange="handleShipmentFileSelect(event)" class="hidden" />
               </label>
               <button onclick="addShipmentRow()" class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-bold">+ 행 추가</button>
             ` : ''}
@@ -4476,7 +4598,7 @@
               </thead>
               <tbody class="divide-y divide-slate-200">
                 ${!rows.length
-                  ? `<tr><td colspan="20" class="p-10 text-center text-slate-400">쿠팡 발주서를 업로드하면 퍼핑 발주 양식(19개 열)으로 자동 정리됩니다.</td></tr>`
+                  ? `<tr><td colspan="20" class="p-10 text-center text-slate-400">쿠팡 발주서(엑셀·CSV·ZIP)를 업로드하거나 드래그하면 퍼핑 발주 양식(19개 열)으로 자동 정리됩니다.</td></tr>`
                   : rows.map((r, rIdx) => `
                     <tr class="hover:bg-slate-50">
                       ${SHIPMENT_COLS.map(c => {
@@ -4488,115 +4610,151 @@
                             </td>
                           `;
                         }
+                        const widthClass = c.key === 'address' ? 'w-56' : (c.key === 'itemName' ? 'w-44' : 'w-24');
                         return `
                           <td class="p-1 border-r border-slate-100">
                             <input type="text" value="${esc(r[c.key] ?? '')}" ${!ui.isAdmin ? 'disabled' : ''}
                               onchange="updateShipmentCell(${rIdx}, '${c.key}', this.value)"
-                              class="w-28 px-1.5 py-1 rounded border border-transparent hover:border-slate-200 focus:border-blue-400 bg-transparent" />
+                              class="${widthClass} px-1.5 py-1 rounded border border-transparent hover:border-slate-200 focus:border-blue-400 bg-transparent" />
                           </td>
                         `;
                       }).join('')}
-                      ${ui.isAdmin ? `<td class="p-1 text-center"><button onclick="deleteShipmentRow(${rIdx})" class="text-rose-500 font-bold px-2">×</button></td>` : ''}
+                      ${ui.isAdmin ? `<td class="p-1 text-center"><button onclick="deleteShipmentRow(${rIdx})" class="text-slate-400 hover:text-rose-500 font-bold">×</button></td>` : ''}
                     </tr>
                   `).join('')}
               </tbody>
             </table>
           </div>
-          <datalist id="coupang-center-list">
-            ${COUPANG_CENTERS.map(c => `<option value="${esc(c.name)}">${esc(c.addr)}</option>`).join('')}
-          </datalist>
         </div>
       `;
     }
 
-    function lookupCenterInfo(centerName) {
-      const clean = String(centerName || '').trim();
-      if (!clean) return null;
-      return COUPANG_CENTERS.find(c => c.name === clean || clean.includes(c.name) || c.name.includes(clean)) || null;
+    async function processShipmentFiles(files) {
+      if (!ui.isAdmin) return;
+      const expandedList = await expandSpreadsheetFiles(files);
+      if (!expandedList.length) {
+        showToast('읽을 수 있는 엑셀/CSV 데이터가 없습니다.', 'warn');
+        return;
+      }
+
+      const bData = appState.brands.pupping;
+      const converted = [];
+      const todayStr = new Date().toISOString().slice(0, 10);
+
+      for (const { fileName, rows } of expandedList) {
+        const centerFromFile = COUPANG_CENTERS.find(c => fileName.includes(c.name))?.name || '';
+        const poFromFile = (fileName.match(/\d{6,}/) || [])[0] || '';
+
+        for (const r of rows) {
+          const orderDate = normalizeDate(findCol(r, ['발주일', '일자', '주문일', 'Date'])) || todayStr;
+          const pickupDate = normalizeDate(findCol(r, ['집하예정일', '입고예정일', '납기일', '예정일'])) || orderDate;
+          const rawCenter = String(findCol(r, ['물류센터', '센터', '성명', '납품처', '입고센터']) || centerFromFile).trim();
+          const cInfo = lookupCenterInfo(rawCenter);
+          const centerName = cInfo ? cInfo.name : rawCenter;
+
+          const orderNo = String(findCol(r, ['발주번호', '주문번호', 'PO번호', 'PO']) || poFromFile).trim();
+          const rawCode = String(findCol(r, ['상품번호', '옵션ID', '노출상품ID', '바코드', 'SKU'])).trim();
+          const rawName = String(findCol(r, ['품목명', '상품명', '등록상품명', '옵션명'])).trim();
+          const rawOption = String(findCol(r, ['옵션', '단품명'])).trim();
+
+          const catalogItem = rawCode ? bData.productCatalog[rawCode] : null;
+          const itemName = catalogItem
+            ? [catalogItem.name, catalogItem.option].filter(Boolean).join(' ')
+            : [rawName, rawOption].filter(Boolean).join(' ');
+
+          if (!itemName && !orderNo) continue;
+
+          const boxQty = parseNumber(findCol(r, ['박스수량', '발주수량', '요청수량', '주문수량', '수량']));
+          const unitPrice = parseNumber(findCol(r, ['공급단가', '매입단가', '단가']));
+          let amount = parseNumber(findCol(r, ['금액', '발주금액', '공급가액', '합계금액']));
+          if (!amount && unitPrice && boxQty) amount = unitPrice * boxQty;
+
+          converted.push({
+            orderDate,
+            category: '쿠팡',
+            client: '쿠팡',
+            pickupDate,
+            centerName,
+            phone: String(findCol(r, ['전화번호', '연락처']) || (cInfo ? cInfo.phone : '')).trim(),
+            phone2: String(findCol(r, ['전화번호2'])).trim(),
+            zip: String(findCol(r, ['우편번호'])).trim(),
+            address: String(findCol(r, ['주소', '배송지']) || (cInfo ? cInfo.addr : '')).trim(),
+            courier: String(findCol(r, ['택배사'])).trim(),
+            trackingNo: String(findCol(r, ['운송장번호', '송장번호'])).trim(),
+            orderNo,
+            itemName,
+            boxQty: boxQty || '',
+            boxType: String(findCol(r, ['박스타입'])).trim(),
+            baseFreight: String(findCol(r, ['기본운임'])).trim(),
+            msg1: String(findCol(r, ['배송메세지1', '배송메시지1', '비고'])).trim(),
+            msg2: String(findCol(r, ['배송메세지2', '배송메시지2'])).trim(),
+            amount: amount || ''
+          });
+
+          if (rawCode) {
+            ensureProductOrQueueUnmatched({
+              code: rawCode,
+              name: rawName || itemName,
+              option: rawOption,
+              sku: rawCode,
+              brandGuess: 'pupping',
+              sourceType: '쉽먼트발주',
+              autoRegister: true
+            });
+            const poKey = `${orderNo || 'SHIP'}_${rawCode}_${pickupDate}`;
+            const prev = bData.poRecords[poKey];
+            bData.poRecords[poKey] = {
+              poNo: orderNo || `SHIP-${pickupDate}`,
+              orderDate,
+              dueDate: pickupDate,
+              receiveDate: prev?.receiveDate || '',
+              center: centerName,
+              code: rawCode,
+              orderQty: boxQty || prev?.orderQty || 0,
+              receiveQty: prev?.receiveQty || 0,
+              unitPrice: unitPrice || prev?.unitPrice || 0,
+              orderAmt: amount || prev?.orderAmt || 0,
+              receiveAmt: prev?.receiveAmt || 0
+            };
+          }
+        }
+      }
+
+      bData.shipmentRows = converted;
+      syncAvailableMonth();
+      await saveCloudState(`${expandedList.length}개 파일에서 총 ${converted.length}행의 퍼핑 발주서가 정리되었습니다.`);
+      renderApp();
+
+      if (bData.shipmentMail?.autoSendOnUpload && bData.shipmentMail?.to && converted.length) {
+        await window.triggerShipmentMailSend(true);
+      }
     }
+
+    window.handleShipmentDrop = async function (e) {
+      e.preventDefault();
+      if (!ui.isAdmin) return;
+      const files = Array.from(e.dataTransfer?.files || []);
+      if (files.length) await processShipmentFiles(files);
+    };
 
     window.handleShipmentFileSelect = async function (e) {
       if (!ui.isAdmin) return;
-      const file = e.target?.files?.[0];
-      if (!file) return;
-      const rawRows = await readSpreadsheetFile(file);
-      if (!rawRows.length) return;
-
-      const bData = appState.brands.pupping;
-      const todayStr = new Date().toISOString().slice(0, 10);
-      const converted = rawRows.map(r => {
-        const orderDate = normalizeDate(findCol(r, ['발주일', '일자', '날짜'])) || todayStr;
-        const pickupDate = normalizeDate(findCol(r, ['입고예정일', '집하예정일', '납기일'])) || orderDate;
-        const rawCenter = String(findCol(r, ['물류센터', '센터', '성명', '입고센터'])).trim();
-        const centerObj = lookupCenterInfo(rawCenter);
-        const code = String(findCol(r, ['상품번호', '바코드', '옵션ID', 'SKU'])).trim();
-        const rawItem = String(findCol(r, ['상품명', '품목명', '옵션명'])).trim();
-        const mappedProd = code ? bData.productCatalog[code] : null;
-        const itemName = mappedProd ? `${mappedProd.name}${mappedProd.option ? ' (' + mappedProd.option + ')' : ''}` : rawItem;
-        const qty = parseNumber(findCol(r, ['발주수량', '박스수량', '주문수량', '수량']));
-        const amount = parseNumber(findCol(r, ['발주금액', '공급가액', '금액']));
-        const orderNo = String(findCol(r, ['발주번호', '주문번호', 'PO번호'])).trim();
-
-        // Sync to PO records as well
-        if (code) {
-          ensureProductOrQueueUnmatched({ code, name: rawItem, option: '', sku: code, brandGuess: 'pupping', sourceType: '쉽먼트', autoRegister: true });
-          const poKey = `${orderNo || 'SHIP-' + orderDate}_${code}_${pickupDate}`;
-          bData.poRecords[poKey] = {
-            poNo: orderNo || `SHIP-${orderDate}`,
-            orderDate,
-            dueDate: pickupDate,
-            receiveDate: '',
-            center: centerObj ? centerObj.name : rawCenter,
-            code,
-            orderQty: qty,
-            receiveQty: bData.poRecords[poKey]?.receiveQty || 0,
-            unitPrice: qty > 0 ? Math.round(amount / qty) : 0,
-            orderAmt: amount,
-            receiveAmt: bData.poRecords[poKey]?.receiveAmt || 0
-          };
-        }
-
-        return {
-          orderDate,
-          category: '쿠팡',
-          client: '쿠팡',
-          pickupDate,
-          centerName: centerObj ? centerObj.name : rawCenter,
-          phone: centerObj ? centerObj.phone : String(findCol(r, ['전화번호'])).trim(),
-          phone2: '',
-          zip: '',
-          address: centerObj ? centerObj.addr : String(findCol(r, ['주소'])).trim(),
-          courier: String(findCol(r, ['택배사'])).trim(),
-          trackingNo: String(findCol(r, ['운송장번호'])).trim(),
-          orderNo,
-          itemName,
-          boxQty: qty,
-          boxType: String(findCol(r, ['박스타입'])).trim(),
-          baseFreight: parseNumber(findCol(r, ['기본운임'])) || '',
-          msg1: String(findCol(r, ['배송메세지1'])).trim(),
-          msg2: String(findCol(r, ['배송메세지2'])).trim(),
-          amount
-        };
-      });
-
-      bData.shipmentRows = converted;
-      await saveCloudState(`퍼핑 발주 양식 ${converted.length}건으로 자동 변환되었습니다.`);
-      if (bData.shipmentMail.autoSendOnUpload) {
-        await triggerShipmentMailSend();
-      }
-      renderApp();
+      const files = Array.from(e.target?.files || []);
+      if (files.length) await processShipmentFiles(files);
+      e.target.value = '';
     };
 
-    window.updateShipmentCell = async function (idx, key, val) {
+    window.updateShipmentCell = async function (rIdx, key, val) {
       if (!ui.isAdmin) return;
-      const row = appState.brands.pupping.shipmentRows[idx];
-      if (!row) return;
-      row[key] = val;
+      const rows = appState.brands.pupping.shipmentRows;
+      if (!rows[rIdx]) return;
+      rows[rIdx][key] = val;
       if (key === 'centerName') {
-        const c = lookupCenterInfo(val);
-        if (c) {
-          row.phone = c.phone;
-          row.address = c.addr;
+        const cInfo = lookupCenterInfo(val);
+        if (cInfo) {
+          rows[rIdx].centerName = cInfo.name;
+          rows[rIdx].phone = cInfo.phone;
+          rows[rIdx].address = cInfo.addr;
         }
       }
       await saveCloudState();
@@ -4605,11 +4763,12 @@
 
     window.addShipmentRow = async function () {
       if (!ui.isAdmin) return;
+      const todayStr = new Date().toISOString().slice(0, 10);
       appState.brands.pupping.shipmentRows.push({
-        orderDate: new Date().toISOString().slice(0, 10),
+        orderDate: todayStr,
         category: '쿠팡',
         client: '쿠팡',
-        pickupDate: '',
+        pickupDate: todayStr,
         centerName: '',
         phone: '',
         phone2: '',
@@ -4630,56 +4789,182 @@
       renderApp();
     };
 
-    window.deleteShipmentRow = async function (idx) {
+    window.deleteShipmentRow = async function (rIdx) {
       if (!ui.isAdmin) return;
-      appState.brands.pupping.shipmentRows.splice(idx, 1);
+      appState.brands.pupping.shipmentRows.splice(rIdx, 1);
       await saveCloudState();
       renderApp();
     };
 
-    function buildPuppingShipmentWorkbook(bData) {
-      const rows = bData.shipmentRows || [];
+    function buildPuppingShipmentWorkbook() {
+      const rows = appState.brands.pupping.shipmentRows || [];
       const headerRow = SHIPMENT_COLS.map(c => c.label);
-      const dataRows = rows.map(r => SHIPMENT_COLS.map(c => r[c.key] ?? ''));
-      const wsOrder = XLSX.utils.aoa_to_sheet([headerRow, ...dataRows]);
+      const dataAoA = [headerRow];
 
-      const addrHeader = ['성명', '전화번호', '주소'];
-      const addrRows = COUPANG_CENTERS.map(c => [c.name, c.phone, c.addr]);
-      const wsAddr = XLSX.utils.aoa_to_sheet([addrHeader, ...addrRows]);
+      rows.forEach((r, idx) => {
+        const excelRowNum = idx + 2;
+        const cInfo = lookupCenterInfo(r.centerName);
+        dataAoA.push([
+          r.orderDate || '',
+          r.category || '쿠팡',
+          r.client || '쿠팡',
+          r.pickupDate || '',
+          r.centerName || '',
+          r.phone || (cInfo ? cInfo.phone : { f: `IFERROR(VLOOKUP(E${excelRowNum},주소!$A$2:$C$37,2,FALSE),"")` }),
+          r.phone2 || '',
+          r.zip || '',
+          r.address || (cInfo ? cInfo.addr : { f: `IFERROR(VLOOKUP(E${excelRowNum},주소!$A$2:$C$37,3,FALSE),"")` }),
+          r.courier || '',
+          r.trackingNo || '',
+          r.orderNo || '',
+          r.itemName || '',
+          r.boxQty === '' ? '' : parseNumber(r.boxQty),
+          r.boxType || '',
+          r.baseFreight || '',
+          r.msg1 || '',
+          r.msg2 || '',
+          r.amount === '' ? '' : parseNumber(r.amount)
+        ]);
+      });
+
+      const wsOrder = XLSX.utils.aoa_to_sheet(dataAoA);
+      wsOrder['!cols'] = [
+        { wch: 12 }, { wch: 8 }, { wch: 10 }, { wch: 12 }, { wch: 12 },
+        { wch: 15 }, { wch: 13 }, { wch: 10 }, { wch: 46 }, { wch: 12 },
+        { wch: 16 }, { wch: 16 }, { wch: 36 }, { wch: 10 }, { wch: 10 },
+        { wch: 10 }, { wch: 18 }, { wch: 18 }, { wch: 14 }
+      ];
+
+      const addrAoA = [['성명', '전화번호', '주소'], ...COUPANG_CENTERS.map(c => [c.name, c.phone, c.addr])];
+      const wsAddr = XLSX.utils.aoa_to_sheet(addrAoA);
+      wsAddr['!cols'] = [{ wch: 14 }, { wch: 16 }, { wch: 56 }];
 
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, wsOrder, '발주서');
       XLSX.utils.book_append_sheet(wb, wsAddr, '주소');
-      return wb;
+
+      const pickupSample = (rows[0]?.pickupDate || new Date().toISOString().slice(0, 10)).replace(/-/g, '').slice(4, 8);
+      const filename = `발주양식_${pickupSample || '입고'} 입고.xlsx`;
+      return { wb, filename };
     }
 
     window.downloadPuppingShipmentExcel = function () {
-      const bData = appState.brands.pupping;
-      const wb = buildPuppingShipmentWorkbook(bData);
-      const pickup = (bData.shipmentRows[0]?.pickupDate || new Date().toISOString().slice(0, 10)).slice(5).replace('-', '');
-      XLSX.writeFile(wb, `발주양식_${pickup || '입고'} 입고.xlsx`);
+      const { wb, filename } = buildPuppingShipmentWorkbook();
+      XLSX.writeFile(wb, filename);
+      showToast(`${filename} 파일이 다운로드되었습니다.`, 'success');
     };
 
-    window.triggerShipmentMailSend = async function () {
-      const bData = appState.brands.pupping;
-      const mail = bData.shipmentMail;
-      const rows = bData.shipmentRows || [];
-      const pickupDate = rows[0]?.pickupDate || new Date().toISOString().slice(0, 10);
-      const totalBoxes = rows.reduce((a, b) => a + parseNumber(b.boxQty), 0);
+    window.openShipmentMailModal = function () {
+      if (!ui.isAdmin) return;
+      const mail = appState.brands.pupping.shipmentMail;
+      const logs = mail.logs || [];
+      const title = document.getElementById('modal-detail-title');
+      const body = document.getElementById('modal-detail-body');
+      if (!title || !body) return;
+      title.textContent = '퍼핑 발주서 자동 메일 설정 · 발송 이력';
 
-      const fillTpl = (str) => String(str || '')
+      body.innerHTML = `
+        <div class="space-y-5 text-xs">
+          <form onsubmit="saveShipmentMailConfig(event)" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">수신자 이메일 (To)</label>
+                <input id="sm-to" type="text" value="${esc(mail.to || '')}" placeholder="logistics@jworld.co.kr" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">참조 이메일 (CC)</label>
+                <input id="sm-cc" type="text" value="${esc(mail.cc || '')}" placeholder="cc@jworld.co.kr" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">메일 제목 템플릿 (치환: {집하예정일}, {품목수}, {총수량})</label>
+              <input id="sm-subject" type="text" value="${esc(mail.subject || '')}" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">메일 본문 템플릿</label>
+              <textarea id="sm-body" rows="4" class="w-full px-3 py-2 rounded-lg border border-slate-300">${esc(mail.body || '')}</textarea>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">무인 백그라운드 자동 발송 Webhook / Apps Script URL (선택)</label>
+              <input id="sm-webhook" type="url" value="${esc(mail.webhookUrl || '')}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-[11px]" />
+              <p class="text-[11px] text-slate-400 mt-1">URL 미입력 시 엑셀 파일 자동 다운로드와 함께 메일 작성 창이 즉시 열립니다.</p>
+            </div>
+
+            <label class="inline-flex items-center gap-2 font-bold text-slate-800 cursor-pointer">
+              <input id="sm-autosend" type="checkbox" ${mail.autoSendOnUpload ? 'checked' : ''} />
+              <span>발주서 업로드 및 양식 변환 직후 자동으로 메일 발송 실행</span>
+            </label>
+
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+              <button type="button" onclick="closeModal('modal-detail')" class="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600">닫기</button>
+              <button type="submit" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white font-bold">설정 저장</button>
+            </div>
+          </form>
+
+          <div class="space-y-2 pt-2 border-t border-slate-200">
+            <div class="font-extrabold text-slate-800">발송 이력 (${logs.length}건)</div>
+            <div class="max-h-40 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
+              ${!logs.length
+                ? `<div class="p-6 text-center text-slate-400">발송된 이력이 없습니다.</div>`
+                : logs.map(lg => `
+                  <div class="p-2.5 flex items-center justify-between gap-2">
+                    <div>
+                      <div class="font-bold text-slate-800">${esc(lg.subject)}</div>
+                      <div class="text-[11px] text-slate-400">${esc(lg.sentAt)} · 수신: ${esc(lg.to || '미지정')}</div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 font-bold text-[11px]">${esc(lg.status)}</span>
+                  </div>
+                `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+      openModal('modal-detail');
+    };
+
+    window.saveShipmentMailConfig = async function (e) {
+      e.preventDefault();
+      if (!ui.isAdmin) return;
+      const mail = appState.brands.pupping.shipmentMail;
+      mail.to = (document.getElementById('sm-to')?.value || '').trim();
+      mail.cc = (document.getElementById('sm-cc')?.value || '').trim();
+      mail.subject = (document.getElementById('sm-subject')?.value || '').trim();
+      mail.body = (document.getElementById('sm-body')?.value || '').trim();
+      mail.webhookUrl = (document.getElementById('sm-webhook')?.value || '').trim();
+      mail.autoSendOnUpload = Boolean(document.getElementById('sm-autosend')?.checked);
+      closeModal('modal-detail');
+      await saveCloudState('자동 메일 설정이 저장되었습니다.');
+    };
+
+    window.triggerShipmentMailSend = async function (isAuto = false) {
+      if (!ui.isAdmin) return;
+      const bData = appState.brands.pupping;
+      const rows = bData.shipmentRows || [];
+      if (!rows.length) {
+        showToast('먼저 쿠팡 발주서를 업로드해 주세요.', 'warn');
+        return;
+      }
+
+      const mail = bData.shipmentMail;
+      const pickupDate = rows[0]?.pickupDate || new Date().toISOString().slice(0, 10);
+      const totalBox = rows.reduce((a, b) => a + parseNumber(b.boxQty), 0);
+      const replaceTokens = (str) => String(str || '')
         .replace(/\{집하예정일\}/g, pickupDate)
         .replace(/\{입고일\}/g, pickupDate)
         .replace(/\{품목수\}/g, String(rows.length))
-        .replace(/\{총수량\}/g, String(totalBoxes));
+        .replace(/\{총수량\}/g, String(totalBox));
 
-      const subject = fillTpl(mail.subject);
-      const body = fillTpl(mail.body);
+      const subject = replaceTokens(mail.subject);
+      const bodyText = replaceTokens(mail.body);
+      const { wb, filename } = buildPuppingShipmentWorkbook();
+      const base64File = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
 
+      let statusLabel = '엑셀 생성 및 메일창 실행';
       if (mail.webhookUrl) {
         try {
-          const wb = buildPuppingShipmentWorkbook(bData);
-          const base64 = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
           await fetch(mail.webhookUrl, {
             method: 'POST',
             mode: 'no-cors',
@@ -4688,100 +4973,43 @@
               to: mail.to,
               cc: mail.cc,
               subject,
-              body,
-              fileName: `발주양식_${pickupDate.slice(5).replace('-', '')} 입고.xlsx`,
-              fileBase64: base64
+              body: bodyText,
+              filename,
+              attachmentBase64: base64File
             })
           });
-          mail.logs.unshift({ sentAt: new Date().toLocaleString('ko-KR'), to: mail.to || '(수신자 미입력)', subject, mode: 'Webhook 자동발송' });
-          await saveCloudState('자동 메일 발송 요청이 전송되었습니다.');
-          return;
+          statusLabel = isAuto ? '업로드 직후 웹훅 자동발송' : '웹훅 백그라운드 발송 완료';
         } catch (err) {
           console.error('Webhook send error:', err);
+          statusLabel = '웹훅 오류 (로컬 다운로드 전환)';
         }
-      }
-
-      downloadPuppingShipmentExcel();
-      const mailto = `mailto:${encodeURIComponent(mail.to || '')}?cc=${encodeURIComponent(mail.cc || '')}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
-      window.open(mailto, '_blank');
-      mail.logs.unshift({ sentAt: new Date().toLocaleString('ko-KR'), to: mail.to || '(수신자 미입력)', subject, mode: '엑셀생성+메일창' });
-      await saveCloudState('발주서 엑셀 다운로드 및 메일 작성 창이 열렸습니다.');
-    };
-
-    window.openShipmentMailModal = function () {
-      if (!ui.isAdmin) return;
-      const mail = appState.brands.pupping.shipmentMail;
-      const title = document.getElementById('modal-detail-title');
-      const body = document.getElementById('modal-detail-body');
-      title.textContent = '퍼핑 쉽먼트 자동 메일 설정 및 발송 이력';
-      body.innerHTML = `
-        <div class="space-y-5 text-xs">
-          <form onsubmit="saveShipmentMailSettings(event)" class="space-y-3">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div><label class="block font-bold mb-1">수신자 이메일 (To)</label><input id="sm-to" type="text" value="${esc(mail.to)}" placeholder="logistics@jworld.co.kr" class="w-full px-3 py-2 rounded-lg border border-slate-300" /></div>
-              <div><label class="block font-bold mb-1">참조 (CC)</label><input id="sm-cc" type="text" value="${esc(mail.cc)}" placeholder="team@jworld.co.kr" class="w-full px-3 py-2 rounded-lg border border-slate-300" /></div>
-            </div>
-            <div><label class="block font-bold mb-1">메일 제목 템플릿</label><input id="sm-subj" type="text" value="${esc(mail.subject)}" class="w-full px-3 py-2 rounded-lg border border-slate-300" /></div>
-            <div><label class="block font-bold mb-1">메일 본문 템플릿</label><textarea id="sm-body" rows="4" class="w-full px-3 py-2 rounded-lg border border-slate-300">${esc(mail.body)}</textarea></div>
-            <div><label class="block font-bold mb-1">Google Apps Script / Webhook 자동 발송 URL (선택)</label><input id="sm-webhook" type="url" value="${esc(mail.webhookUrl)}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-lg border border-slate-300 font-mono text-[11px]" /></div>
-            <label class="inline-flex items-center gap-2 font-bold cursor-pointer">
-              <input id="sm-auto" type="checkbox" ${mail.autoSendOnUpload ? 'checked' : ''} />
-              <span>쿠팡 발주서 업로드 시 자동으로 메일 발송 실행</span>
-            </label>
-            <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
-              <button type="button" onclick="closeModal('modal-detail')" class="px-4 py-2 rounded-xl border border-slate-200 font-bold">닫기</button>
-              <button type="submit" class="px-4 py-2 rounded-xl bg-[#2563EB] text-white font-bold">설정 저장</button>
-            </div>
-          </form>
-
-          <div class="space-y-2 pt-3 border-t border-slate-200">
-            <div class="font-extrabold text-slate-800">최근 메일 발송 이력 (${(mail.logs || []).length}건)</div>
-            <div class="max-h-40 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100">
-              ${!(mail.logs || []).length
-                ? `<div class="p-4 text-center text-slate-400">발송 이력이 없습니다.</div>`
-                : mail.logs.map(l => `<div class="p-2.5 flex items-center justify-between"><div><div class="font-bold text-slate-800">${esc(l.subject)}</div><div class="text-[11px] text-slate-400">${esc(l.to)} · ${esc(l.mode)}</div></div><span class="text-[11px] text-slate-500">${esc(l.sentAt)}</span></div>`).join('')}
-            </div>
-          </div>
-        </div>
-      `;
-      openModal('modal-detail');
-    };
-
-    window.saveShipmentMailSettings = async function (e) {
-      e.preventDefault();
-      if (!ui.isAdmin) return;
-      const mail = appState.brands.pupping.shipmentMail;
-      mail.to = document.getElementById('sm-to').value.trim();
-      mail.cc = document.getElementById('sm-cc').value.trim();
-      mail.subject = document.getElementById('sm-subj').value.trim();
-      mail.body = document.getElementById('sm-body').value;
-      mail.webhookUrl = document.getElementById('sm-webhook').value.trim();
-      mail.autoSendOnUpload = document.getElementById('sm-auto').checked;
-      closeModal('modal-detail');
-      await saveCloudState('쉽먼트 자동 메일 설정이 저장되었습니다.');
-    };
-
-    // =========================================================================
-    // 9. BOOTSTRAP ON WINDOW LOAD
-    // =========================================================================
-    window.addEventListener('DOMContentLoaded', () => {
-      loadLocalState();
-      setupViewerProtection();
-
-      const params = new URLSearchParams(window.location.search);
-      const isViewMode = params.get('mode') === 'view';
-      const hasAdminSession = localStorage.getItem(ADMIN_SESSION_KEY) === '1';
-
-      if (isViewMode) {
-        applyAdminState(false);
       } else {
-        applyAdminState(hasAdminSession);
+        XLSX.writeFile(wb, filename);
+        const mailtoUrl = `mailto:${encodeURIComponent(mail.to || '')}?cc=${encodeURIComponent(mail.cc || '')}&subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(bodyText)}`;
+        window.open(mailtoUrl, '_blank');
       }
 
-      syncAvailableMonth();
-      renderApp();
-      initCloudSync();
-    });
+      mail.logs.unshift({
+        id: Date.now().toString(),
+        sentAt: new Date().toLocaleString('ko-KR'),
+        to: mail.to,
+        subject,
+        status: statusLabel
+      });
+      await saveCloudState(`퍼핑 발주서 메일 처리가 완료되었습니다. (${statusLabel})`);
+    };
+
+    // =========================================================================
+    // 9. INITIALIZATION BOOTSTRAP
+    // =========================================================================
+    loadLocalState();
+    const isViewQuery = new URLSearchParams(window.location.search).get('mode') === 'view';
+    const hasAdminSession = !isViewQuery && localStorage.getItem(ADMIN_SESSION_KEY) === '1';
+    applyAdminState(hasAdminSession);
+    setupViewerProtection();
+    syncAvailableMonth();
+    renderApp();
+    initCloudSync();
   </script>
 </body>
 </html>
