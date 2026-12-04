@@ -368,6 +368,15 @@
     const GMAIL_TOKEN_SESSION_KEY = 'pupping_gmail_access_token_v1';
     const SHIPMENT_ORIG_FILES_KEY = 'pupping_shipment_orig_files_v1';
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'jworld-coupang-ops';
+    const EMBEDDED_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyDwtyQGNGAeXSRSB5Bym5M_Hjpr9Go22iU",
+      authDomain: "pupping-ops.firebaseapp.com",
+      projectId: "pupping-ops",
+      storageBucket: "pupping-ops.firebasestorage.app",
+      messagingSenderId: "725792620970",
+      appId: "1:725792620970:web:bbadc38de7a0380252ebd3",
+      measurementId: "G-2ZYLVZ5ZG1"
+    };
     let gmailAccessToken = sessionStorage.getItem(GMAIL_TOKEN_SESSION_KEY) || '';
     let gmailConnectedEmail = sessionStorage.getItem(GMAIL_TOKEN_SESSION_KEY + '_email') || '';
     let shipmentOriginalFiles = [];
@@ -824,11 +833,17 @@
     }
 
     function getActiveFirebaseConfig() {
+      const saved = localStorage.getItem(CUSTOM_FB_CFG_KEY);
+      if (saved) {
+        const parsedSaved = parseFirebaseConfigInput(saved);
+        if (parsedSaved && parsedSaved.apiKey) return parsedSaved;
+      }
+      if (EMBEDDED_FIREBASE_CONFIG && EMBEDDED_FIREBASE_CONFIG.apiKey) {
+        return EMBEDDED_FIREBASE_CONFIG;
+      }
       if (typeof __firebase_config !== 'undefined' && __firebase_config) {
         return parseFirebaseConfigInput(__firebase_config);
       }
-      const saved = localStorage.getItem(CUSTOM_FB_CFG_KEY);
-      if (saved) return parseFirebaseConfigInput(saved);
       return null;
     }
 
@@ -843,17 +858,32 @@
         auth = getAuth(fbApp);
         db = getFirestore(fbApp);
 
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else if (!auth.currentUser) {
+        const isEmbeddedProject = EMBEDDED_FIREBASE_CONFIG && cfg.projectId === EMBEDDED_FIREBASE_CONFIG.projectId;
+        let authed = false;
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token && !isEmbeddedProject) {
+          try {
+            await signInWithCustomToken(auth, __initial_auth_token);
+            authed = true;
+          } catch (_) {
+            authed = false;
+          }
+        }
+        if (!authed && !auth.currentUser) {
           await signInAnonymously(auth);
         }
 
         cloudDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'ops_dashboard', 'shared_state');
         updateSyncPill('cloud', '실시간 동기화');
 
-        onSnapshot(cloudDocRef, (snap) => {
-          if (!snap.exists()) return;
+        onSnapshot(cloudDocRef, async (snap) => {
+          if (!snap.exists()) {
+            if (auth?.currentUser && !isApplyingRemote) {
+              try {
+                await setDoc(cloudDocRef, JSON.parse(JSON.stringify(appState)));
+              } catch (_) {}
+            }
+            return;
+          }
           const remote = snap.data();
           if (!remote) return;
           isApplyingRemote = true;
@@ -1270,9 +1300,11 @@
       const emailEl = document.getElementById('set-admin-email');
       const pwEl = document.getElementById('set-admin-pw');
       const fbEl = document.getElementById('set-fb-config');
+      const badgeEl = document.getElementById('settings-fb-badge');
       if (emailEl) emailEl.value = appState.meta.adminEmail || '';
       if (pwEl) pwEl.value = appState.meta.adminPassword || 'eunchae2027';
-      if (fbEl) fbEl.value = localStorage.getItem(CUSTOM_FB_CFG_KEY) || '';
+      if (fbEl) fbEl.value = localStorage.getItem(CUSTOM_FB_CFG_KEY) || JSON.stringify(EMBEDDED_FIREBASE_CONFIG, null, 2);
+      if (badgeEl) badgeEl.textContent = 'pupping-ops 영구 연결됨';
       openModal('modal-admin-settings');
     };
 
