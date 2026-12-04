@@ -366,49 +366,81 @@
     const CUSTOM_FB_CFG_KEY = 'jworld_coupang_fb_cfg_v4';
     const ADMIN_SESSION_KEY = 'jworld_coupang_admin_session_v4';
     const GMAIL_TOKEN_SESSION_KEY = 'pupping_gmail_access_token_v1';
+    const SHIPMENT_ORIG_FILES_KEY = 'pupping_shipment_orig_files_v1';
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'jworld-coupang-ops';
     let gmailAccessToken = sessionStorage.getItem(GMAIL_TOKEN_SESSION_KEY) || '';
     let gmailConnectedEmail = sessionStorage.getItem(GMAIL_TOKEN_SESSION_KEY + '_email') || '';
+    let shipmentOriginalFiles = [];
+    try {
+      const savedOrigFiles = sessionStorage.getItem(SHIPMENT_ORIG_FILES_KEY);
+      if (savedOrigFiles) shipmentOriginalFiles = JSON.parse(savedOrigFiles);
+    } catch (_) {}
+
+    function saveShipmentOriginalFiles() {
+      try {
+        sessionStorage.setItem(SHIPMENT_ORIG_FILES_KEY, JSON.stringify(shipmentOriginalFiles));
+      } catch (e) {
+        console.warn('Original files session cache skipped:', e);
+      }
+    }
+
+    function arrayBufferToBase64(buffer) {
+      const bytes = new Uint8Array(buffer);
+      const chunkSize = 0x8000;
+      let binary = '';
+      for (let i = 0; i < bytes.length; i += chunkSize) {
+        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+      }
+      return btoa(binary);
+    }
+
+    function detectAttachmentMimeType(fileName, fallbackType) {
+      if (fallbackType) return fallbackType;
+      const lower = String(fileName || '').toLowerCase();
+      if (lower.endsWith('.zip')) return 'application/zip';
+      if (lower.endsWith('.xlsx')) return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      if (lower.endsWith('.xls')) return 'application/vnd.ms-excel';
+      if (lower.endsWith('.csv')) return 'text/csv';
+      return 'application/octet-stream';
+    }
 
     const COUPANG_CENTERS = [
-      { name: '안성8', phone: '031-678-8400', addr: '경기도 안성시 원곡면 지문로 499 쿠팡 안성8센터' },
-      { name: '안성5', phone: '031-678-8500', addr: '경기도 안성시 일죽면 서동대로 7350 쿠팡 안성5센터' },
-      { name: '안성4', phone: '031-678-8410', addr: '경기도 안성시 원곡면 첨단산업단지길 45 쿠팡 안성4센터' },
-      { name: '안성1', phone: '031-678-8100', addr: '경기도 안성시 죽산면 걸미로 231 쿠팡 안성1센터' },
-      { name: '동탄1', phone: '031-8015-9100', addr: '경기도 화성시 동탄순환대로 823 쿠팡 동탄1센터' },
-      { name: '이천1', phone: '031-630-9100', addr: '경기도 이천시 호법면 중부대로 798번길 122 쿠팡 이천1센터' },
-      { name: '이천2', phone: '031-630-9200', addr: '경기도 이천시 마장면 덕평로 663 쿠팡 이천2센터' },
-      { name: '이천4', phone: '031-630-9400', addr: '경기도 이천시 부발읍 경충대로 2050번길 88 쿠팡 이천4센터' },
-      { name: '이천6', phone: '031-630-9600', addr: '경기도 이천시 백사면 청백리로 312 쿠팡 이천6센터' },
-      { name: '여주1', phone: '031-887-9100', addr: '경기도 여주시 가남읍 여주남로 540 쿠팡 여주1센터' },
-      { name: '용인3', phone: '031-329-9300', addr: '경기도 용인시 처인구 백암면 죽양대로 1092 쿠팡 용인3센터' },
-      { name: '용인5', phone: '031-329-9500', addr: '경기도 용인시 처인구 남사읍 경기동로 380 쿠팡 용인5센터' },
-      { name: '인천4', phone: '032-580-9400', addr: '인천광역시 서구 정서진로 410 쿠팡 인천4센터' },
-      { name: '인천14', phone: '032-580-1400', addr: '인천광역시 중구 서해대로 140번길 45 쿠팡 인천14센터' },
-      { name: '인천15', phone: '032-580-1500', addr: '인천광역시 서구 북항로 120번길 55 쿠팡 인천15센터' },
-      { name: '인천22', phone: '032-580-2200', addr: '인천광역시 서구 경명대로 310 쿠팡 인천22센터' },
-      { name: '고양1', phone: '031-930-9100', addr: '경기도 고양시 덕양구 권율대로 570 쿠팡 고양1센터' },
-      { name: '남양주2', phone: '031-590-9200', addr: '경기도 남양주시 진접읍 경복대로 245 쿠팡 남양주2센터' },
-      { name: '양주1', phone: '031-849-9100', addr: '경기도 양주시 은현면 화합로 940 쿠팡 양주1센터' },
-      { name: '호법1', phone: '031-630-9700', addr: '경기도 이천시 호법면 이섭대천로 412 쿠팡 호법1센터' },
-      { name: '곤지암1', phone: '031-760-9100', addr: '경기도 광주시 곤지암읍 경충대로 580 쿠팡 곤지암1센터' },
-      { name: '광주1', phone: '031-760-9200', addr: '경기도 광주시 도척면 도척윗로 290 쿠팡 광주1센터' },
-      { name: '목천1', phone: '041-550-9100', addr: '충청남도 천안시 동남구 목천읍 충절로 840 쿠팡 목천1센터' },
-      { name: '천안2', phone: '041-550-9200', addr: '충청남도 천안시 서북구 직산읍 성진로 420 쿠팡 천안2센터' },
-      { name: '대전1', phone: '042-930-9100', addr: '대전광역시 대덕구 문평서로 18번길 95 쿠팡 대전1센터' },
-      { name: '대전2', phone: '042-930-9200', addr: '대전광역시 유성구 대정로 28번길 65 쿠팡 대전2센터' },
-      { name: '대구1', phone: '053-610-9100', addr: '대구광역시 달성군 구지면 국가산단대로 34길 40 쿠팡 대구1센터' },
-      { name: '대구2', phone: '053-610-9200', addr: '대구광역시 달성군 현풍읍 테크노중앙대로 120 쿠팡 대구2센터' },
       { name: '대구3', phone: '070-5161-9378', addr: '대구 달성군 구지면 국가산단대로 46길 113' },
-      { name: '경산1', phone: '053-810-9100', addr: '경상북도 경산시 진량읍 공단9로 140 쿠팡 경산1센터' },
-      { name: '칠곡1', phone: '054-970-9100', addr: '경상북도 칠곡군 왜관읍 공단로 210 쿠팡 칠곡1센터' },
-      { name: '양산1', phone: '055-380-9100', addr: '경상남도 양산시 물금읍 제방로 185 쿠팡 양산1센터' },
-      { name: '양산2', phone: '055-380-9200', addr: '경상남도 양산시 산막공단남11길 45 쿠팡 양산2센터' },
-      { name: '김해1', phone: '055-330-9100', addr: '경상남도 김해시 진영읍 김해대로 380 쿠팡 김해1센터' },
-      { name: '창원1', phone: '055-250-9100', addr: '경상남도 창원시 의창구 팔용로 410 쿠팡 창원1센터' },
-      { name: '광주2', phone: '062-950-9200', addr: '광주광역시 광산구 평동산단6번로 110 쿠팡 광주2센터' },
-      { name: '전주1', phone: '063-210-9100', addr: '전북특별자치도 완주군 봉동읍 완주산단6로 180 쿠팡 전주1센터' },
-      { name: '제주1', phone: '064-720-9100', addr: '제주특별자치도 제주시 애월읍 평화로 2450 쿠팡 제주1센터' }
+      { name: '안성8', phone: '031-8056-7400', addr: '경기도 안성시 원곡면 지문로 491' },
+      { name: '동탄1', phone: '031-379-9100', addr: '경기도 화성시 동탄순환대로 830' },
+      { name: '곤지암1', phone: '031-799-8100', addr: '경기도 광주시 곤지암읍 경충대로 731' },
+      { name: '덕평1', phone: '031-639-7100', addr: '경기도 이천시 호법면 덕평로 257' },
+      { name: '용인3', phone: '031-329-8300', addr: '경기도 용인시 처인구 백암면 죽양대로 1112' },
+      { name: '이천2', phone: '031-644-8200', addr: '경기도 이천시 마장면 덕평로 811' },
+      { name: '인천4', phone: '032-890-8400', addr: '인천광역시 서구 북항로 120번길 55' },
+      { name: '인천14', phone: '032-721-9400', addr: '인천광역시 중구 서해대로 140번길 33' },
+      { name: '인천27', phone: '032-724-2700', addr: '인천광역시 서구 오류동 1545-2' },
+      { name: '김해1', phone: '055-340-8100', addr: '경상남도 김해시 진례면 테크노밸리길 95' },
+      { name: '창원1', phone: '055-239-8100', addr: '경상남도 창원시 진해구 두동로 145' },
+      { name: '양산1', phone: '055-370-8100', addr: '경상남도 양산시 물금읍 제방로 189' },
+      { name: '천안1', phone: '041-529-8100', addr: '충청남도 천안시 동남구 수신면 수신로 532' },
+      { name: '목천1', phone: '041-559-8100', addr: '충청남도 천안시 동남구 목천읍 충절로 845' },
+      { name: '대전1', phone: '042-939-8100', addr: '대전광역시 대덕구 문평서로 18번길 65' },
+      { name: '광주1', phone: '062-975-8100', addr: '광주광역시 광산구 평동산단6번로 132' },
+      { name: '완주1', phone: '063-260-8100', addr: '전북특별자치도 완주군 봉동읍 테크노밸리로 420' },
+      { name: '호법1', phone: '031-639-7200', addr: '경기도 이천시 호법면 중부대로 798' },
+      { name: '여주1', phone: '031-887-8100', addr: '경기도 여주시 가남읍 여주남로 712' },
+      { name: '오산1', phone: '031-371-8100', addr: '경기도 오산시 가장산업동로 58' },
+      { name: '화성1', phone: '031-359-8100', addr: '경기도 화성시 향남읍 제약공단4길 42' },
+      { name: '평택1', phone: '031-680-8100', addr: '경기도 평택시 청북읍 청북중앙로 512' },
+      { name: '시흥1', phone: '031-319-8100', addr: '경기도 시흥시 정왕대로 233번길 19' },
+      { name: '부천1', phone: '032-624-8100', addr: '경기도 부천시 오정구 석천로 397' },
+      { name: '고양1', phone: '031-935-8100', addr: '경기도 고양시 덕양구 향동로 201' },
+      { name: '남양주1', phone: '031-590-8100', addr: '경기도 남양주시 진건읍 진건오남로 380' },
+      { name: '파주1', phone: '031-940-8100', addr: '경기도 파주시 탄현면 엘씨디로 245' },
+      { name: '원주1', phone: '033-737-8100', addr: '강원특별자치도 원주시 문막읍 동화공단로 112' },
+      { name: '청주1', phone: '043-249-8100', addr: '충청북도 청주시 흥덕구 옥산면 과학산업3로 88' },
+      { name: '아산1', phone: '041-539-8100', addr: '충청남도 아산시 둔포면 아산밸리남로 115' },
+      { name: '진천1', phone: '043-530-8100', addr: '충청북도 진천군 이월면 진광로 620' },
+      { name: '음성1', phone: '043-879-8100', addr: '충청북도 음성군 대소면 대풍산단로 150' },
+      { name: '칠곡1', phone: '054-979-8100', addr: '경상북도 칠곡군 왜관읍 공단로 210' },
+      { name: '경산1', phone: '053-859-8100', addr: '경상북도 경산시 진량읍 공단9로 140' },
+      { name: '울산1', phone: '052-259-8100', addr: '울산광역시 울주군 온산읍 당월로 216' }
     ];
 
     const DEFAULT_SHIPMENT_MAIL_SUBJECT = '[이커머스팀] 쿠팡 로켓배송 [쉽먼트_택배] {발주서날짜} 발주서';
@@ -421,28 +453,21 @@
       '[요청 사항]',
       '- 출고 요청일: {출고요청일}',
       '- 동일 센터의 경우 같은 택배사 이용 요청',
-      '- 택배 배송 시 제품에 바코드 라벨 부착 필수',
+      '- 택배 발송 시 제품에 바코드 라벨 부착 필수',
       '',
-      '센터 주소와 연락처는 첨부된 발주서에서 확인하실 수 있습니다.',
+      '센터 주소와 연락처는 첨부된 발주서에서 확인할 수 있습니다.',
       '',
       '문의사항이 있으면 언제든지 회신 주세요.',
       '',
       '감사합니다.'
     ].join('\n');
 
-    const DEFAULT_ANNUAL_SLOTS = [
-      { category: '구좌', slot: '메인 배너', desiredDate: '', amount: null },
-      { category: '행사', slot: '골드박스', desiredDate: '', amount: null },
-      { category: '행사', slot: '전사 프로모션', desiredDate: '', amount: null }
-    ];
-
     const defaultYm = new Date().toISOString().slice(0, 7);
 
     function createEmptyBrandState() {
       const months = {};
       for (let m = 1; m <= 12; m++) {
-        const mKey = String(m).padStart(2, '0');
-        months[mKey] = DEFAULT_ANNUAL_SLOTS.map(s => ({ ...s }));
+        months[String(m).padStart(2, '0')] = [];
       }
       return {
         productCatalog: {},
@@ -535,6 +560,9 @@
       kwRuleMaxCpc: 450,
       kwRuleMinConv: 2,
       selectedKeywords: new Set(),
+      simIncreaseMap: {},
+      simCutMap: {},
+      simAssumptionDays: 14,
       promoFilterType: 'all',
       promoSelectedSeries: '',
       shipmentFilterDueDate: 'ALL',
@@ -1095,12 +1123,24 @@
         '',
         'function doPost(e) {',
         '  var data = JSON.parse(e.postData.contents);',
-        '  var blob = Utilities.newBlob(',
-        '    Utilities.base64Decode(data.attachmentBase64),',
-        '    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",',
-        '    data.filename',
-        '  );',
-        '  var options = { attachments: [blob] };',
+        '  var blobs = [];',
+        '  if (data.attachments && data.attachments.length > 0) {',
+        '    for (var i = 0; i < data.attachments.length; i++) {',
+        '      var att = data.attachments[i];',
+        '      blobs.push(Utilities.newBlob(',
+        '        Utilities.base64Decode(att.base64),',
+        '        att.mimeType || "application/octet-stream",',
+        '        att.filename',
+        '      ));',
+        '    }',
+        '  } else if (data.attachmentBase64) {',
+        '    blobs.push(Utilities.newBlob(',
+        '      Utilities.base64Decode(data.attachmentBase64),',
+        '      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",',
+        '      data.filename',
+        '    ));',
+        '  }',
+        '  var options = { attachments: blobs };',
         '  if (data.cc) options.cc = data.cc;',
         '  GmailApp.sendEmail(data.to, data.subject, data.body, options);',
         '  return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);',
@@ -1114,7 +1154,7 @@
       ta.select();
       document.execCommand('copy');
       document.body.removeChild(ta);
-      showToast('Google Apps Script 코드가 복사되었습니다. script.google.com에 붙여넣어 웹 앱으로 배포해 주세요.', 'success');
+      showToast('다중 첨부 지원 Google Apps Script 코드가 복사되었습니다. script.google.com에 붙여넣어 배포해 주세요.', 'success');
     };
 
     window.resetShipmentMailTemplate = function () {
@@ -1165,6 +1205,19 @@
       const { subject, bodyText } = buildRenderedShipmentEmail(bData, rows);
       const { wb, filename } = buildPuppingShipmentWorkbook();
       const base64File = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
+      const attachments = [
+        {
+          filename,
+          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          base64: base64File
+        },
+        ...shipmentOriginalFiles.map(orig => ({
+          filename: orig.filename,
+          mimeType: orig.mimeType,
+          base64: orig.base64
+        }))
+      ];
+      const attachedNames = attachments.map(a => a.filename).join(', ');
 
       try {
         await fetch(mail.webhookUrl, {
@@ -1177,10 +1230,13 @@
             subject,
             body: bodyText,
             filename,
-            attachmentBase64: base64File
+            attachmentBase64: base64File,
+            attachments
           })
         });
-        const statusLabel = isAuto ? '업로드 직후 무인 자동발송 완료' : '무인 자동발송 완료 (엑셀 첨부됨)';
+        const statusLabel = isAuto
+          ? `업로드 직후 무인 자동발송 완료 (첨부 ${attachments.length}건)`
+          : `무인 자동발송 완료 (첨부 ${attachments.length}건: ${attachedNames})`;
         mail.logs.unshift({
           id: Date.now().toString(),
           sentAt: new Date().toLocaleString('ko-KR'),
@@ -1188,7 +1244,7 @@
           subject,
           status: statusLabel
         });
-        await saveCloudState(`퍼핑 발주서(${filename}) 메일이 백그라운드에서 자동 발송되었습니다!`);
+        await saveCloudState(`퍼핑 발주서 및 원본 파일(${attachments.length}건 첨부) 메일이 자동 발송되었습니다!`);
         renderApp();
       } catch (err) {
         console.error('Webhook send error:', err);
@@ -4994,6 +5050,8 @@
       const visibleItems = getFilteredShipmentRows(bData);
       const visibleRows = visibleItems.map(item => item.r);
       const { dates: shipDates } = buildRenderedShipmentEmail(bData, visibleRows);
+      const targetDueCompact = (ui.shipmentFilterDueDate !== 'ALL' ? ui.shipmentFilterDueDate : (visibleRows[0]?._dueDate || new Date().toISOString().slice(0, 10))).replace(/-/g, '');
+      const convertedExcelName = `발주양식_${targetDueCompact || '입고'} 입고.xlsx`;
       const mailCfg = bData.shipmentMail || {};
       const isDirectSendReady = Boolean(mailCfg.webhookUrl);
       const sendModeBadge = mailCfg.webhookUrl
@@ -5024,7 +5082,7 @@
             ${ui.isAdmin ? `
               <button onclick="triggerShipmentMailSend(false)" class="px-3.5 py-2 rounded-xl ${isDirectSendReady ? 'bg-slate-900 hover:bg-slate-800' : 'bg-blue-900 hover:bg-blue-800'} text-white text-xs font-bold flex items-center gap-1.5">
                 <i data-lucide="send" class="w-3.5 h-3.5"></i>
-                <span>메일 자동 발송 (엑셀 첨부)</span>
+                <span>메일 자동 발송 (변환양식 + 원본첨부)</span>
               </button>
               <button onclick="copyShipmentMailBody()" class="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold">
                 메일 본문 복사
@@ -5044,20 +5102,36 @@
         </div>
 
         ${visibleRows.length ? `
-          <div class="bg-blue-50/70 border border-blue-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="px-2 py-0.5 rounded bg-[#2563EB] text-white font-bold text-[11px]">자동 메일 출고 요청일</span>
-              <span class="text-slate-700 font-semibold inline-flex items-center gap-1.5">
-                <span>발주서 기준일:</span>
-                ${ui.isAdmin
-                  ? `<input type="date" value="${esc(shipDates.dueIso)}" onchange="overrideShipmentDueDate(this.value)" class="px-2 py-0.5 rounded border border-blue-300 bg-white font-extrabold text-slate-900 text-xs" />`
-                  : `<strong class="text-slate-900">${esc(shipDates.dueFullKr)}</strong>`}
-                <span>(${esc(shipDates.dueDow)})</span>
-              </span>
-              <span class="text-slate-400">→</span>
-              <span class="text-slate-700 font-semibold">출고 요청일(2일 전 · 주말 시 금요일): <strong class="text-[#2563EB] underline">${esc(shipDates.shipMonthDayKr)} (${esc(shipDates.shipDow)})</strong></span>
+          <div class="bg-blue-50/70 border border-blue-200 rounded-xl px-4 py-2.5 space-y-2 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded bg-[#2563EB] text-white font-bold text-[11px]">자동 메일 출고 요청일</span>
+                <span class="text-slate-700 font-semibold inline-flex items-center gap-1.5">
+                  <span>발주서 기준일:</span>
+                  ${ui.isAdmin
+                    ? `<input type="date" value="${esc(shipDates.dueIso)}" onchange="overrideShipmentDueDate(this.value)" class="px-2 py-0.5 rounded border border-blue-300 bg-white font-extrabold text-slate-900 text-xs" />`
+                    : `<strong class="text-slate-900">${esc(shipDates.dueFullKr)}</strong>`}
+                  <span>(${esc(shipDates.dueDow)})</span>
+                </span>
+                <span class="text-slate-400">→</span>
+                <span class="text-slate-700 font-semibold">출고 요청일(2일 전 · 주말 시 금요일): <strong class="text-[#2563EB] underline">${esc(shipDates.shipMonthDayKr)} (${esc(shipDates.shipDow)})</strong></span>
+              </div>
+              <span class="text-[11px] text-slate-500">제목: [이커머스팀] 쿠팡 로켓배송 [쉽먼트_택배] ${esc(shipDates.dueFullKr)} 발주서</span>
             </div>
-            <span class="text-[11px] text-slate-500">제목: [이커머스팀] 쿠팡 로켓배송 [쉽먼트_택배] ${esc(shipDates.dueFullKr)} 발주서</span>
+
+            <div class="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-blue-200/70 text-[11px]">
+              <span class="font-bold text-slate-700">메일 동시 첨부 파일 (${1 + shipmentOriginalFiles.length}건):</span>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-bold">
+                [변환] ${esc(convertedExcelName)}
+              </span>
+              ${shipmentOriginalFiles.map((orig, oIdx) => `
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-blue-200 text-slate-800 font-bold">
+                  <span>[원본] ${esc(orig.filename)}</span>
+                  ${ui.isAdmin ? `<button type="button" onclick="removeShipmentOriginalFile(${oIdx})" class="text-slate-400 hover:text-rose-600 ml-0.5 font-extrabold" title="이 원본 첨부 제외">×</button>` : ''}
+                </span>
+              `).join('')}
+              ${!shipmentOriginalFiles.length ? `<span class="text-slate-400">(쿠팡 발주서 ZIP/엑셀을 업로드하면 원본 파일도 자동 첨부됩니다)</span>` : ''}
+            </div>
           </div>
         ` : ''}
 
@@ -5133,6 +5207,25 @@
     async function processShipmentFiles(files) {
       if (!ui.isAdmin) return;
       try {
+        for (const file of files) {
+          try {
+            const rawBuf = await file.arrayBuffer();
+            const b64 = arrayBufferToBase64(rawBuf);
+            const mimeType = detectAttachmentMimeType(file.name, file.type);
+            const existIdx = shipmentOriginalFiles.findIndex(x => x.filename === file.name);
+            const itemObj = {
+              filename: file.name,
+              mimeType,
+              base64: b64
+            };
+            if (existIdx >= 0) shipmentOriginalFiles[existIdx] = itemObj;
+            else shipmentOriginalFiles.push(itemObj);
+          } catch (origErr) {
+            console.warn('Original file capture skipped:', file.name, origErr);
+          }
+        }
+        saveShipmentOriginalFiles();
+
         const expandedList = await expandSpreadsheetFiles(files);
         if (!expandedList.length) {
           showToast('ZIP 또는 엑셀 내부에서 읽을 수 있는 발주서 데이터를 찾지 못했습니다.', 'warn');
@@ -5413,15 +5506,20 @@
           row.phone = cInfo.phone;
           row.address = cInfo.addr;
         }
-      } else if (key === 'itemName' && trimmed) {
-        const qtyMatch = trimmed.match(/\s*-\s*(\d+)\s*$/);
-        if (qtyMatch) row._qty = Number(qtyMatch[1]);
-        const baseAlias = trimmed.replace(/\s*-\s*\d+\s*$/, '').trim();
-        if (baseAlias) {
-          row._baseName = baseAlias;
+      } else if (key === 'itemName') {
+        const strippedBase = normalizeSinglePart(trimmed.replace(/\s*-\s*\d+\s*$/, ''));
+        if (strippedBase) {
+          row._baseName = strippedBase;
           if (row._code) {
             if (!bData.shipmentAliases) bData.shipmentAliases = {};
-            bData.shipmentAliases[row._code] = baseAlias;
+            bData.shipmentAliases[row._code] = strippedBase;
+            (bData.shipmentRows || []).forEach(other => {
+              if (other._code === row._code) {
+                other._baseName = strippedBase;
+                const q = Number(other._qty) || 0;
+                other.itemName = q > 0 ? `${strippedBase} - ${q}` : strippedBase;
+              }
+            });
           }
         }
       }
@@ -5430,11 +5528,20 @@
       renderApp();
     };
 
+    window.removeShipmentOriginalFile = function (idx) {
+      if (!ui.isAdmin) return;
+      shipmentOriginalFiles.splice(idx, 1);
+      saveShipmentOriginalFiles();
+      renderApp();
+    };
+
     window.clearShipmentRows = async function () {
       if (!ui.isAdmin) return;
       appState.brands.pupping.shipmentRows = [];
       ui.shipmentFilterDueDate = 'ALL';
-      await saveCloudState('쉽먼트 발주서 미리보기 목록을 비웠습니다.');
+      shipmentOriginalFiles = [];
+      saveShipmentOriginalFiles();
+      await saveCloudState('쉽먼트 발주서 미리보기 및 첨부 대기 목록을 비웠습니다.');
       renderApp();
     };
 
