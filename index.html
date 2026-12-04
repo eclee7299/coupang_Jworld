@@ -116,6 +116,12 @@
         <span>미매칭 <span id="header-unmatched-count">0</span>건</span>
       </button>
 
+      <button id="btn-header-github-deploy" onclick="openGitHubDeployModal()"
+        class="hidden px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold items-center gap-1.5 shadow-sm transition" title="GitHub Pages 원클릭 자동 업데이트">
+        <i data-lucide="git-branch" class="w-3.5 h-3.5 text-emerald-400"></i>
+        <span class="hidden sm:inline">GitHub 배포</span>
+      </button>
+
       <button id="btn-header-admin-settings" onclick="openAdminSettingsModal()"
         class="hidden p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition" title="관리자 계정·비밀번호·클라우드 설정">
         <i data-lucide="settings" class="w-4 h-4"></i>
@@ -532,7 +538,14 @@
         meta: {
           adminEmail: '',
           adminPassword: 'eunchae2027',
-          updatedAt: ''
+          updatedAt: '',
+          github: {
+            owner: '',
+            repo: '',
+            branch: 'main',
+            path: 'index.html',
+            token: ''
+          }
         },
         unmatchedProducts: {},
         brands: {
@@ -540,6 +553,19 @@
           pupping: createEmptyBrandState()
         }
       };
+    }
+
+    function ensureGitHubMeta() {
+      if (!appState.meta.github || typeof appState.meta.github !== 'object') {
+        appState.meta.github = {
+          owner: '',
+          repo: '',
+          branch: 'main',
+          path: 'index.html',
+          token: ''
+        };
+      }
+      return appState.meta.github;
     }
 
     let appState = createInitialState();
@@ -963,6 +989,7 @@
 
       showFlex('btn-header-upload', ui.isAdmin);
       showFlex('btn-header-unmatched', ui.isAdmin && unmatchedCount > 0);
+      showFlex('btn-header-github-deploy', ui.isAdmin);
       showFlex('btn-header-admin-settings', ui.isAdmin);
       showFlex('btn-header-admin-lock', ui.isAdmin);
       showFlex('btn-header-admin-login', !ui.isAdmin);
@@ -1555,24 +1582,19 @@
     window.saveAdminSettings = async function (e) {
       e.preventDefault();
       if (!ui.isAdmin) return;
-      const newEmail = (document.getElementById('set-admin-email')?.value || '').trim();
-      const newPw = (document.getElementById('set-admin-pw')?.value || '').trim();
-      const rawFb = (document.getElementById('set-fb-config')?.value || '').trim();
+      const emailVal = (document.getElementById('set-admin-email')?.value || '').trim();
+      const pwVal = (document.getElementById('set-admin-pw')?.value || '').trim();
+      const fbRaw = (document.getElementById('set-fb-config')?.value || '').trim();
 
-      if (!newPw) {
-        showToast('관리자 비밀번호를 입력해 주세요.', 'warn');
-        return;
-      }
+      appState.meta.adminEmail = emailVal;
+      if (pwVal) appState.meta.adminPassword = pwVal;
 
-      appState.meta.adminEmail = newEmail;
-      appState.meta.adminPassword = newPw;
-
-      if (rawFb) {
-        const parsed = parseFirebaseConfigInput(rawFb);
-        if (parsed && parsed.apiKey) {
-          localStorage.setItem(CUSTOM_FB_CFG_KEY, JSON.stringify(parsed));
+      if (fbRaw) {
+        const parsedFb = parseFirebaseConfigInput(fbRaw);
+        if (parsedFb && parsedFb.apiKey) {
+          localStorage.setItem(CUSTOM_FB_CFG_KEY, JSON.stringify(parsedFb));
         } else {
-          showToast('Firebase 설정 JSON 형식이 올바르지 않습니다.', 'error');
+          showToast('Firebase Config JSON 형식이 올바르지 않습니다.', 'warn');
           return;
         }
       }
@@ -1584,50 +1606,414 @@
 
     window.confirmResetData = function () {
       if (!ui.isAdmin) return;
-      const body = document.getElementById('modal-detail-body');
+      closeModal('modal-admin-settings');
       const title = document.getElementById('modal-detail-title');
-      if (!body || !title) return;
+      const body = document.getElementById('modal-detail-body');
+      if (!title || !body) return;
       title.textContent = '전체 데이터 초기화 확인';
       body.innerHTML = `
-        <div class="space-y-4">
-          <p class="text-xs text-slate-600 leading-relaxed">
-            알집과 퍼핑의 모든 업로드 데이터(매출, 출고, 광고, 발주, 리베이트, 프로모션, 쉽먼트)가 초기 빈 상태로 삭제됩니다. 계속하시겠습니까?
-          </p>
+        <div class="space-y-4 text-xs">
+          <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 space-y-1.5">
+            <div class="font-extrabold">주의: 등록된 모든 매출·출고·발주·광고·쉽먼트 데이터가 초기화됩니다.</div>
+            <div class="text-[11px] text-rose-700">관리자 계정·비밀번호 및 GitHub 배포 연결 정보는 유지됩니다. 계속 진행하시겠습니까?</div>
+          </div>
           <div class="flex justify-end gap-2">
-            <button onclick="closeModal('modal-detail')" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600">취소</button>
-            <button onclick="executeFullReset()" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">전체 초기화 실행</button>
+            <button type="button" onclick="closeModal('modal-detail')" class="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600">취소</button>
+            <button type="button" onclick="executeFullReset()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold">초기화 실행</button>
           </div>
         </div>
       `;
-      closeModal('modal-admin-settings');
       openModal('modal-detail');
     };
 
     window.executeFullReset = async function () {
-      const keepMeta = Object.assign({}, appState.meta);
+      if (!ui.isAdmin) return;
+      const preservedMeta = JSON.parse(JSON.stringify(appState.meta || {}));
       appState = createInitialState();
-      appState.meta = keepMeta;
+      appState.meta = Object.assign(appState.meta, preservedMeta);
+      shipmentOriginalFiles = [];
+      saveShipmentOriginalFiles();
       closeModal('modal-detail');
-      await saveCloudState('모든 데이터가 초기 빈 상태로 리셋되었습니다.');
+      await saveCloudState('전체 운영 데이터가 초기화되었습니다.');
       renderApp();
     };
 
     window.copyViewLink = function () {
+      const url = new URL(window.location.href);
+      url.searchParams.set('mode', 'view');
+      const shareUrl = url.toString();
+      const ta = document.createElement('textarea');
+      ta.value = shareUrl;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('팀원 공유용 조회 전용 링크가 복사되었습니다.', 'success');
+    };
+
+    // =========================================================================
+    // 4-B. ONE-CLICK GITHUB PAGES AUTO-DEPLOY ENGINE
+    // =========================================================================
+    let pendingGitHubHtmlText = '';
+    let pendingGitHubHtmlLabel = '';
+
+    function parseGitHubRepoFields(rawOwner, rawRepo) {
+      let owner = String(rawOwner || '').trim();
+      let repo = String(rawRepo || '').trim();
+      const combined = `${owner} ${repo}`;
+      const ghUrlMatch = combined.match(/github\.com\/([^\/\s]+)\/([^\/\s#?]+)/i);
+      if (ghUrlMatch) {
+        owner = ghUrlMatch[1];
+        repo = ghUrlMatch[2].replace(/\.git$/i, '');
+      } else {
+        const pagesMatch = combined.match(/([a-zA-Z0-9-]+)\.github\.io\/([^\/\s#?]+)/i);
+        if (pagesMatch) {
+          owner = pagesMatch[1];
+          repo = pagesMatch[2];
+        }
+      }
+      return { owner, repo };
+    }
+
+    window.autoFillGitHubRepoFromUrl = function (rawUrl) {
+      const { owner, repo } = parseGitHubRepoFields(rawUrl, '');
+      if (owner && repo) {
+        const ownerEl = document.getElementById('gh-owner');
+        const repoEl = document.getElementById('gh-repo');
+        if (ownerEl) ownerEl.value = owner;
+        if (repoEl) repoEl.value = repo;
+        showToast(`저장소 주소에서 아이디(${owner})와 저장소(${repo})를 자동 입력했습니다.`, 'info');
+      }
+    };
+
+    window.openGitHubDeployModal = function () {
+      if (!ui.isAdmin) return;
+      const gh = ensureGitHubMeta();
+      const title = document.getElementById('modal-detail-title');
+      const body = document.getElementById('modal-detail-body');
+      if (!title || !body) return;
+      title.textContent = 'GitHub Pages 원클릭 자동 업데이트 (index.html 덮어쓰기)';
+
+      const hasSavedConfig = Boolean(gh.owner && gh.repo && gh.token);
+      const liveUrl = gh.owner && gh.repo
+        ? (gh.repo.toLowerCase() === `${gh.owner.toLowerCase()}.github.io`
+          ? `https://${gh.owner}.github.io/`
+          : `https://${gh.owner}.github.io/${gh.repo}/`)
+        : '';
+
+      body.innerHTML = `
+        <div class="space-y-4 text-xs">
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="font-extrabold text-slate-900">1단계 · GitHub 저장소 및 토큰 연결 (1회만 저장 · 클라우드 자동 보관)</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">저장해 두면 다음부터는 GitHub에 접속하지 않고 아래에서 바로 배포할 수 있습니다.</div>
+              </div>
+              <span id="gh-conn-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold ${hasSavedConfig ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">
+                ${hasSavedConfig ? '연결 정보 저장됨' : '초기 설정 필요'}
+              </span>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">GitHub 저장소 주소 붙여넣기 (자동 분리 입력)</label>
+              <input type="text" oninput="autoFillGitHubRepoFromUrl(this.value)"
+                placeholder="예: https://github.com/아이디/저장소명 (붙여넣으면 아래 칸 자동 입력)"
+                class="w-full px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">GitHub 아이디 (Owner)</label>
+                <input id="gh-owner" type="text" value="${esc(gh.owner || '')}" placeholder="예: eclee-pupping"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white font-mono" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">저장소 이름 (Repo)</label>
+                <input id="gh-repo" type="text" value="${esc(gh.repo || '')}" placeholder="예: coupang-ops"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white font-mono" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">대상 파일 경로</label>
+                <input id="gh-path" type="text" value="${esc(gh.path || 'index.html')}" placeholder="index.html"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white font-mono" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">브랜치 (Branch)</label>
+                <input id="gh-branch" type="text" value="${esc(gh.branch || 'main')}" placeholder="main"
+                  class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white font-mono" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block font-bold text-slate-700 mb-1">GitHub Personal Access Token (Contents 쓰기 권한)</label>
+              <input id="gh-token" type="password" value="${esc(gh.token || '')}" placeholder="ghp_... 또는 github_pat_..."
+                class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white font-mono" />
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              ${liveUrl
+                ? `<a href="${esc(liveUrl)}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-bold text-[#2563EB] hover:underline">현재 배포 페이지 열기 (${esc(liveUrl)}) ↗</a>`
+                : `<span class="text-[11px] text-slate-400">GitHub Settings → Developer settings → Personal access tokens에서 발급</span>`}
+              <button type="button" onclick="saveAndTestGitHubConfig()"
+                class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold">
+                연결 확인 및 설정 저장
+              </button>
+            </div>
+          </div>
+
+          <div ondragover="event.preventDefault()" ondrop="handleGitHubHtmlDrop(event)"
+            class="p-4 rounded-xl bg-blue-50/60 border-2 border-dashed border-blue-300 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="font-extrabold text-slate-900">2단계 · 새 버전 HTML 코드 넣기 (파일 드래그 또는 붙여넣기)</div>
+                <div class="text-[11px] text-slate-600 mt-0.5">에디터에서 전체 복사(Ctrl+A → Ctrl+C)한 코드를 아래에 붙여넣거나 .html 파일을 끌어다 놓으세요.</div>
+              </div>
+              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-blue-300 text-[#2563EB] text-[11px] font-bold cursor-pointer shrink-0">
+                <i data-lucide="file-code" class="w-3.5 h-3.5"></i>
+                <span>.html 파일 선택</span>
+                <input type="file" accept=".html,.htm" onchange="handleGitHubHtmlFileSelect(event)" class="hidden" />
+              </label>
+            </div>
+
+            <div id="gh-file-status" class="text-[11px] font-bold ${pendingGitHubHtmlText ? 'text-emerald-700' : 'text-slate-500'}">
+              ${pendingGitHubHtmlText
+                ? `준비 완료: ${esc(pendingGitHubHtmlLabel)} (${Math.round(pendingGitHubHtmlText.length / 1024)} KB)`
+                : '대기 중: 아래 입력란에 새 HTML 코드를 붙여넣거나 파일을 올려주세요.'}
+            </div>
+
+            <textarea id="gh-html-input" rows="5" oninput="handleGitHubHtmlTextInput(this.value)"
+              placeholder="<!DOCTYPE html> 로 시작하는 새 대시보드 전체 HTML 코드를 여기에 붙여넣으세요 (Ctrl+V)"
+              class="w-full px-3 py-2 rounded-lg border border-blue-200 bg-white font-mono text-[11px]">${pendingGitHubHtmlText ? esc(pendingGitHubHtmlText) : ''}</textarea>
+
+            <div id="gh-deploy-result"></div>
+
+            <div class="flex justify-end gap-2 pt-1">
+              <button type="button" onclick="closeModal('modal-detail')" class="px-4 py-2 rounded-xl border border-slate-200 bg-white font-bold text-slate-600">닫기</button>
+              <button id="gh-deploy-btn" type="button" onclick="executeGitHubDeploy()"
+                class="px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white font-bold flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="rocket" class="w-3.5 h-3.5"></i>
+                <span>GitHub에 즉시 배포 (자동 덮어쓰기)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      `;
+      openModal('modal-detail');
+    };
+
+    window.handleGitHubHtmlTextInput = function (val) {
+      pendingGitHubHtmlText = String(val || '');
+      pendingGitHubHtmlLabel = pendingGitHubHtmlText.trim() ? '직접 붙여넣은 HTML 코드' : '';
+      const st = document.getElementById('gh-file-status');
+      if (st) {
+        if (pendingGitHubHtmlText.trim()) {
+          st.className = 'text-[11px] font-bold text-emerald-700';
+          st.textContent = `준비 완료: ${pendingGitHubHtmlLabel} (${Math.round(pendingGitHubHtmlText.length / 1024)} KB)`;
+        } else {
+          st.className = 'text-[11px] font-bold text-slate-500';
+          st.textContent = '대기 중: 아래 입력란에 새 HTML 코드를 붙여넣거나 파일을 올려주세요.';
+        }
+      }
+    };
+
+    window.handleGitHubHtmlFileSelect = async function (e) {
+      const file = e.target?.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      pendingGitHubHtmlText = text;
+      pendingGitHubHtmlLabel = file.name;
+      const ta = document.getElementById('gh-html-input');
+      if (ta) ta.value = text;
+      handleGitHubHtmlTextInput(text);
+      pendingGitHubHtmlLabel = file.name;
+      const st = document.getElementById('gh-file-status');
+      if (st) {
+        st.className = 'text-[11px] font-bold text-emerald-700';
+        st.textContent = `파일 준비 완료: ${file.name} (${Math.round(text.length / 1024)} KB)`;
+      }
+    };
+
+    window.handleGitHubHtmlDrop = async function (e) {
+      e.preventDefault();
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      const text = await file.text();
+      pendingGitHubHtmlText = text;
+      pendingGitHubHtmlLabel = file.name;
+      const ta = document.getElementById('gh-html-input');
+      if (ta) ta.value = text;
+      const st = document.getElementById('gh-file-status');
+      if (st) {
+        st.className = 'text-[11px] font-bold text-emerald-700';
+        st.textContent = `파일 준비 완료: ${file.name} (${Math.round(text.length / 1024)} KB)`;
+      }
+    };
+
+    function readGitHubModalInputs() {
+      const rawOwner = document.getElementById('gh-owner')?.value || '';
+      const rawRepo = document.getElementById('gh-repo')?.value || '';
+      const parsed = parseGitHubRepoFields(rawOwner, rawRepo);
+      const path = (document.getElementById('gh-path')?.value || 'index.html').trim().replace(/^\/+/, '') || 'index.html';
+      const branch = (document.getElementById('gh-branch')?.value || 'main').trim() || 'main';
+      const token = (document.getElementById('gh-token')?.value || '').trim();
+      return { owner: parsed.owner, repo: parsed.repo, path, branch, token };
+    }
+
+    window.saveAndTestGitHubConfig = async function () {
+      if (!ui.isAdmin) return;
+      const cfg = readGitHubModalInputs();
+      if (!cfg.owner || !cfg.repo || !cfg.token) {
+        showToast('GitHub 아이디, 저장소 이름, Personal Access Token을 모두 입력해 주세요.', 'warn');
+        return;
+      }
+      const gh = ensureGitHubMeta();
+      Object.assign(gh, cfg);
+      await saveCloudState('GitHub 연결 정보가 저장되었습니다.');
+
+      const badge = document.getElementById('gh-conn-badge');
       try {
-        const url = new URL(window.location.href);
-        url.searchParams.set('mode', 'view');
-        const link = url.toString();
-        const ta = document.createElement('textarea');
-        ta.value = link;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-        showToast('조회 전용 공유 링크가 복사되었습니다.', 'success');
-      } catch (e) {
-        showToast('링크 복사 중 오류가 발생했습니다.', 'error');
+        const apiPath = cfg.path.split('/').map(encodeURIComponent).join('/');
+        const url = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${apiPath}?ref=${encodeURIComponent(cfg.branch)}`;
+        const resp = await fetch(url, {
+          cache: 'no-store',
+          headers: {
+            'Authorization': `Bearer ${cfg.token}`,
+            'Accept': 'application/vnd.github+json',
+            'X-GitHub-Api-Version': '2022-11-28'
+          }
+        });
+        if (resp.ok) {
+          if (badge) {
+            badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700';
+            badge.textContent = '연결 확인 완료 (정상)';
+          }
+          showToast(`GitHub 저장소(${cfg.owner}/${cfg.repo}) 연결이 정상 확인되었습니다!`, 'success');
+        } else if (resp.status === 404) {
+          if (badge) {
+            badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-[#2563EB]';
+            badge.textContent = '저장소 확인됨 (신규 생성 준비)';
+          }
+          showToast('저장소 연결 확인됨! 배포 시 새 index.html 파일이 자동 생성됩니다.', 'info');
+        } else {
+          if (badge) {
+            badge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700';
+            badge.textContent = `인증 오류 (${resp.status})`;
+          }
+          showToast(`GitHub 인증 오류(${resp.status}): 토큰 권한(Contents: Read and write)을 확인해 주세요.`, 'error');
+        }
+      } catch (err) {
+        showToast('GitHub API 통신 중 네트워크 오류가 발생했습니다.', 'error');
+      }
+    };
+
+    window.executeGitHubDeploy = async function () {
+      if (!ui.isAdmin) return;
+      const cfg = readGitHubModalInputs();
+      const htmlContent = (document.getElementById('gh-html-input')?.value || pendingGitHubHtmlText || '').trim();
+
+      if (!cfg.owner || !cfg.repo || !cfg.token) {
+        showToast('먼저 1단계에서 GitHub 아이디, 저장소 이름, 토큰을 입력해 주세요.', 'warn');
+        return;
+      }
+      if (!htmlContent || (!htmlContent.includes('<html') && !htmlContent.includes('<!DOCTYPE'))) {
+        showToast('2단계 입력란에 <!DOCTYPE html>로 시작하는 전체 HTML 코드를 넣어주세요.', 'warn');
+        return;
+      }
+
+      const gh = ensureGitHubMeta();
+      Object.assign(gh, cfg);
+      await saveCloudState();
+
+      const btn = document.getElementById('gh-deploy-btn');
+      const resultBox = document.getElementById('gh-deploy-result');
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span>GitHub에 자동 반영 중...</span>';
+      }
+
+      try {
+        const apiPath = cfg.path.split('/').map(encodeURIComponent).join('/');
+        const baseApiUrl = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${apiPath}`;
+        const headers = {
+          'Authorization': `Bearer ${cfg.token}`,
+          'Accept': 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28',
+          'Content-Type': 'application/json'
+        };
+
+        let existingSha = '';
+        const getResp = await fetch(`${baseApiUrl}?ref=${encodeURIComponent(cfg.branch)}`, {
+          cache: 'no-store',
+          headers
+        });
+        if (getResp.ok) {
+          const getJson = await getResp.json();
+          existingSha = getJson.sha || '';
+        } else if (getResp.status !== 404) {
+          throw new Error(`저장소 조회 실패 (HTTP ${getResp.status}) - 토큰 또는 저장소명을 확인해 주세요.`);
+        }
+
+        const utf8Bytes = new TextEncoder().encode(htmlContent);
+        const base64Content = arrayBufferToBase64(utf8Bytes.buffer);
+        const nowLabel = new Date().toLocaleString('ko-KR');
+        const payload = {
+          message: `Update ${cfg.path} via Coupang Ops Dashboard (${nowLabel})`,
+          content: base64Content,
+          branch: cfg.branch
+        };
+        if (existingSha) payload.sha = existingSha;
+
+        const putResp = await fetch(baseApiUrl, {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify(payload)
+        });
+        const putJson = await putResp.json();
+        if (!putResp.ok) {
+          throw new Error(putJson?.message || `배포 실패 (HTTP ${putResp.status})`);
+        }
+
+        const commitSha = (putJson.commit?.sha || '').slice(0, 7);
+        const liveUrl = cfg.repo.toLowerCase() === `${cfg.owner.toLowerCase()}.github.io`
+          ? `https://${cfg.owner}.github.io/`
+          : `https://${cfg.owner}.github.io/${cfg.repo}/`;
+
+        if (resultBox) {
+          resultBox.innerHTML = `
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-900 space-y-1.5">
+              <div class="font-extrabold flex items-center justify-between">
+                <span>GitHub 저장소(${esc(cfg.path)}) 자동 덮어쓰기 완료!</span>
+                <span class="font-mono text-[11px] bg-white px-2 py-0.5 rounded border border-emerald-200">#${esc(commitSha)}</span>
+              </div>
+              <div class="text-[11px] text-emerald-800">약 30초~1분 후 GitHub Pages 웹사이트에 자동 반영됩니다.</div>
+              <div class="pt-1">
+                <a href="${esc(liveUrl)}" target="_blank" rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">
+                  <span>배포된 사이트 바로 열기 (${esc(liveUrl)}) ↗</span>
+                </a>
+              </div>
+            </div>
+          `;
+        }
+        showToast('GitHub 자동 배포가 완료되었습니다!', 'success');
+      } catch (err) {
+        console.error('GitHub deploy error:', err);
+        if (resultBox) {
+          resultBox.innerHTML = `
+            <div class="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 text-[11px] font-bold">
+              배포 오류: ${esc(err?.message || '알 수 없는 오류')}
+            </div>
+          `;
+        }
+        showToast(`배포 중 오류: ${err?.message || '설정 확인 필요'}`, 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<i data-lucide="rocket" class="w-3.5 h-3.5"></i><span>GitHub에 즉시 배포 (자동 덮어쓰기)</span>';
+          if (window.lucide) window.lucide.createIcons();
+        }
       }
     };
 
