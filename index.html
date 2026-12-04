@@ -471,6 +471,17 @@
       '감사합니다.'
     ].join('\n');
 
+    const DEFAULT_SHIPMENT_ADDRESS_BOOK = [
+      { name: '강태영', email: '' },
+      { name: '안봄', email: '' },
+      { name: '이병헌', email: '' },
+      { name: '정현주', email: '' }
+    ];
+
+    function createDefaultAddressBook() {
+      return DEFAULT_SHIPMENT_ADDRESS_BOOK.map(item => ({ name: item.name, email: item.email }));
+    }
+
     const defaultYm = new Date().toISOString().slice(0, 7);
 
     function createEmptyBrandState() {
@@ -510,6 +521,7 @@
           body: DEFAULT_SHIPMENT_MAIL_BODY,
           webhookUrl: '',
           autoSendOnUpload: false,
+          addressBook: createDefaultAddressBook(),
           logs: []
         }
       };
@@ -779,6 +791,9 @@
       if (src.shipmentMail && typeof src.shipmentMail === 'object') {
         target.shipmentMail = Object.assign({}, target.shipmentMail, src.shipmentMail);
         if (!Array.isArray(target.shipmentMail.logs)) target.shipmentMail.logs = [];
+        if (!Array.isArray(target.shipmentMail.addressBook)) {
+          target.shipmentMail.addressBook = createDefaultAddressBook();
+        }
       }
       return target;
     }
@@ -1046,16 +1061,205 @@
         applyAdminState(true);
         closeModal('modal-admin-login');
         renderApp();
-        showToast('관리자 편집 모드가 활성화되었습니다.', 'success');
       } else {
         triggerWhoAreYouPopup();
       }
+    };
+
+    // 사내 주소록 기반 이름 -> 이메일 자동 변환 헬퍼
+    function resolveAddressBookRecipients(rawInput, addressBook = []) {
+      const tokens = String(rawInput || '')
+        .split(/[,;\n]+/)
+        .map(t => t.trim())
+        .filter(Boolean);
+
+      const resolvedList = [];
+      const missingEmails = [];
+      const unknownNames = [];
+      const normName = (s) => String(s || '').replace(/\s+/g, '').toLowerCase();
+
+      for (const token of tokens) {
+        if (token.includes('@')) {
+          const angleMatch = token.match(/<([^>]+@[^>]+)>/);
+          const cleanEmail = (angleMatch ? angleMatch[1] : token).trim();
+          if (!resolvedList.includes(cleanEmail)) resolvedList.push(cleanEmail);
+          continue;
+        }
+
+        const matched = (addressBook || []).find(
+          entry => entry && normName(entry.name) && normName(entry.name) === normName(token)
+        );
+        if (matched) {
+          const email = String(matched.email || '').trim();
+          if (email && email.includes('@')) {
+            if (!resolvedList.includes(email)) resolvedList.push(email);
+          } else if (!missingEmails.includes(matched.name || token)) {
+            missingEmails.push(matched.name || token);
+          }
+        } else if (!unknownNames.includes(token)) {
+          unknownNames.push(token);
+        }
+      }
+
+      return {
+        resolvedList,
+        resolvedStr: resolvedList.join(', '),
+        missingEmails,
+        unknownNames
+      };
+    }
+
+    function syncShipmentModalDraftToState() {
+      const mail = appState.brands.pupping.shipmentMail;
+      if (!mail) return;
+      const whEl = document.getElementById('sm-webhook');
+      const toEl = document.getElementById('sm-to');
+      const ccEl = document.getElementById('sm-cc');
+      const subEl = document.getElementById('sm-subject');
+      const bodyEl = document.getElementById('sm-body');
+      const autoEl = document.getElementById('sm-autosend');
+      if (whEl) mail.webhookUrl = whEl.value.trim();
+      if (toEl) mail.to = toEl.value.trim();
+      if (ccEl) mail.cc = ccEl.value.trim();
+      if (subEl) mail.subject = subEl.value.trim();
+      if (bodyEl) mail.body = bodyEl.value.trim();
+      if (autoEl) mail.autoSendOnUpload = Boolean(autoEl.checked);
+    }
+
+    function renderAddressBookRowsHtml(addressBook) {
+      if (!addressBook.length) {
+        return `<div class="p-4 text-center text-[11px] text-slate-400">등록된 사내 주소록이 없습니다. 우측 [+ 팀원 추가] 버튼으로 이름과 이메일을 등록해 주세요.</div>`;
+      }
+      return addressBook.map((entry, idx) => `
+        <div class="grid grid-cols-12 gap-1.5 items-center p-2 bg-white">
+          <div class="col-span-3">
+            <input type="text" value="${esc(entry.name || '')}" placeholder="이름 (예: 강태영)"
+              onchange="updateAddressBookEntry(${idx}, 'name', this.value)"
+              class="w-full px-2 py-1 rounded border border-slate-200 text-xs font-bold text-slate-800" />
+          </div>
+          <div class="col-span-5">
+            <input type="email" value="${esc(entry.email || '')}" placeholder="이메일 입력 (예: name@pupping.co.kr)"
+              onchange="updateAddressBookEntry(${idx}, 'email', this.value)"
+              class="w-full px-2 py-1 rounded border border-slate-200 text-xs font-mono text-slate-700" />
+          </div>
+          <div class="col-span-4 flex items-center justify-end gap-1">
+            <button type="button" onclick="appendRecipientFromBook('to', ${idx})"
+              class="px-2 py-1 rounded bg-blue-50 hover:bg-blue-100 text-[#2563EB] font-bold text-[11px] whitespace-nowrap">
+              + 수신
+            </button>
+            <button type="button" onclick="appendRecipientFromBook('cc', ${idx})"
+              class="px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px] whitespace-nowrap">
+              + 참조
+            </button>
+            <button type="button" onclick="deleteAddressBookEntry(${idx})" title="삭제"
+              class="px-1.5 py-1 rounded text-slate-400 hover:text-rose-600 font-bold text-xs">
+              ×
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    window.refreshShipmentRecipientPreview = function () {
+      const box = document.getElementById('sm-recipient-preview');
+      if (!box) return;
+      const mail = appState.brands.pupping.shipmentMail;
+      const book = Array.isArray(mail.addressBook) ? mail.addressBook : [];
+      const toRaw = document.getElementById('sm-to')?.value ?? mail.to ?? '';
+      const ccRaw = document.getElementById('sm-cc')?.value ?? mail.cc ?? '';
+
+      const toRes = resolveAddressBookRecipients(toRaw, book);
+      const ccRes = resolveAddressBookRecipients(ccRaw, book);
+
+      const warnings = [];
+      if (toRes.missingEmails.length) {
+        warnings.push(`이메일 미입력(주소록 입력 필요): ${toRes.missingEmails.join(', ')}`);
+      }
+      if (toRes.unknownNames.length) {
+        warnings.push(`주소록 미등록 이름: ${toRes.unknownNames.join(', ')}`);
+      }
+      if (ccRes.missingEmails.length) {
+        warnings.push(`참조 이메일 미입력: ${ccRes.missingEmails.join(', ')}`);
+      }
+      if (ccRes.unknownNames.length) {
+        warnings.push(`참조 미등록 이름: ${ccRes.unknownNames.join(', ')}`);
+      }
+
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <span class="font-bold text-slate-600">실제 발송 수신자(To):</span>
+          ${toRes.resolvedList.length
+            ? toRes.resolvedList.map(em => `<span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-mono font-bold">${esc(em)}</span>`).join('')
+            : `<span class="text-slate-400">없음</span>`}
+          ${ccRes.resolvedList.length ? `
+            <span class="font-bold text-slate-600 ml-2">참조(CC):</span>
+            ${ccRes.resolvedList.map(em => `<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 font-mono font-bold">${esc(em)}</span>`).join('')}
+          ` : ''}
+        </div>
+        ${warnings.length ? `
+          <div class="mt-1.5 text-[11px] font-bold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1">
+            ${esc(warnings.join(' · '))}
+          </div>
+        ` : ''}
+      `;
+    };
+
+    window.addAddressBookEntry = function () {
+      if (!ui.isAdmin) return;
+      syncShipmentModalDraftToState();
+      const mail = appState.brands.pupping.shipmentMail;
+      if (!Array.isArray(mail.addressBook)) mail.addressBook = createDefaultAddressBook();
+      mail.addressBook.push({ name: '', email: '' });
+      openShipmentMailModal();
+    };
+
+    window.updateAddressBookEntry = function (idx, field, val) {
+      if (!ui.isAdmin) return;
+      const mail = appState.brands.pupping.shipmentMail;
+      if (!Array.isArray(mail.addressBook) || !mail.addressBook[idx]) return;
+      mail.addressBook[idx][field] = String(val || '').trim();
+      refreshShipmentRecipientPreview();
+    };
+
+    window.deleteAddressBookEntry = function (idx) {
+      if (!ui.isAdmin) return;
+      syncShipmentModalDraftToState();
+      const mail = appState.brands.pupping.shipmentMail;
+      if (!Array.isArray(mail.addressBook)) return;
+      mail.addressBook.splice(idx, 1);
+      openShipmentMailModal();
+    };
+
+    window.appendRecipientFromBook = function (targetField, idx) {
+      if (!ui.isAdmin) return;
+      const mail = appState.brands.pupping.shipmentMail;
+      const entry = (mail.addressBook || [])[idx];
+      if (!entry) return;
+      const token = (entry.name || entry.email || '').trim();
+      if (!token) {
+        showToast('먼저 주소록에 이름과 이메일을 입력해 주세요.', 'warn');
+        return;
+      }
+      const inputEl = document.getElementById(targetField === 'cc' ? 'sm-cc' : 'sm-to');
+      if (!inputEl) return;
+      const currentTokens = inputEl.value
+        .split(/[,;\n]+/)
+        .map(s => s.trim())
+        .filter(Boolean);
+      if (!currentTokens.includes(token)) {
+        currentTokens.push(token);
+        inputEl.value = currentTokens.join(', ');
+      }
+      refreshShipmentRecipientPreview();
     };
 
     window.openShipmentMailModal = function () {
       if (!ui.isAdmin) return;
       const bData = appState.brands.pupping;
       const mail = bData.shipmentMail;
+      if (!Array.isArray(mail.addressBook)) {
+        mail.addressBook = createDefaultAddressBook();
+      }
       const logs = mail.logs || [];
       const rows = getFilteredShipmentRows(bData).map(item => item.r);
       const preview = buildRenderedShipmentEmail(bData, rows);
@@ -1080,16 +1284,33 @@
               <input id="sm-webhook" type="url" value="${esc(mail.webhookUrl || '')}" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-lg border border-blue-300 font-mono text-[11px] bg-white" />
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">수신자 이메일 (To)</label>
-                <input id="sm-to" type="text" value="${esc(mail.to || '')}" placeholder="강태영, 안봄, 이병현, 정현주 이메일 (쉼표 구분)" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="font-extrabold text-slate-900">사내 주소록 (이름만 입력해도 이메일 자동 변환)</div>
+                  <div class="text-[11px] text-slate-500">팀원 이메일을 한 번만 저장해 두면 수신자란에 <code class="bg-white px-1 rounded border border-slate-200">강태영,안봄,이병헌,정현주</code>처럼 이름만 적어도 자동 발송됩니다.</div>
+                </div>
+                <button type="button" onclick="addAddressBookEntry()" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-[11px] font-bold shrink-0">
+                  + 팀원 추가
+                </button>
               </div>
-              <div>
-                <label class="block font-bold text-slate-700 mb-1">참조 이메일 (CC)</label>
-                <input id="sm-cc" type="text" value="${esc(mail.cc || '')}" placeholder="cc@pupping.co.kr" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+              <div class="border border-slate-200 rounded-lg overflow-hidden divide-y divide-slate-100 max-h-48 overflow-y-auto">
+                ${renderAddressBookRowsHtml(mail.addressBook)}
               </div>
             </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">수신자 (To · 이름 또는 이메일)</label>
+                <input id="sm-to" type="text" value="${esc(mail.to || '')}" oninput="refreshShipmentRecipientPreview()" placeholder="예: 강태영,안봄,이병헌,정현주" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+              </div>
+              <div>
+                <label class="block font-bold text-slate-700 mb-1">참조 (CC · 이름 또는 이메일)</label>
+                <input id="sm-cc" type="text" value="${esc(mail.cc || '')}" oninput="refreshShipmentRecipientPreview()" placeholder="이름 또는 cc@pupping.co.kr" class="w-full px-3 py-2 rounded-lg border border-slate-300" />
+              </div>
+            </div>
+
+            <div id="sm-recipient-preview" class="p-2.5 rounded-xl bg-white border border-slate-200"></div>
 
             <div>
               <div class="flex items-center justify-between mb-1">
@@ -1143,6 +1364,7 @@
         </div>
       `;
       openModal('modal-detail');
+      refreshShipmentRecipientPreview();
     };
 
     window.copyAppsScriptCode = function () {
@@ -1205,8 +1427,11 @@
       mail.body = (document.getElementById('sm-body')?.value || '').trim();
       mail.webhookUrl = (document.getElementById('sm-webhook')?.value || '').trim();
       mail.autoSendOnUpload = Boolean(document.getElementById('sm-autosend')?.checked);
+      if (Array.isArray(mail.addressBook)) {
+        mail.addressBook = mail.addressBook.filter(entry => (entry.name || '').trim() || (entry.email || '').trim());
+      }
       closeModal('modal-detail');
-      await saveCloudState('자동 메일 설정이 저장되었습니다.');
+      await saveCloudState('자동 메일 및 사내 주소록 설정이 저장되었습니다.');
       renderApp();
     };
 
@@ -1221,7 +1446,26 @@
 
       const mail = bData.shipmentMail;
       if (!mail.to) {
-        showToast('수신자 이메일(To)을 먼저 입력해 주세요.', 'warn');
+        showToast('수신자(To)를 먼저 입력해 주세요.', 'warn');
+        openShipmentMailModal();
+        return;
+      }
+
+      const toRes = resolveAddressBookRecipients(mail.to, mail.addressBook || []);
+      const ccRes = resolveAddressBookRecipients(mail.cc, mail.addressBook || []);
+
+      if (toRes.missingEmails.length || toRes.unknownNames.length) {
+        const missingMsg = [
+          toRes.missingEmails.length ? `이메일 미입력(${toRes.missingEmails.join(', ')})` : '',
+          toRes.unknownNames.length ? `주소록 미등록(${toRes.unknownNames.join(', ')})` : ''
+        ].filter(Boolean).join(', ');
+        showToast(`사내 주소록에서 수신자 이메일을 먼저 완성해 주세요: ${missingMsg}`, 'warn');
+        openShipmentMailModal();
+        return;
+      }
+
+      if (!toRes.resolvedStr) {
+        showToast('유효한 수신자 이메일을 확인할 수 없습니다. 사내 주소록을 확인해 주세요.', 'warn');
         openShipmentMailModal();
         return;
       }
@@ -1255,8 +1499,8 @@
           mode: 'no-cors',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            to: mail.to,
-            cc: mail.cc,
+            to: toRes.resolvedStr,
+            cc: ccRes.resolvedStr,
             subject,
             body: bodyText,
             filename,
@@ -1270,7 +1514,7 @@
         mail.logs.unshift({
           id: Date.now().toString(),
           sentAt: new Date().toLocaleString('ko-KR'),
-          to: mail.to,
+          to: toRes.resolvedStr,
           subject,
           status: statusLabel
         });
