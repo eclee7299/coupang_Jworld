@@ -2222,11 +2222,11 @@
       if (!wb || !wb.SheetNames || !wb.SheetNames.length) return [];
 
       const headerKeywords = [
-        '발주번호', '주문번호', '상품번호', '옵션id', 'skuid', '상품바코드',
-        '상품명', 'sku명', '품목명', '날짜', '일자', '캠페인', '키워드',
-        '출고', '매출', '발주수량', '확정수량', '박스수량', '매입가', '공급가'
+        '발주번호', '주문번호', '상품번호', '상품코드', '옵션id', 'skuid', 'sku코드', '상품바코드',
+        '상품명', 'sku명', 'sku이름', '품목명', '날짜', '일자', '캠페인', '키워드',
+        '출고', '매출', '발주수량', '확정수량', '업체납품가능', '박스수량', '매입가', '공급가'
       ];
-      const coreHeaderKeywords = ['상품명', 'sku명', '품목명', '상품번호', '옵션id', 'skuid'];
+      const coreHeaderKeywords = ['상품명', 'sku명', 'sku이름', '품목명', '상품번호', '상품코드', '옵션id', 'skuid', 'sku코드', '상품바코드'];
       const dueMetaLabels = new Set(['입고예정일시', '입고예정일', '입고예정일자', '입고예정', '센터입고예정일시', '센터입고예정일', '납품예정일시', '납품예정일']);
       const metaLabels = new Set(['발주번호', '발주유형', '발주현황', '물류센터', '입고센터', '센터명', '센터', '발주일시', '발주일', ...dueMetaLabels]);
       const normText = (s) => String(s || '').replace(/\s+/g, '').toLowerCase();
@@ -2360,8 +2360,8 @@
             obj[h] = rowArr[idx] !== undefined && rowArr[idx] !== '' ? rowArr[idx] : (fmtArr[idx] ?? '');
           });
 
-          const codeVal = String(findCol(obj, ['상품번호', '옵션ID', 'SKUID', '바코드', 'SKU'])).trim();
-          const nameVal = String(findCol(obj, ['상품명', 'SKU명', '품목명', '옵션명'])).trim();
+          const codeVal = String(findCol(obj, ['상품번호', '상품코드', '옵션ID', 'SKUID', 'SKU코드', '바코드', 'SKU'])).trim();
+          const nameVal = String(findCol(obj, ['상품명', 'SKU명', 'SKU이름', '품목명', '옵션명'])).trim();
           const centerVal = String(findCol(obj, ['물류센터', '입고센터', '센터명', '센터', '성명'])).trim();
           const subRowLabels = new Set(['주소', '수량', '유형', '운송장/차량번호', '상품바코드', '바코드', '합계', '총계']);
 
@@ -2396,6 +2396,7 @@
 
     async function expandSpreadsheetFiles(files) {
       const expanded = [];
+      let entryCounter = 0;
       const decodeZipEntryName = (bytes) => {
         try {
           return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
@@ -2404,7 +2405,40 @@
         }
       };
 
-      for (const file of files) {
+      const extractFromZipBuffer = async (zipBuf, parentLabel, depth = 0) => {
+        if (depth > 3 || !window.JSZip) return;
+        const zip = await window.JSZip.loadAsync(zipBuf, { decodeFileName: decodeZipEntryName });
+        const entries = Object.values(zip.files).filter(entry => {
+          if (entry.dir) return false;
+          const base = entry.name.split('/').pop() || '';
+          if (!base || base.startsWith('.') || entry.name.includes('__MACOSX')) return false;
+          return /\.(xlsx|xls|csv|zip)$/i.test(base);
+        });
+        for (const entry of entries) {
+          try {
+            const buf = await entry.async('arraybuffer');
+            const baseName = entry.name.split('/').pop() || entry.name;
+            if (/\.zip$/i.test(baseName)) {
+              await extractFromZipBuffer(buf, `${parentLabel}/${baseName}`, depth + 1);
+            } else {
+              const rows = await parseBufferToRows(buf, baseName);
+              if (rows.length) {
+                entryCounter++;
+                expanded.push({
+                  entryUid: `F${entryCounter}_${parentLabel}_${baseName}`,
+                  fileName: baseName,
+                  rows
+                });
+              }
+            }
+          } catch (entryErr) {
+            console.error('ZIP entry parse error:', entry.name, entryErr);
+          }
+        }
+      };
+
+      for (let fIdx = 0; fIdx < files.length; fIdx++) {
+        const file = files[fIdx];
         const lower = (file.name || '').toLowerCase();
         try {
           if (lower.endsWith('.zip')) {
@@ -2412,27 +2446,18 @@
               showToast('ZIP 압축 해제 라이브러리를 불러오는 중입니다. 잠시 후 다시 시도해 주세요.', 'warn');
               continue;
             }
-            const zip = await window.JSZip.loadAsync(await file.arrayBuffer(), { decodeFileName: decodeZipEntryName });
-            const entries = Object.values(zip.files).filter(entry => {
-              if (entry.dir) return false;
-              const base = entry.name.split('/').pop() || '';
-              if (!base || base.startsWith('.') || entry.name.includes('__MACOSX')) return false;
-              return /\.(xlsx|xls|csv)$/i.test(base);
-            });
-            for (const entry of entries) {
-              try {
-                const buf = await entry.async('arraybuffer');
-                const baseName = entry.name.split('/').pop() || entry.name;
-                const rows = await parseBufferToRows(buf, baseName);
-                if (rows.length) expanded.push({ fileName: baseName, rows });
-              } catch (entryErr) {
-                console.error('ZIP entry parse error:', entry.name, entryErr);
-              }
-            }
+            await extractFromZipBuffer(await file.arrayBuffer(), `ZIP${fIdx + 1}_${file.name}`, 0);
           } else if (/\.(xlsx|xls|csv)$/i.test(lower)) {
             const buf = await file.arrayBuffer();
             const rows = await parseBufferToRows(buf, file.name);
-            if (rows.length) expanded.push({ fileName: file.name, rows });
+            if (rows.length) {
+              entryCounter++;
+              expanded.push({
+                entryUid: `F${entryCounter}_${file.name}`,
+                fileName: file.name,
+                rows
+              });
+            }
           }
         } catch (fileErr) {
           console.error('File expand error:', file.name, fileErr);
@@ -2498,6 +2523,10 @@
 
     async function processUploadedFiles(files, forcedType = 'auto', autoRegisterNew = true) {
       if (!ui.isAdmin) return;
+      if (ui.route === 'shipment' && ui.brand === 'pupping' && forcedType === 'auto') {
+        await processShipmentFiles(files);
+        return;
+      }
       let totalRows = 0;
       let matchedRows = 0;
 
@@ -2509,8 +2538,8 @@
 
         for (const r of rows) {
           totalRows++;
-          const rawCode = String(findCol(r, ['상품번호', '노출상품ID', '옵션ID', 'VendorItemId', 'ProductId', '상품ID', '바코드', 'SKU'])).trim();
-          const rawName = String(findCol(r, ['상품명', '등록상품명', '품목명', '옵션명', 'ProductName'])).trim();
+          const rawCode = String(findCol(r, ['상품번호', '상품코드', '노출상품ID', '옵션ID', 'VendorItemId', 'ProductId', '상품ID', 'SKUID', 'SKU코드', '바코드', 'SKU'])).trim();
+          const rawName = String(findCol(r, ['상품명', 'SKU명', 'SKU이름', '등록상품명', '품목명', '옵션명', 'ProductName'])).trim();
           const rawOption = String(findCol(r, ['옵션', '옵션명', '단품명', 'Option'])).trim();
           const rawSku = String(findCol(r, ['SKU', '업체상품코드', '자체상품코드', '관리코드'])).trim();
           const rawBrand = String(findCol(r, ['브랜드', 'Brand'])).trim();
@@ -5935,16 +5964,19 @@
 
         const batchPoMap = new Map();
 
-        for (const { fileName, rows } of expandedList) {
+        for (const { entryUid, fileName, rows } of expandedList) {
           const centerFromFile = lookupCenterInfo(fileName)?.name || '';
           const poFromFile = (fileName.match(/\d{6,}/) || [])[0] || '';
+          const hasAnyPositiveSupplierAvail = rows.some(
+            row => parseNumber(findCol(row, ['업체납품가능수량', '업체납품가능', '납품가능수량'])) > 0
+          );
 
           for (const r of rows) {
             const orderDate = normalizeDate(r._metaOrderDate || findCol(r, ['발주일', '발주일시', '일자', '주문일', 'Date'])) || todayStr;
             const dueDate = normalizeDate(r._metaDueDate || findCol(r, ['입고예정일시', '입고예정일', '입고예정일(시)', '센터입고예정일시', '납품예정일시', '집하예정일', '납기일'])) || orderDate;
             const rawCenter = String(findCol(r, ['물류센터', '입고센터', '센터명', '센터', '성명', '납품처']) || centerFromFile).trim();
-            const rawCode = String(findCol(r, ['상품번호', '옵션ID', 'SKUID', '노출상품ID', '상품바코드', '바코드', 'SKU'])).trim();
-            const rawName = String(findCol(r, ['품목명', '상품명', 'SKU명', '등록상품명', '상품이름'])).trim();
+            const rawCode = String(findCol(r, ['상품번호', '상품코드', '옵션ID', 'SKUID', 'SKU코드', '노출상품ID', '상품바코드', '바코드', 'SKU'])).trim();
+            const rawName = String(findCol(r, ['품목명', '상품명', 'SKU명', 'SKU이름', '등록상품명', '상품이름'])).trim();
             const rawOption = String(findCol(r, ['옵션', '단품명'])).trim();
 
             if (invalidSubLabels.has(rawCenter) || invalidSubLabels.has(rawName) || /^\d{8,14}$/.test(rawName)) {
@@ -5954,12 +5986,10 @@
             const cInfo = lookupCenterInfo(rawCenter);
             const centerName = cInfo ? cInfo.name : rawCenter;
             const orderNo = String(findCol(r, ['발주번호', '주문번호', 'PO번호', 'PO']) || poFromFile).trim();
-            const poInstanceKey = orderNo || fileName;
+            const poInstanceKey = orderNo || entryUid || fileName;
 
-            const normKeys = Object.keys(r).map(k => String(k || '').replace(/\s+/g, '').toLowerCase());
-            const hasSupplierAvailCol = normKeys.some(k => k.includes('업체납품가능') || k.includes('납품가능수량'));
             let qty = 0;
-            if (hasSupplierAvailCol) {
+            if (hasAnyPositiveSupplierAvail) {
               qty = parseNumber(findCol(r, ['업체납품가능수량', '업체납품가능', '납품가능수량']));
               if (qty <= 0) {
                 skippedZeroAvailCount++;
