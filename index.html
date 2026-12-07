@@ -441,16 +441,16 @@
         </div>
 
         <div class="p-4 rounded-xl bg-rose-50/70 border border-rose-200 space-y-2.5">
-          <h4 class="text-xs font-extrabold text-rose-800">브랜드 데이터 초기화</h4>
-          <p class="text-[11px] text-rose-700">현재 선택된 브랜드의 매출·출고·광고·발주 기록을 초기화합니다. (주소록·메일·GitHub 설정은 유지됩니다.)</p>
-          <div id="reset-confirm-box" class="hidden pt-2 flex items-center justify-between gap-2 border-t border-rose-200">
-            <span class="text-[11px] font-bold text-rose-900">정말 초기화하시겠습니까?</span>
-            <div class="flex items-center gap-1.5">
-              <button onclick="document.getElementById('reset-confirm-box').classList.add('hidden')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-[11px] font-bold">취소</button>
-              <button onclick="executeBrandReset()" class="px-3 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold">예, 초기화</button>
-            </div>
-          </div>
-          <button onclick="document.getElementById('reset-confirm-box').classList.remove('hidden')" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">
+          <h4 class="text-xs font-extrabold text-rose-800">발주 · 입고 내역만 초기화</h4>
+          <p class="text-[11px] text-rose-700">기존에 올라간 발주·입고 확정금액 및 쉽먼트 대기 내역만 싹 지우고 초기화합니다. (매출·광고·주소록 설정은 유지됩니다.)</p>
+          <button onclick="resetAllPoRecords()" class="px-3.5 py-2 rounded-xl bg-white hover:bg-rose-100 text-rose-700 border border-rose-300 text-xs font-bold">
+            발주 내역만 전체 초기화
+          </button>
+        </div>
+
+        <div class="p-4 rounded-xl bg-rose-50/70 border border-rose-200 space-y-2.5">
+          <h4 class="text-xs font-extrabold text-rose-800">브랜드 전체 데이터 초기화</h4>
+          <p class="text-[11px] text-rose-700">현재 선택된 브랜드의 매출·출고·광고·발주 기록을 모두 초기화합니다. (주소록·메일·GitHub 설정은 유지됩니다.)</p>
             현재 브랜드 집계 데이터 초기화
           </button>
         </div>
@@ -819,19 +819,23 @@
       if (compact) {
         return `${compact[1]}-${compact[2]}-${compact[3]}`;
       }
+      const usDate = s.match(/^(\d{1,2})\/(\d{1,2})\/(20\d{2})/);
+      if (usDate) {
+        return `${usDate[3]}-${usDate[1].padStart(2, '0')}-${usDate[2].padStart(2, '0')}`;
+      }
       return '';
+    }
+
+    function formatYearMonthKorean(ym) {
+      if (!ym || !ym.includes('-')) return ym || '';
+      const [y, m] = ym.split('-');
+      return `${Number(y)}년 ${Number(m)}월`;
     }
 
     function formatKoreanDateLabel(dateStr) {
       if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr || '';
       const [y, m, d] = dateStr.split('-');
       return `${Number(y)}년 ${Number(m)}월 ${Number(d)}일`;
-    }
-
-    function formatYearMonthKorean(ym) {
-      if (!ym || !/^\d{4}-\d{2}$/.test(ym)) return ym || '';
-      const [y, m] = ym.split('-');
-      return `${Number(y)}년 ${Number(m)}월`;
     }
 
     function calcShipmentRequestDate(dueDateStr) {
@@ -908,10 +912,12 @@
     // =========================================================================
     // 5. EXCEL / CSV / ZIP PARSING & PO INBOUND AGGREGATION ENGINE
     // =========================================================================
-    function guessBrand(rawBrand, name, option, sku) {
-      const combined = `${rawBrand || ''} ${name || ''} ${option || ''} ${sku || ''}`.toLowerCase();
-      if (combined.includes('퍼핑') || combined.includes('pupping')) return 'pupping';
-      if (combined.includes('알집') || combined.includes('alzip')) return 'alzip';
+    function guessBrand(rawBrand, name, option, sku, fileHint = '') {
+      const explicit = detectExplicitBrand(rawBrand, name, option, sku);
+      if (explicit) return explicit;
+      const hint = String(fileHint || '').toLowerCase();
+      if (hint.includes('퍼핑') || hint.includes('pupping')) return 'pupping';
+      if (hint.includes('알집') || hint.includes('alzip')) return 'alzip';
       return ui.brand;
     }
 
@@ -927,7 +933,17 @@
       const joined = headers.join('|').replace(/\s+/g, '').toLowerCase();
       if (joined.includes('키워드') || joined.includes('keyword')) return 'keyword';
       if (joined.includes('캠페인') || joined.includes('광고비') || joined.includes('roas') || joined.includes('노출수')) return 'ad';
-      if (joined.includes('발주번호') || joined.includes('발주수량') || joined.includes('확정수량') || joined.includes('업체납품가능') || joined.includes('업체가능납품') || joined.includes('총발주매입금') || joined.includes('매입가') || joined.includes('입고수량') || joined.includes('입고예정')) return 'po';
+      if (
+        joined.includes('발주번호') ||
+        joined.includes('발주수량') ||
+        joined.includes('확정수량') ||
+        joined.includes('업체납품가능') ||
+        joined.includes('업체가능납품') ||
+        joined.includes('총발주매입금') ||
+        joined.includes('매입가') ||
+        joined.includes('입고수량') ||
+        joined.includes('입고예정')
+      ) return 'po';
       if (joined.includes('출고수량') || (joined.includes('출고') && !joined.includes('매출'))) return 'outbound';
       return 'sales';
     }
@@ -949,33 +965,57 @@
         let metaCenter = '';
         let metaPoNo = '';
 
-        for (let r = 0; r < Math.min(15, matrix.length); r++) {
+        for (let r = 0; r < Math.min(20, matrix.length); r++) {
           const row = matrix[r] || [];
           for (let c = 0; c < row.length; c++) {
             const cellNorm = normText(row[c]);
             if (!cellNorm) continue;
-            // 병합 셀 대응: 라벨 오른쪽 1~4칸 중 첫 번째 비어 있지 않은 값 추출
+
+            // 병합 셀 대응: 오른쪽 1~8칸 중 유효한 날짜가 있으면 우선 채택하고, 없으면 아래 1~2행에서 날짜 탐색
+            let foundDate = '';
             let nextVal = '';
-            for (let offset = 1; offset <= 4; offset++) {
+            for (let offset = 1; offset <= 8; offset++) {
               const cand = row[c + offset] ?? formattedMatrix[r]?.[c + offset] ?? '';
               if (cand !== '' && cand !== null && cand !== undefined) {
-                nextVal = cand;
-                break;
+                if (!nextVal) nextVal = cand;
+                const dCand = normalizeDate(cand);
+                if (dCand) {
+                  foundDate = dCand;
+                  break;
+                }
               }
             }
+            if (!foundDate) {
+              for (let rOff = 1; rOff <= 2; rOff++) {
+                if (!matrix[r + rOff]) continue;
+                const belowCand = matrix[r + rOff][c] ?? formattedMatrix[r + rOff]?.[c] ?? '';
+                const dBelow = normalizeDate(belowCand);
+                if (dBelow) {
+                  foundDate = dBelow;
+                  break;
+                }
+              }
+            }
+            if (!nextVal && matrix[r + 1]) {
+              const belowRaw = matrix[r + 1][c] ?? formattedMatrix[r + 1]?.[c] ?? '';
+              if (belowRaw !== '' && belowRaw !== null && belowRaw !== undefined) nextVal = belowRaw;
+            }
+
             if (!metaPoNo && (cellNorm === '발주번호' || cellNorm === 'po번호')) metaPoNo = String(nextVal).trim();
-            if (!metaOrderDate && (cellNorm === '발주일' || cellNorm === '발주일시')) metaOrderDate = normalizeDate(nextVal);
-            if (!metaDueDate && (cellNorm === '입고예정일' || cellNorm === '입고예정일시' || cellNorm === '센터입고예정일시' || cellNorm === '납품예정일시')) metaDueDate = normalizeDate(nextVal);
+            if (!metaOrderDate && (cellNorm === '발주일' || cellNorm === '발주일시')) metaOrderDate = foundDate || normalizeDate(nextVal);
+            if (!metaDueDate && cellNorm.includes('입고예정일')) metaDueDate = foundDate || normalizeDate(nextVal);
             if (!metaCenter && (cellNorm === '물류센터' || cellNorm === '입고센터')) metaCenter = String(nextVal).trim();
           }
         }
 
         let headerIdx = -1;
-        const headerKeywords = ['상품번호', '상품코드', '옵션id', 'skuid', 'sku이름', 'sku명', '상품명', '품목명', '발주번호', '발주수량', '업체납품가능', '입고예정일', '입고예정일시', '매입가', '매출액', '캠페인', '키워드', '출고수량'];
-        for (let r = 0; r < Math.min(20, matrix.length); r++) {
+        const primaryItemKeywords = ['상품번호', '상품코드', '옵션id', 'skuid', 'sku이름', 'sku명', '상품명', '품목명', '키워드', '캠페인'];
+        const headerKeywords = ['상품번호', '상품코드', '옵션id', 'skuid', 'sku이름', 'sku명', '상품명', '품목명', '발주번호', '발주수량', '업체납품가능', '입고예정일', '매입가', '매출액', '캠페인', '키워드', '출고수량'];
+        for (let r = 0; r < Math.min(30, matrix.length); r++) {
           const joined = (matrix[r] || []).map(v => normText(v)).join('|');
           const hits = headerKeywords.filter(kw => joined.includes(kw)).length;
-          if (hits >= 2) {
+          const hasPrimaryItemCol = primaryItemKeywords.some(kw => joined.includes(kw));
+          if (hits >= 3 || (hits >= 2 && hasPrimaryItemCol)) {
             headerIdx = r;
             break;
           }
@@ -987,7 +1027,25 @@
         let mergedHeaders = topHeaderRow.map((h, idx) => h || `COL_${idx}`);
         let parentHeaderByIdx = {};
 
-        // 2-row merged header support ('발주금액' -> '매입가 | 공급가 | 부가세 | 총발주 매입금')
+        // 2-row merged header support (Case A: 상위 행 headerIdx-1에 '발주금액'/'입고금액'이 있고 현재 행에 '매입가'가 있는 경우)
+        if (headerIdx > 0) {
+          const prevRow = (matrix[headerIdx - 1] || []).map(v => String(v ?? '').trim());
+          const prevJoined = prevRow.map(v => normText(v)).join('|');
+          if (prevJoined.includes('발주금액') || prevJoined.includes('입고금액')) {
+            let lastParent = '';
+            topHeaderRow.forEach((subRaw, idx) => {
+              if (prevRow[idx]) {
+                lastParent = prevRow[idx].replace(/\(.*?\)/g, '').replace(/\s+/g, '');
+              }
+              const subClean = String(subRaw || '').replace(/\s+/g, '');
+              if (subClean && lastParent && lastParent !== subClean) {
+                parentHeaderByIdx[idx] = `${lastParent}_${subClean}`;
+              }
+            });
+          }
+        }
+
+        // 2-row merged header support (Case B: 현재 행 headerIdx에 '발주금액'/'입고금액'이 있고 아래 행 headerIdx+1에 '매입가'가 있는 경우)
         if (headerIdx + 1 < matrix.length) {
           const nextRow = (matrix[headerIdx + 1] || []).map(v => String(v ?? '').trim());
           const subHeaderTerms = ['매입가', '공급가', '부가세', '총발주매입금', '입고수량', '입고금액', '단가', '수량', '금액'];
@@ -1001,11 +1059,12 @@
           if (subHits >= 1 && !nextHasProductCode) {
             let lastParent = '';
             mergedHeaders = topHeaderRow.map((h, idx) => {
-              if (h) lastParent = h.replace(/\(원\)/g, '').replace(/\s+/g, '');
+              if (h) lastParent = h.replace(/\(.*?\)/g, '').replace(/\s+/g, '');
               const sub = nextRow[idx] || '';
-              if (sub) {
-                if (lastParent && lastParent !== sub) {
-                  parentHeaderByIdx[idx] = `${lastParent}_${sub}`;
+              const subClean = sub.replace(/\s+/g, '');
+              if (subClean) {
+                if (lastParent && lastParent !== subClean) {
+                  parentHeaderByIdx[idx] = `${lastParent}_${subClean}`;
                 }
                 return sub;
               }
@@ -1175,6 +1234,34 @@
       return parseNumber(raw);
     }
 
+    // 발주서 날짜는 반드시 '입고예정일시'의 날짜(YYYY-MM-DD)만 추출
+    function extractPoDueDate(row) {
+      const colVal = findCol(row, [
+        '입고예정일시',
+        '입고예정일',
+        '입고예정일(시)',
+        '센터입고예정일시',
+        '물류센터입고예정일시',
+        '입고예정일자',
+        '납품예정일시',
+        '납품예정일'
+      ]);
+      return normalizeDate(colVal) || normalizeDate(row?._metaDueDate) || '';
+    }
+
+    // 발주서 금액은 반드시 '발주금액' 하위 '매입가'만 추출 (개당 단가 매입가 및 입고금액 매입가 제외)
+    function extractPoPurchaseAmount(row) {
+      const keys = Object.keys(row || {});
+      const poAmountKey = keys.find(k => {
+        const nk = normText(k);
+        return nk.startsWith('발주금액') && nk.endsWith('매입가');
+      });
+      if (poAmountKey) {
+        return parseNumber(row[poAmountKey]);
+      }
+      return parseNumber(findCol(row, ['매입가', '총발주매입금', '총발주 매입금', '발주금액']));
+    }
+
     async function processUploadedFiles(files, forcedType = 'auto', autoRegisterNew = true) {
       if (!ui.isAdmin) return;
       if (ui.route === 'shipment' && forcedType === 'auto') {
@@ -1187,13 +1274,13 @@
       let puppingHits = 0;
       let alzipHits = 0;
       let latestDetectedMonth = '';
+      const poBatchMap = new Map();
 
       const expandedList = await expandSpreadsheetFiles(files);
       for (const { entryUid, fileName, rows } of expandedList) {
         if (!rows.length) continue;
         const headers = Object.keys(rows[0]);
         const fileType = detectFileCategory(headers, forcedType);
-        const poBatchMap = new Map();
 
         for (const r of rows) {
           totalRows++;
@@ -1204,7 +1291,7 @@
           const rawBrand = String(findCol(r, ['브랜드', 'Brand'])).trim();
           const dateVal = normalizeDate(findCol(r, ['날짜', '일자', '매출일', '출고일', '발주일', '집계일', '주문일', 'Date']) || r._metaFileDate);
 
-          const bGuess = guessBrand(rawBrand, rawName, rawOption, rawSku);
+          const bGuess = guessBrand(rawBrand, rawName, rawOption, rawSku, fileName);
 
           if (fileType === 'sales') {
             if (!dateVal || !rawCode) continue;
@@ -1245,15 +1332,18 @@
               continue;
             }
 
+            // 날짜는 '입고예정일시'의 날짜(YYYY-MM-DD)만 사용
+            const dueDate = extractPoDueDate(r);
+            if (!dueDate) continue;
+
             const targetBrand = ensureProductOrQueueUnmatched({
               code: effectiveCode, name: rawName || effectiveCode, option: rawOption, sku: rawSku, brandGuess: bGuess, sourceType: '발주', autoRegister: autoRegisterNew
             }) || bGuess;
 
             const poFromFile = (fileName.match(/\d{6,}/) || [])[0] || '';
-            const poNo = String(findCol(r, ['발주번호', '주문번호', 'PO번호', 'PO']) || poFromFile || `PO-${dateVal || entryUid}`).trim();
-            const orderDate = normalizeDate(r._metaOrderDate || findCol(r, ['발주일', '발주일시', '일자', '날짜'])) || dateVal || r._metaFileDate || new Date().toISOString().slice(0, 10);
-            const dueDate = normalizeDate(r._metaDueDate || findCol(r, ['입고예정일시', '입고예정일', '입고예정일(시)', '센터입고예정일시', '납품예정일시', '집하예정일', '납기일', '예정일'])) || orderDate;
-            const receiveDate = normalizeDate(findCol(r, ['입고일', '입고확정일', '확정일'])) || dueDate;
+            const poNo = String(findCol(r, ['발주번호', '주문번호', 'PO번호', 'PO']) || poFromFile || `PO-${entryUid}`).trim();
+            const orderDate = normalizeDate(r._metaOrderDate || findCol(r, ['발주일', '발주일시'])) || dueDate;
+            const receiveDate = dueDate;
             const center = String(findCol(r, ['물류센터', '입고센터', '센터', '성명', '납품처'])).trim();
 
             const effectiveQty = hasAvailCol
@@ -1264,8 +1354,8 @@
               continue;
             }
 
-            // 발주금액의 매입가는 이미 (수량 * 개당 매입가)로 계산되어 있으므로 그대로 반영
-            const purchasePriceTotal = parseNumber(findCol(r, ['발주금액_매입가', '매입가', '발주매입가', '공급가', '공급가액', '총발주매입금', '총발주 매입금', '발주금액', '발주총액', '금액']));
+            // 금액은 '발주금액'의 '매입가'만 그대로 사용
+            const purchasePriceTotal = extractPoPurchaseAmount(r);
             const finalAmt = purchasePriceTotal;
 
             if (targetBrand === 'pupping') puppingHits++; else alzipHits++;
@@ -1338,7 +1428,19 @@
             };
           }
         }
+      }
 
+      if (poBatchMap.size > 0) {
+        const uploadedPoNos = new Set(Array.from(poBatchMap.values()).map(item => item.record.poNo).filter(n => n && !n.startsWith('PO-f_')));
+        if (uploadedPoNos.size > 0) {
+          ['pupping', 'alzip'].forEach(bKey => {
+            Object.keys(appState.brands[bKey].poRecords).forEach(k => {
+              if (uploadedPoNos.has(appState.brands[bKey].poRecords[k]?.poNo)) {
+                delete appState.brands[bKey].poRecords[k];
+              }
+            });
+          });
+        }
         for (const item of poBatchMap.values()) {
           appState.brands[item.targetBrand].poRecords[item.poKey] = item.record;
         }
@@ -1357,8 +1459,10 @@
         renderApp();
       }
 
+      const poSummaryAmt = Array.from(poBatchMap.values()).reduce((s, x) => s + (x.record.receiveAmt || 0), 0);
+      const poInfoMsg = poBatchMap.size > 0 ? ` · 입고 확정금액 ${poSummaryAmt.toLocaleString()}원` : '';
       const skipMsg = skippedZeroPoRows > 0 ? ` · 납품가능수량 없음 ${skippedZeroPoRows}건 생략` : '';
-      await saveCloudState(`총 ${totalRows}행 처리 완료 (퍼핑 ${puppingHits}건 · 알집 ${alzipHits}건${skipMsg})`);
+      await saveCloudState(`총 ${totalRows}행 처리 완료 (퍼핑 ${puppingHits}건 · 알집 ${alzipHits}건${poInfoMsg}${skipMsg})`);
     }
 
     // =========================================================================
@@ -1408,8 +1512,9 @@
         const poFromFile = (fileName.match(/\d{6,}/) || [])[0] || '';
 
         for (const r of rows) {
-          const orderDate = normalizeDate(r._metaOrderDate || findCol(r, ['발주일', '발주일시', '일자', '주문일', 'Date'])) || todayStr;
-          const dueDate = normalizeDate(r._metaDueDate || findCol(r, ['입고예정일시', '입고예정일', '입고예정일(시)', '센터입고예정일시', '납품예정일시', '집하예정일', '납기일'])) || orderDate;
+          const dueDate = extractPoDueDate(r);
+          if (!dueDate) continue;
+          const orderDate = normalizeDate(r._metaOrderDate || findCol(r, ['발주일', '발주일시'])) || dueDate;
           const rawCenter = String(findCol(r, ['물류센터', '입고센터', '센터명', '센터', '성명', '납품처']) || centerFromFile).trim();
           const rawCode = String(findCol(r, ['상품번호', '상품코드', '옵션ID', 'SKUID', 'SKU코드', '노출상품ID', '상품바코드', '바코드', 'SKU'])).trim();
           const rawName = String(findCol(r, ['품목명', '상품명', 'SKU명', 'SKU이름', '등록상품명', '상품이름'])).trim();
@@ -1446,8 +1551,8 @@
           const baseName = cleanCoupangItemBaseName(rawName, rawOption) || rawName;
           if (!baseName && !rawCode) continue;
 
-          // 발주금액의 매입가는 이미 (수량 * 개당 매입가)로 계산되어 있으므로 그대로 반영
-          const totalPoAmt = parseNumber(findCol(r, ['발주금액_매입가', '매입가', '발주매입가', '공급가', '공급가액', '총발주매입금', '총발주 매입금', '발주금액', '발주총액', '금액']));
+          // 금액은 '발주금액'의 '매입가'만 그대로 사용
+          const totalPoAmt = extractPoPurchaseAmount(r);
           const unitPrice = qty > 0 ? Math.round(totalPoAmt / qty) : 0;
 
           const mKey = getMergeKey(centerName, dueDate, rawCode, baseName) || `${poInstanceKey}_${processedItemCount}`;
@@ -1579,6 +1684,7 @@
         await sendShipmentAutoMail(true);
       }
     }
+    window.processShipmentFiles = processShipmentFiles;
 
     function getFilteredShipmentRows() {
       const rows = appState.shipmentRows || [];
@@ -2033,6 +2139,16 @@
       renderApp();
     };
 
+    window.setSimDeltaPct = function (val) {
+      ui.simDeltaPct = Number(val);
+      renderApp();
+    };
+
+    window.setSearchQuery = function (val) {
+      ui.searchQuery = val;
+      renderApp();
+    };
+
     function getAvailableMonthOptions(bData) {
       const set = new Set([ui.month, new Date().toISOString().slice(0, 7)]);
       const addDates = (arr, fn) => arr.forEach(item => {
@@ -2297,6 +2413,17 @@
       document.getElementById('reset-confirm-box').classList.add('hidden');
       closeModal('modal-admin');
       await saveCloudState(`${ui.brand === 'pupping' ? '퍼핑' : '알집'} 브랜드 데이터가 초기화되었습니다.`);
+      renderApp();
+    };
+
+    window.resetAllPoRecords = async function () {
+      appState.brands.pupping.poRecords = {};
+      appState.brands.alzip.poRecords = {};
+      appState.shipmentRows = [];
+      uploadedOriginalFiles = [];
+      ui.shipmentDateFilter = 'ALL';
+      closeModal('modal-admin');
+      await saveCloudState('발주 및 입고 확정 내역이 모두 초기화되었습니다. 새 발주서를 업로드해 주세요.');
       renderApp();
     };
 
@@ -2590,6 +2717,9 @@
               <button onclick="copyViewLink()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold transition-colors">
                 조회 링크 복사
               </button>
+              <button onclick="resetAllPoRecords()" class="admin-only px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-xs font-bold transition-colors">
+                발주 내역 초기화
+              </button>
               <button onclick="triggerCategoryUpload('auto')" class="admin-only px-2.5 py-1.5 rounded-lg text-blue-600 hover:bg-blue-50 text-xs font-bold transition-colors">
                 파일 업로드
               </button>
@@ -2845,9 +2975,14 @@
         <div class="max-w-[1360px] mx-auto">
           ${renderMonthHeaderStrip('매출 · 발주 및 입고 확정 내역', '업체납품가능수량이 있는 품목만 매입가 기준으로 합산됩니다.', bData)}
           <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between text-xs">
+            <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 text-xs">
               <span class="font-extrabold text-slate-800">${formatYearMonthKorean(ui.month)} 유효 발주 ${poList.length}건 · 납품가능 ${totalQty.toLocaleString()}개</span>
-              <span class="font-extrabold text-rose-600">입고 확정금액 합계: ${fmtWonOrUnaggregated(totalAmt)}</span>
+              <div class="flex items-center gap-3">
+                <span class="font-extrabold text-rose-600">입고 확정금액 합계: ${fmtWonOrUnaggregated(totalAmt)}</span>
+                <button onclick="resetAllPoRecords()" class="admin-only px-3 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-[11px] font-bold">
+                  발주 내역 초기화
+                </button>
+              </div>
             </div>
             ${poList.length === 0 ? `<div class="py-16 text-center text-xs text-slate-400">${formatYearMonthKorean(ui.month)}에 반영된 유효 발주·입고 내역이 없습니다.</div>` : `
               <div class="overflow-x-auto">
@@ -3117,7 +3252,7 @@
             <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
               <div class="flex items-center gap-4">
                 <label class="text-xs font-extrabold text-slate-700">${isUp ? '예산 증액 비율' : '예산 감축 비율'}: <span class="text-blue-600">${ui.simDeltaPct}%</span></label>
-                <input type="range" min="5" max="80" step="5" value="${ui.simDeltaPct}" oninput="ui.simDeltaPct = Number(this.value); renderApp();" class="w-64" />
+                <input type="range" min="5" max="80" step="5" value="${ui.simDeltaPct}" oninput="setSimDeltaPct(this.value)" class="w-64" />
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
                 <div class="p-4 rounded-xl border border-slate-200">
@@ -3287,7 +3422,7 @@
               <input
                 type="text"
                 value="${escapeHtml(ui.searchQuery)}"
-                oninput="ui.searchQuery = this.value; renderApp();"
+                oninput="setSearchQuery(this.value)"
                 placeholder="상품명 또는 옵션ID 검색..."
                 class="w-full sm:w-64 px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs"
               />
