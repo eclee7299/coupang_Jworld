@@ -795,6 +795,12 @@
 
     function normalizeDate(raw) {
       if (raw === null || raw === undefined || raw === '') return '';
+      if (raw instanceof Date && !isNaN(raw.getTime())) {
+        const yy = raw.getFullYear();
+        const mm = String(raw.getMonth() + 1).padStart(2, '0');
+        const dd = String(raw.getDate()).padStart(2, '0');
+        return `${yy}-${mm}-${dd}`;
+      }
       if (typeof raw === 'number' && raw > 25000 && raw < 80000) {
         const utcDays = Math.floor(raw - 25569);
         const d = new Date(utcDays * 86400 * 1000);
@@ -929,6 +935,7 @@
     function parseWorkbookBuffer(arrayBuffer, entryUid, fileName) {
       const results = [];
       const wb = XLSX.read(arrayBuffer, { type: 'array' });
+      const fileDateFallback = normalizeDate(fileName);
 
       for (const sheetName of wb.SheetNames) {
         const ws = wb.Sheets[sheetName];
@@ -942,20 +949,29 @@
         let metaCenter = '';
         let metaPoNo = '';
 
-        for (let r = 0; r < Math.min(12, matrix.length); r++) {
+        for (let r = 0; r < Math.min(15, matrix.length); r++) {
           const row = matrix[r] || [];
           for (let c = 0; c < row.length; c++) {
             const cellNorm = normText(row[c]);
-            const nextVal = row[c + 1] ?? formattedMatrix[r]?.[c + 1] ?? '';
+            if (!cellNorm) continue;
+            // 병합 셀 대응: 라벨 오른쪽 1~4칸 중 첫 번째 비어 있지 않은 값 추출
+            let nextVal = '';
+            for (let offset = 1; offset <= 4; offset++) {
+              const cand = row[c + offset] ?? formattedMatrix[r]?.[c + offset] ?? '';
+              if (cand !== '' && cand !== null && cand !== undefined) {
+                nextVal = cand;
+                break;
+              }
+            }
             if (!metaPoNo && (cellNorm === '발주번호' || cellNorm === 'po번호')) metaPoNo = String(nextVal).trim();
             if (!metaOrderDate && (cellNorm === '발주일' || cellNorm === '발주일시')) metaOrderDate = normalizeDate(nextVal);
-            if (!metaDueDate && (cellNorm === '입고예정일' || cellNorm === '입고예정일시' || cellNorm === '센터입고예정일시')) metaDueDate = normalizeDate(nextVal);
+            if (!metaDueDate && (cellNorm === '입고예정일' || cellNorm === '입고예정일시' || cellNorm === '센터입고예정일시' || cellNorm === '납품예정일시')) metaDueDate = normalizeDate(nextVal);
             if (!metaCenter && (cellNorm === '물류센터' || cellNorm === '입고센터')) metaCenter = String(nextVal).trim();
           }
         }
 
         let headerIdx = -1;
-        const headerKeywords = ['상품번호', '상품코드', '옵션id', 'skuid', 'sku이름', 'sku명', '상품명', '품목명', '발주번호', '발주수량', '업체납품가능', '매출액', '캠페인', '키워드', '출고수량'];
+        const headerKeywords = ['상품번호', '상품코드', '옵션id', 'skuid', 'sku이름', 'sku명', '상품명', '품목명', '발주번호', '발주수량', '업체납품가능', '입고예정일', '입고예정일시', '매입가', '매출액', '캠페인', '키워드', '출고수량'];
         for (let r = 0; r < Math.min(20, matrix.length); r++) {
           const joined = (matrix[r] || []).map(v => normText(v)).join('|');
           const hits = headerKeywords.filter(kw => joined.includes(kw)).length;
@@ -985,7 +1001,7 @@
           if (subHits >= 1 && !nextHasProductCode) {
             let lastParent = '';
             mergedHeaders = topHeaderRow.map((h, idx) => {
-              if (h) lastParent = h;
+              if (h) lastParent = h.replace(/\(원\)/g, '').replace(/\s+/g, '');
               const sub = nextRow[idx] || '';
               if (sub) {
                 if (lastParent && lastParent !== sub) {
@@ -1014,13 +1030,17 @@
           const obj = {};
           rawHeaders.forEach((h, idx) => {
             const cellVal = rowArr[idx] !== undefined && rowArr[idx] !== '' ? rowArr[idx] : (fmtArr[idx] ?? '');
-            obj[h] = cellVal;
+            // 동일 하위 헤더명(예: 발주금액->매입가 이후 입고금액->매입가 0원)이 앞선 유효 값을 덮어쓰지 않도록 보호
+            if (obj[h] === undefined || obj[h] === '' || obj[h] === 0) {
+              obj[h] = cellVal;
+            }
             if (parentHeaderByIdx[idx]) {
               obj[parentHeaderByIdx[idx]] = cellVal;
             }
           });
           if (metaOrderDate) obj._metaOrderDate = metaOrderDate;
           if (metaDueDate) obj._metaDueDate = metaDueDate;
+          if (fileDateFallback) obj._metaFileDate = fileDateFallback;
           if (metaCenter && !obj['물류센터']) obj['물류센터'] = metaCenter;
           if (metaPoNo && !obj['발주번호']) obj['발주번호'] = metaPoNo;
 
@@ -1113,9 +1133,9 @@
         return targetBrand;
       }
 
-      if (autoRegister && name) {
+      if (autoRegister && (name || sourceType === '발주' || sourceType === '쉽먼트발주')) {
         const b = explicitBrand || brandGuess || ui.brand;
-        const cleanName = String(name).trim();
+        const cleanName = String(name || cleanCode).trim();
         const cleanOpt = String(option || '').trim();
         const isBundle = /세트|묶음|번들|팩|\+|2개|3개|4개|set/i.test(`${cleanName} ${cleanOpt}`);
         appState.brands[b].productCatalog[cleanCode] = {
@@ -1145,12 +1165,12 @@
     function hasSupplierAvailableColumn(row) {
       return Object.keys(row || {}).some(k => {
         const nk = normText(k);
-        return nk.includes('업체납품가능') || nk.includes('업체가능납품') || nk.includes('납품가능수량');
+        return nk.includes('업체납품가능') || nk.includes('업체가능납품') || nk.includes('납품가능수량') || nk.includes('업체가능수량');
       });
     }
 
     function getSupplierAvailableQty(row) {
-      const raw = findCol(row, ['업체납품가능수량', '업체가능납품수량', '업체납품가능', '업체가능납품', '납품가능수량']);
+      const raw = findCol(row, ['업체납품가능수량', '업체가능납품수량', '업체납품가능', '업체가능납품', '납품가능수량', '업체가능수량']);
       if (raw === '' || raw === null || raw === undefined) return 0;
       return parseNumber(raw);
     }
@@ -1166,6 +1186,7 @@
       let skippedZeroPoRows = 0;
       let puppingHits = 0;
       let alzipHits = 0;
+      let latestDetectedMonth = '';
 
       const expandedList = await expandSpreadsheetFiles(files);
       for (const { entryUid, fileName, rows } of expandedList) {
@@ -1177,11 +1198,11 @@
         for (const r of rows) {
           totalRows++;
           const rawCode = String(findCol(r, ['상품번호', '상품코드', '노출상품ID', '옵션ID', 'VendorItemId', 'ProductId', '상품ID', 'SKUID', 'SKU코드', '바코드', 'SKU'])).trim();
-          const rawName = String(findCol(r, ['상품명', 'SKU명', 'SKU이름', '등록상품명', '품목명', '옵션명', 'ProductName'])).trim();
+          const rawName = String(findCol(r, ['상품명', 'SKU명', 'SKU이름', '등록상품명', '노출상품명', '품목명', '옵션명', 'ProductName'])).trim();
           const rawOption = String(findCol(r, ['옵션', '옵션명', '단품명', 'Option'])).trim();
           const rawSku = String(findCol(r, ['SKU', '업체상품코드', '자체상품코드', '관리코드'])).trim();
           const rawBrand = String(findCol(r, ['브랜드', 'Brand'])).trim();
-          const dateVal = normalizeDate(findCol(r, ['날짜', '일자', '매출일', '출고일', '발주일', '집계일', 'Date']));
+          const dateVal = normalizeDate(findCol(r, ['날짜', '일자', '매출일', '출고일', '발주일', '집계일', '주문일', 'Date']) || r._metaFileDate);
 
           const bGuess = guessBrand(rawBrand, rawName, rawOption, rawSku);
 
@@ -1192,7 +1213,8 @@
             });
             if (!targetBrand) continue;
             if (targetBrand === 'pupping') puppingHits++; else alzipHits++;
-            const salesAmt = parseNumber(findCol(r, ['매출액', '순매출', '결제금액', '판매금액', '매출', 'Sales']));
+            latestDetectedMonth = dateVal.slice(0, 7);
+            const salesAmt = parseNumber(findCol(r, ['매출액', '순매출', '결제금액', '판매금액', '총매출액', '주문금액', '매출', 'Sales']));
             const orders = parseNumber(findCol(r, ['주문수', '주문건수', '판매수량', 'Orders']));
             const outQty = parseNumber(findCol(r, ['출고수량', '판매수량', '순판매수량', '수량']));
             const key = `${dateVal}_${rawCode}`;
@@ -1207,11 +1229,14 @@
             });
             if (!targetBrand) continue;
             if (targetBrand === 'pupping') puppingHits++; else alzipHits++;
+            latestDetectedMonth = dateVal.slice(0, 7);
             const qty = parseNumber(findCol(r, ['출고수량', '판매수량', '수량', '확정수량', 'Qty']));
             const key = `${dateVal}_${rawCode}`;
             appState.brands[targetBrand].outboundRecords[key] = { date: dateVal, code: rawCode, qty };
           } else if (fileType === 'po') {
-            if (!rawCode) continue;
+            const effectiveCode = rawCode || (rawName ? `NAME_${normText(rawName)}` : '');
+            if (!effectiveCode) continue;
+
             // 업체가능 납품 수량(업체납품가능수량)이 있을 시에만 반영, 없을 시에는 아예 생략
             const hasAvailCol = hasSupplierAvailableColumn(r);
             const supplierAvailQty = getSupplierAvailableQty(r);
@@ -1221,14 +1246,13 @@
             }
 
             const targetBrand = ensureProductOrQueueUnmatched({
-              code: rawCode, name: rawName, option: rawOption, sku: rawSku, brandGuess: bGuess, sourceType: '발주', autoRegister: autoRegisterNew
-            });
-            if (!targetBrand) continue;
+              code: effectiveCode, name: rawName || effectiveCode, option: rawOption, sku: rawSku, brandGuess: bGuess, sourceType: '발주', autoRegister: autoRegisterNew
+            }) || bGuess;
 
             const poFromFile = (fileName.match(/\d{6,}/) || [])[0] || '';
             const poNo = String(findCol(r, ['발주번호', '주문번호', 'PO번호', 'PO']) || poFromFile || `PO-${dateVal || entryUid}`).trim();
-            const orderDate = normalizeDate(r._metaOrderDate || findCol(r, ['발주일', '발주일시', '일자', '날짜'])) || dateVal;
-            const dueDate = normalizeDate(r._metaDueDate || findCol(r, ['입고예정일시', '입고예정일', '집하예정일', '납기일', '예정일'])) || orderDate;
+            const orderDate = normalizeDate(r._metaOrderDate || findCol(r, ['발주일', '발주일시', '일자', '날짜'])) || dateVal || r._metaFileDate || new Date().toISOString().slice(0, 10);
+            const dueDate = normalizeDate(r._metaDueDate || findCol(r, ['입고예정일시', '입고예정일', '입고예정일(시)', '센터입고예정일시', '납품예정일시', '집하예정일', '납기일', '예정일'])) || orderDate;
             const receiveDate = normalizeDate(findCol(r, ['입고일', '입고확정일', '확정일'])) || dueDate;
             const center = String(findCol(r, ['물류센터', '입고센터', '센터', '성명', '납품처'])).trim();
 
@@ -1242,12 +1266,12 @@
 
             // 발주금액의 매입가는 이미 (수량 * 개당 매입가)로 계산되어 있으므로 그대로 반영
             const purchasePriceTotal = parseNumber(findCol(r, ['발주금액_매입가', '매입가', '발주매입가', '공급가', '공급가액', '총발주매입금', '총발주 매입금', '발주금액', '발주총액', '금액']));
-            const explicitInboundAmt = parseNumber(findCol(r, ['입고금액', '입고확정금액', '확정금액']));
-            const finalAmt = explicitInboundAmt > 0 ? explicitInboundAmt : purchasePriceTotal;
+            const finalAmt = purchasePriceTotal;
 
             if (targetBrand === 'pupping') puppingHits++; else alzipHits++;
+            if (receiveDate && receiveDate.length >= 7) latestDetectedMonth = receiveDate.slice(0, 7);
 
-            const poKey = `${poNo}_${center || 'ALL'}_${rawCode}_${dueDate}`;
+            const poKey = `${poNo}_${center || 'ALL'}_${effectiveCode}_${dueDate}`;
             const batchMapKey = `${targetBrand}::${poKey}`;
             if (poBatchMap.has(batchMapKey)) {
               const acc = poBatchMap.get(batchMapKey);
@@ -1265,7 +1289,7 @@
                   dueDate,
                   receiveDate,
                   center,
-                  code: rawCode,
+                  code: effectiveCode,
                   orderQty: effectiveQty,
                   receiveQty: effectiveQty,
                   unitPrice: effectiveQty > 0 ? Math.round(purchasePriceTotal / effectiveQty) : 0,
@@ -1280,8 +1304,9 @@
               ? (ensureProductOrQueueUnmatched({ code: rawCode, name: rawName, option: rawOption, sku: rawSku, brandGuess: bGuess, sourceType: '광고', autoRegister: autoRegisterNew }) || bGuess)
               : bGuess;
             if (targetBrand === 'pupping') puppingHits++; else alzipHits++;
-            const spend = parseNumber(findCol(r, ['광고비', '집행광고비', '총비용', '비용', 'Spend']));
-            const convSales = parseNumber(findCol(r, ['총전환매출액', '전환매출액', '전환매출', '광고매출']));
+            latestDetectedMonth = dateVal.slice(0, 7);
+            const spend = parseNumber(findCol(r, ['광고비', '집행광고비', '소진광고비', '총비용', '비용', 'Spend']));
+            const convSales = parseNumber(findCol(r, ['총전환매출액', '전환매출액', '전환매출', '광고매출', '총전환매출액(1일)', '총전환매출액(14일)']));
             const newCust = parseNumber(findCol(r, ['신규구매고객수', '신규고객수', '신규고객']));
             const adKey = `${dateVal}_${rawCode || 'ALL'}_${totalRows}`;
             appState.brands[targetBrand].adRecords[adKey] = {
@@ -1295,6 +1320,7 @@
             if (!dateVal) continue;
             const targetBrand = bGuess;
             if (targetBrand === 'pupping') puppingHits++; else alzipHits++;
+            latestDetectedMonth = dateVal.slice(0, 7);
             const kw = String(findCol(r, ['키워드', '검색어', 'Keyword'])).trim();
             const clicks = parseNumber(findCol(r, ['클릭수', 'Clicks']));
             const spend = parseNumber(findCol(r, ['광고비', '총비용', 'Spend']));
@@ -1316,6 +1342,10 @@
         for (const item of poBatchMap.values()) {
           appState.brands[item.targetBrand].poRecords[item.poKey] = item.record;
         }
+      }
+
+      if (latestDetectedMonth) {
+        ui.month = latestDetectedMonth;
       }
 
       if (puppingHits > 0 && alzipHits === 0 && ui.brand !== 'pupping') {
@@ -1475,24 +1505,25 @@
           mergedByKey.set(entry.mKey, { ...entry });
         }
 
-        if (entry.rawCode) {
+        const effectiveCode = entry.rawCode || (entry.baseName ? `NAME_${normText(entry.baseName)}` : '');
+        if (effectiveCode) {
           const targetBrand = ensureProductOrQueueUnmatched({
-            code: entry.rawCode,
+            code: effectiveCode,
             name: entry.rawName || entry.baseName,
             option: entry.rawOption,
-            sku: entry.rawCode,
-            brandGuess: guessBrand('', entry.rawName || entry.baseName, entry.rawOption, entry.rawCode),
+            sku: effectiveCode,
+            brandGuess: guessBrand('', entry.rawName || entry.baseName, entry.rawOption, effectiveCode),
             sourceType: '쉽먼트발주',
             autoRegister: true
           }) || 'pupping';
-          const poKey = `${entry.orderNo || 'SHIP'}_${entry.centerName || 'ALL'}_${entry.rawCode}_${entry.dueDate}`;
+          const poKey = `${entry.orderNo || 'SHIP'}_${entry.centerName || 'ALL'}_${effectiveCode}_${entry.dueDate}`;
           appState.brands[targetBrand].poRecords[poKey] = {
             poNo: entry.orderNo || `SHIP-${entry.dueDate}`,
             orderDate: entry.orderDate,
             dueDate: entry.dueDate,
             receiveDate: entry.dueDate,
             center: entry.centerName,
-            code: entry.rawCode,
+            code: effectiveCode,
             orderQty: entry.qty,
             receiveQty: entry.qty,
             unitPrice: entry.qty > 0 ? Math.round(entry.totalPoAmt / entry.qty) : 0,
@@ -2911,6 +2942,43 @@
     // =========================================================================
     // VIEW 3: ADVERTISING, PROMOTION, REBATE, ANNUAL AD VIEWS
     // =========================================================================
+    window.addPromotionItem = async function () {
+      const titleEl = document.getElementById('promo-title-input');
+      const periodEl = document.getElementById('promo-period-input');
+      const noteEl = document.getElementById('promo-note-input');
+      const title = titleEl?.value.trim();
+      if (!title) {
+        showToast('프로모션 행사명을 입력해 주세요.', 'error');
+        return;
+      }
+      const bData = appState.brands[ui.brand];
+      if (!Array.isArray(bData.promotions)) bData.promotions = [];
+      bData.promotions.unshift({
+        id: `promo_${Date.now()}`,
+        month: ui.month,
+        title,
+        period: periodEl?.value.trim() || ui.month,
+        note: noteEl?.value.trim() || ''
+      });
+      await saveCloudState('프로모션 일정이 등록되었습니다.');
+      renderApp();
+    };
+
+    window.deletePromotionItem = async function (id) {
+      const bData = appState.brands[ui.brand];
+      bData.promotions = (bData.promotions || []).filter(p => p.id !== id);
+      await saveCloudState('프로모션이 삭제되었습니다.');
+      renderApp();
+    };
+
+    window.updateRebateRate = async function (val) {
+      const rate = parseFloat(val);
+      if (!Number.isFinite(rate) || rate < 0) return;
+      appState.brands[ui.brand].rebateRate = rate;
+      await saveCloudState('리베이트 정산 요율이 저장되었습니다.');
+      renderApp();
+    };
+
     function renderAdAndOverviewView(bData, route) {
       const titles = {
         promotion: ['프로모션 현황', '쿠팡 로켓배송 행사·프로모션 운영 내역'],
@@ -2926,6 +2994,69 @@
         ad_sim_down: ['광고 · 예산 감축 시뮬레이션', '광고 예산 감축 시 예상 효율 변화 시뮬레이션']
       };
       const [title, subtitle] = titles[route] || ['운영 분석', ''];
+
+      if (route === 'promotion') {
+        const promos = (bData.promotions || []).filter(p => !p.month || p.month === ui.month);
+        return `
+          <div class="max-w-[1360px] mx-auto">
+            ${renderMonthHeaderStrip(title, subtitle, bData)}
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+              <div class="admin-only flex flex-wrap items-center gap-2 pb-4 border-b border-slate-100">
+                <input id="promo-title-input" type="text" placeholder="프로모션명 (예: 12월 펫페어 특가)" class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+                <input id="promo-period-input" type="text" placeholder="진행 기간 (예: 12/10 ~ 12/17)" class="w-44 px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+                <input id="promo-note-input" type="text" placeholder="할인율/비고" class="w-44 px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+                <button onclick="addPromotionItem()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">+ 프로모션 등록</button>
+              </div>
+              ${promos.length === 0 ? `<div class="py-12 text-center text-xs text-slate-400">등록된 프로모션 내역이 없습니다.</div>` : `
+                <div class="divide-y divide-slate-100">
+                  ${promos.map(p => `
+                    <div class="py-3 flex items-center justify-between gap-3">
+                      <div>
+                        <div class="text-xs font-extrabold text-slate-900">${escapeHtml(p.title)}</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">기간: ${escapeHtml(p.period)} ${p.note ? `· ${escapeHtml(p.note)}` : ''}</div>
+                      </div>
+                      <button onclick="deletePromotionItem('${escapeHtml(p.id)}')" class="admin-only text-xs text-slate-400 hover:text-rose-600 font-bold">삭제</button>
+                    </div>
+                  `).join('')}
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+      }
+
+      if (route === 'rebate') {
+        const rate = Number(bData.rebateRate ?? 3.5);
+        const totalInbound = Object.values(bData.poRecords)
+          .filter(r => (r.receiveDate || r.dueDate)?.startsWith(ui.month) && (r.receiveQty > 0 || r.receiveAmt > 0))
+          .reduce((a, b) => a + (b.receiveAmt || 0), 0);
+        const estRebate = Math.round(totalInbound * (rate / 100));
+        return `
+          <div class="max-w-[1360px] mx-auto">
+            ${renderMonthHeaderStrip(title, subtitle, bData)}
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
+              <div class="flex items-center gap-3">
+                <span class="text-xs font-extrabold text-slate-700">적용 리베이트율 (%):</span>
+                <input type="number" step="0.1" value="${rate}" onchange="updateRebateRate(this.value)" class="w-24 px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-right" />
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums">
+                <div class="p-4 rounded-xl border border-slate-200">
+                  <div class="text-xs font-bold text-slate-500">월 입고 확정금액 (매입가 기준)</div>
+                  <div class="text-xl font-extrabold text-slate-900 mt-1">${fmtWonOrUnaggregated(totalInbound)}</div>
+                </div>
+                <div class="p-4 rounded-xl border border-slate-200">
+                  <div class="text-xs font-bold text-slate-500">약정 리베이트 요율</div>
+                  <div class="text-xl font-extrabold text-blue-600 mt-1">${rate}%</div>
+                </div>
+                <div class="p-4 rounded-xl border border-rose-200 bg-rose-50/40">
+                  <div class="text-xs font-bold text-rose-700">예상 리베이트 정산액</div>
+                  <div class="text-xl font-extrabold text-rose-700 mt-1">${fmtWonOrUnaggregated(estRebate)}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
 
       if (route === 'annual_ad') {
         const yr = ui.month.slice(0, 4);
