@@ -448,24 +448,33 @@
           </button>
         </div>
 
-        <div class="p-4 rounded-xl bg-rose-50/70 border border-rose-200 space-y-2.5">
-          <h4 class="text-xs font-extrabold text-rose-800">브랜드 전체 데이터 초기화</h4>
-          <p class="text-[11px] text-rose-700">현재 선택된 브랜드의 매출·출고·광고·발주 기록을 모두 초기화합니다. (주소록·메일·GitHub 설정은 유지됩니다.)</p>
-          <div id="reset-confirm-box" class="hidden pt-2 flex items-center justify-between gap-2 border-t border-rose-200">
-            <span class="text-[11px] font-bold text-rose-900">정말 초기화하시겠습니까?</span>
-            <div class="flex items-center gap-1.5">
-              <button onclick="document.getElementById('reset-confirm-box').classList.add('hidden')" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-[11px] font-bold">취소</button>
-              <button onclick="executeBrandReset()" class="px-3 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-bold">예, 초기화</button>
-            </div>
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+          <h4 class="text-xs font-extrabold text-slate-800">관리자 비밀번호 변경</h4>
+          <div class="flex items-center gap-2">
+            <input id="admin-new-password" type="password" placeholder="새 관리자 비밀번호 입력 (4자 이상)" class="flex-1 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs" />
+            <button onclick="changeAdminPassword()" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0">변경 저장</button>
           </div>
-          <button onclick="document.getElementById('reset-confirm-box').classList.remove('hidden')" class="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">
-            현재 브랜드 집계 데이터 초기화
-          </button>
         </div>
-      </div>
-      <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex justify-end">
-        <button onclick="closeModal('modal-admin')" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold">닫기</button>
-      </div>
+        <div>
+          <label for="admin-login-password" class="block text-xs font-bold text-slate-700 mb-1.5">관리자 비밀번호</label>
+          <input
+            id="admin-login-password"
+            type="password"
+            autocomplete="current-password"
+            placeholder="비밀번호를 입력하세요"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <p id="admin-login-error" class="hidden text-[11px] font-bold text-rose-600 mt-1.5">비밀번호가 일치하지 않습니다.</p>
+        </div>
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input id="admin-login-remember" type="checkbox" checked class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500" />
+          <span class="text-xs font-semibold text-slate-700">이 PC(브라우저)에서 로그인 상태 유지</span>
+        </label>
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" onclick="closeModal('modal-login')" class="px-4 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-100">취소</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-xs">로그인</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -580,6 +589,7 @@
       shipmentAliases: {},
       mailSettings: JSON.parse(JSON.stringify(DEFAULT_MAIL_SETTINGS)),
       mailHistory: [],
+      adminPassword: 'pupping7299',
       githubConfig: {
         owner: 'eclee7299',
         repo: 'coupang_Jworld',
@@ -593,6 +603,10 @@
 
     const urlParams = new URLSearchParams(window.location.search);
     const isReadOnlyParam = urlParams.get('view') === '1';
+    const hasSavedAdminSession = !isReadOnlyParam && (
+      sessionStorage.getItem('pupping_admin_authed') === '1' ||
+      localStorage.getItem('pupping_admin_remember') === '1'
+    );
 
     let ui = {
       brand: 'pupping',
@@ -600,7 +614,7 @@
       month: new Date().toISOString().slice(0, 7),
       adScope: 'all',        // 'all' | 'with_sales' | 'with_new'
       calendarMode: 'daily', // 'daily' | 'cumulative'
-      isAdmin: !isReadOnlyParam,
+      isAdmin: hasSavedAdminSession,
       searchQuery: '',
       shipmentDateFilter: 'ALL',
       simDeltaPct: 20
@@ -753,6 +767,7 @@
         };
       }
       if (Array.isArray(data.mailHistory)) appState.mailHistory = data.mailHistory;
+      if (data.adminPassword) appState.adminPassword = String(data.adminPassword);
       if (data.githubConfig) {
         appState.githubConfig = { ...appState.githubConfig, ...data.githubConfig };
       }
@@ -781,6 +796,7 @@
           shipmentAliases: appState.shipmentAliases,
           mailSettings: appState.mailSettings,
           mailHistory: appState.mailHistory.slice(0, 50),
+          adminPassword: appState.adminPassword || 'pupping7299',
           githubConfig: appState.githubConfig,
           updatedAt: new Date().toISOString()
         }));
@@ -2535,20 +2551,98 @@
     };
 
     window.openAdminModal = function () {
+      if (!ui.isAdmin) {
+        openLoginModal();
+        return;
+      }
       document.getElementById('reset-confirm-box').classList.add('hidden');
       const lbl = document.getElementById('admin-mode-label');
-      if (lbl) lbl.textContent = ui.isAdmin ? '현재: 관리자 편집 모드 (조회 모드로 전환)' : '현재: 읽기 전용 모드 (관리자로 전환)';
+      if (lbl) lbl.textContent = '현재: 관리자 편집 모드 (클릭 시 로그아웃)';
       openModal('modal-admin');
     };
 
+    window.openLoginModal = function () {
+      const pwInput = document.getElementById('admin-login-password');
+      const errEl = document.getElementById('admin-login-error');
+      if (pwInput) pwInput.value = '';
+      if (errEl) errEl.classList.add('hidden');
+      openModal('modal-login');
+      setTimeout(() => pwInput?.focus(), 60);
+    };
+
+    window.submitAdminLogin = function (event) {
+      if (event) event.preventDefault();
+      const pwInput = document.getElementById('admin-login-password');
+      const errEl = document.getElementById('admin-login-error');
+      const rememberEl = document.getElementById('admin-login-remember');
+      const entered = String(pwInput?.value || '').trim();
+      const expected = String(appState.adminPassword || 'pupping7299').trim();
+
+      if (!entered || entered !== expected) {
+        if (errEl) errEl.classList.remove('hidden');
+        pwInput?.focus();
+        return;
+      }
+
+      ui.isAdmin = true;
+      sessionStorage.setItem('pupping_admin_authed', '1');
+      if (rememberEl?.checked) {
+        localStorage.setItem('pupping_admin_remember', '1');
+      } else {
+        localStorage.removeItem('pupping_admin_remember');
+      }
+      closeModal('modal-login');
+      applyAdminState(true);
+      renderApp();
+      showToast('관리자(이커머스 이은채)로 로그인되었습니다.', 'success');
+    };
+
     window.toggleAdminMode = function () {
-      ui.isAdmin = !ui.isAdmin;
-      applyAdminState(ui.isAdmin);
+      if (ui.isAdmin) {
+        ui.isAdmin = false;
+        sessionStorage.removeItem('pupping_admin_authed');
+        localStorage.removeItem('pupping_admin_remember');
+        applyAdminState(false);
+        closeModal('modal-admin');
+        renderApp();
+        showToast('로그아웃되었습니다. (읽기 전용 조회 모드)', 'info');
+      } else {
+        openLoginModal();
+      }
+    };
+
+    window.changeAdminPassword = async function () {
+      const input = document.getElementById('admin-new-password');
+      const nextPw = String(input?.value || '').trim();
+      if (nextPw.length < 4) {
+        showToast('비밀번호는 4자 이상으로 입력해 주세요.', 'error');
+        return;
+      }
+      appState.adminPassword = nextPw;
+      if (input) input.value = '';
+      await saveCloudState('관리자 비밀번호가 변경되어 클라우드에 저장되었습니다.');
+    };
+
+    window.resetAllPoRecords = async function () {
+      if (!ui.isAdmin) {
+        openLoginModal();
+        return;
+      }
+      appState.brands.pupping.poRecords = {};
+      appState.brands.alzip.poRecords = {};
+      appState.shipmentRows = [];
+      uploadedOriginalFiles = [];
+      ui.shipmentDateFilter = 'ALL';
       closeModal('modal-admin');
+      await saveCloudState('기존 발주·입고 내역이 모두 초기화되었습니다. 새 발주서를 업로드해 주세요.');
       renderApp();
     };
 
     window.executeBrandReset = async function () {
+      if (!ui.isAdmin) {
+        openLoginModal();
+        return;
+      }
       appState.brands[ui.brand] = createEmptyBrandState();
       if (ui.brand === 'pupping') {
         appState.shipmentRows = [];
@@ -2557,17 +2651,6 @@
       document.getElementById('reset-confirm-box').classList.add('hidden');
       closeModal('modal-admin');
       await saveCloudState(`${ui.brand === 'pupping' ? '퍼핑' : '알집'} 브랜드 데이터가 초기화되었습니다.`);
-      renderApp();
-    };
-
-    window.resetAllPoRecords = async function () {
-      appState.brands.pupping.poRecords = {};
-      appState.brands.alzip.poRecords = {};
-      appState.shipmentRows = [];
-      uploadedOriginalFiles = [];
-      ui.shipmentDateFilter = 'ALL';
-      closeModal('modal-admin');
-      await saveCloudState('발주 및 입고 확정 내역이 모두 초기화되었습니다. 새 발주서를 업로드해 주세요.');
       renderApp();
     };
 
@@ -2599,32 +2682,35 @@
         if (isAdmin) el.classList.remove('hidden');
         else el.classList.add('hidden');
       });
-      const roleBadge = document.getElementById('sidebar-role-badge');
+      const logoutLabel = document.getElementById('header-logout-label');
+      if (logoutLabel) logoutLabel.textContent = isAdmin ? '로그아웃' : '관리자 로그인';
+
       const adminPill = document.getElementById('header-admin-pill');
-      const logoutLbl = document.getElementById('header-logout-label');
+      if (adminPill) {
+        adminPill.textContent = isAdmin ? '[관리자 : 이커머스 이은채]' : '[읽기 전용 모드]';
+        adminPill.className = isAdmin
+          ? 'hidden lg:inline-flex items-center px-3.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold'
+          : 'hidden lg:inline-flex items-center px-3.5 py-1.5 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold';
+      }
+
+      const roleBadge = document.getElementById('sidebar-role-badge');
       if (roleBadge) {
         roleBadge.textContent = isAdmin ? '관리자' : '조회전용';
         roleBadge.className = isAdmin
           ? 'px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold shrink-0'
-          : 'px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-bold shrink-0';
-      }
-      if (adminPill) {
-        adminPill.textContent = isAdmin ? '[관리자 : 이커머스 이은채]' : '[읽기 전용 조회 모드]';
-      }
-      if (logoutLbl) {
-        logoutLbl.textContent = isAdmin ? '로그아웃' : '관리자 로그인';
+          : 'px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-bold shrink-0';
       }
     }
 
     // =========================================================================
-    // 9. VIEW RENDERERS (EXACT image_595e33.png MONTHLY CALENDAR + SIDEBAR ROUTES)
+    // 9. VIEW RENDERERS (ORIGINAL CALENDAR + SIDEBAR ROUTES + SHIPMENT)
     // =========================================================================
     function renderProductCell(bData, code) {
       const p = bData.productCatalog[code];
       const title = p ? (p.name || p.origName || code) : code;
-      const opt = p?.option ? `<span class="text-[11px] text-slate-400 ml-1">${escapeHtml(p.option)}</span>` : '';
+      const orig = p?.origName && p.origName !== title ? `<span class="text-[11px] text-slate-400 ml-1.5">${escapeHtml(p.origName)}</span>` : '';
       return `
-        <div class="font-bold text-slate-900 leading-snug">${escapeHtml(title)}${opt}</div>
+        <div class="font-bold text-slate-900 leading-snug">${escapeHtml(title)}${orig}</div>
         <div class="text-[10px] font-mono text-slate-400 mt-0.5">${escapeHtml(code)}</div>
       `;
     }
@@ -2634,7 +2720,7 @@
       const title = document.getElementById('modal-detail-title');
       const body = document.getElementById('modal-detail-body');
       if (!title || !body) return;
-      title.textContent = `${dateStr} 상품별 매출 · 광고 · 신규 · 입고 확정 상세`;
+      title.textContent = `${formatKoreanDateLabel(dateStr)} 상품별 매출 · 광고 · 입고 상세`;
 
       const poOnDate = Object.values(bData.poRecords).filter(
         r => (r.receiveDate || r.dueDate) === dateStr && (r.receiveQty > 0 || r.receiveAmt > 0)
@@ -2647,7 +2733,7 @@
       ]);
 
       if (!codes.size) {
-        body.innerHTML = `<div class="py-10 text-center text-xs text-slate-400">${dateStr} 일자의 집계 데이터가 없습니다.</div>`;
+        body.innerHTML = `<div class="py-12 text-center text-xs text-slate-400">${dateStr} 일자의 집계 데이터가 없습니다.</div>`;
       } else {
         const rows = Array.from(codes).map(code => {
           const sRec = bData.salesRecords[`${dateStr}_${code}`];
@@ -2665,7 +2751,7 @@
             inboundQty: pArr.reduce((a, b) => a + (b.receiveQty || b.orderQty || 0), 0),
             inboundAmt: pArr.reduce((a, b) => a + (b.receiveAmt || b.orderAmt || 0), 0)
           };
-        }).sort((a, b) => ((b.sales || 0) + (b.inboundAmt || 0)) - ((a.sales || 0) + (a.inboundAmt || 0)));
+        }).sort((a, b) => (b.sales + b.inboundAmt) - (a.sales + a.inboundAmt));
 
         body.innerHTML = `
           <div class="overflow-x-auto border border-slate-200 rounded-xl">
@@ -2673,11 +2759,12 @@
               <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
                 <tr>
                   <th class="p-3 text-left">상품명</th>
-                  <th class="p-3 text-right">총매출</th>
+                  <th class="p-3 text-right">매출</th>
+                  <th class="p-3 text-right">출고수량</th>
                   <th class="p-3 text-right">광고 발생매출</th>
-                  <th class="p-3 text-right">신규고객 수</th>
+                  <th class="p-3 text-right">신규고객</th>
                   <th class="p-3 text-right">납품가능수량</th>
-                  <th class="p-3 text-right">입고 확정금액(매입가)</th>
+                  <th class="p-3 text-right">입고 확정금액</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 tabular-nums">
@@ -2688,6 +2775,7 @@
                       ${r.centers ? `<div class="text-[10px] text-rose-600 font-semibold mt-0.5">입고센터: ${escapeHtml(r.centers)}</div>` : ''}
                     </td>
                     <td class="p-3 text-right font-bold text-slate-900">${fmtWon(r.sales)}</td>
+                    <td class="p-3 text-right text-slate-700">${fmtQty(r.qty)}</td>
                     <td class="p-3 text-right text-blue-600 font-semibold">${fmtWon(r.adSales)}</td>
                     <td class="p-3 text-right text-emerald-600 font-semibold">${fmtPeople(r.newCust)}</td>
                     <td class="p-3 text-right text-slate-700 font-semibold">${fmtQty(r.inboundQty)}</td>
@@ -2702,30 +2790,35 @@
       openModal('modal-detail');
     };
 
-    // =========================================================================
-    // MAIN VIEW 1: `월간 캘린더` (EXACT MATCH TO image_595e33.png)
-    // =========================================================================
     function renderCalendarView(bData) {
-      const brandLabel = ui.brand === 'pupping' ? '퍼핑' : '알집';
       const [year, month] = ui.month.split('-').map(Number);
-      const ymLabel = `${year}년 ${month}월`;
       const firstDay = new Date(year, month - 1, 1);
       const lastDay = new Date(year, month, 0);
       const startDow = firstDay.getDay();
       const totalDays = lastDay.getDate();
+      const brandLabel = ui.brand === 'pupping' ? '퍼핑' : '알집';
+      const otherBrandKey = ui.brand === 'pupping' ? 'alzip' : 'pupping';
+      const otherBrandLabel = ui.brand === 'pupping' ? '알집' : '퍼핑';
 
-      const monthOptions = getAvailableMonthOptions(bData);
+      const salesCodesWithRevenue = new Set(
+        Object.values(bData.salesRecords)
+          .filter(r => r.date?.startsWith(ui.month) && (r.sales || 0) > 0)
+          .map(r => r.code)
+      );
 
       let monthSales = 0;
-      let monthAdConvSales = 0;
+      let monthAdSales = 0;
       let monthNewCust = 0;
       let monthInboundAmt = 0;
-      let monthInboundCount = 0;
+      let salesDaysCount = 0;
+      let adDaysCount = 0;
+      let newCustDaysCount = 0;
+      let inboundDaysCount = 0;
 
       const daily = {};
       for (let d = 1; d <= totalDays; d++) {
         const ds = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        daily[ds] = { sales: 0, adConvSales: 0, newCust: 0, inboundAmt: 0 };
+        daily[ds] = { sales: 0, adSales: 0, newCust: 0, inboundAmt: 0 };
       }
 
       Object.values(bData.salesRecords).forEach(r => {
@@ -2736,14 +2829,13 @@
       });
 
       Object.values(bData.adRecords).forEach(r => {
-        if (r.date?.startsWith(ui.month) && daily[r.date]) {
-          if (ui.adScope === 'with_sales' && !(r.convSales > 0)) return;
-          if (ui.adScope === 'with_new' && !(r.newCust > 0)) return;
-          daily[r.date].adConvSales += r.convSales || 0;
-          daily[r.date].newCust += r.newCust || 0;
-          monthAdConvSales += r.convSales || 0;
-          monthNewCust += r.newCust || 0;
-        }
+        if (!r.date?.startsWith(ui.month) || !daily[r.date]) return;
+        if (ui.adScope === 'with_sales' && r.code && !salesCodesWithRevenue.has(r.code)) return;
+        if (ui.adScope === 'with_new' && (r.newCust || 0) <= 0) return;
+        daily[r.date].adSales += r.convSales || 0;
+        daily[r.date].newCust += r.newCust || 0;
+        monthAdSales += r.convSales || 0;
+        monthNewCust += r.newCust || 0;
       });
 
       Object.values(bData.poRecords).forEach(r => {
@@ -2751,72 +2843,70 @@
         if (dKey?.startsWith(ui.month) && daily[dKey] && (r.receiveQty > 0 || r.receiveAmt > 0)) {
           daily[dKey].inboundAmt += r.receiveAmt || 0;
           monthInboundAmt += r.receiveAmt || 0;
-          monthInboundCount++;
         }
       });
 
-      const otherBrandKey = ui.brand === 'pupping' ? 'alzip' : 'pupping';
-      const otherBrandLabel = otherBrandKey === 'pupping' ? '퍼핑' : '알집';
-      const otherBrandInboundAmt = Object.values(appState.brands[otherBrandKey].poRecords || {})
+      const otherBrandMonthInbound = Object.values(appState.brands[otherBrandKey]?.poRecords || {})
         .filter(r => (r.receiveDate || r.dueDate)?.startsWith(ui.month) && (r.receiveQty > 0 || r.receiveAmt > 0))
-        .reduce((a, b) => a + (b.receiveAmt || 0), 0);
+        .reduce((acc, r) => acc + (r.receiveAmt || 0), 0);
 
-      const hasAnyMonthData = monthSales > 0 || monthAdConvSales > 0 || monthNewCust > 0 || monthInboundAmt > 0;
-      const otherBrandNote = otherBrandInboundAmt > 0 ? ` · ${otherBrandLabel} 입고 ${otherBrandInboundAmt.toLocaleString()}원 별도 집계` : '';
-      const statusSummaryText = hasAnyMonthData
-        ? `${ymLabel} 집계 반영됨 (총매출 ${fmtWonOrUnaggregated(monthSales)} · ${brandLabel} 입고 ${fmtWonOrUnaggregated(monthInboundAmt)}${otherBrandNote})`
-        : (otherBrandInboundAmt > 0
-          ? `${brandLabel} 데이터 미집계 (${otherBrandLabel} 입고 ${otherBrandInboundAmt.toLocaleString()}원 집계됨 — 상단 브랜드 전환 확인)`
-          : '현재 등록된 데이터가 없습니다 (빈 상태 · 미집계)');
+      for (let d = 1; d <= totalDays; d++) {
+        const ds = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const info = daily[ds];
+        if (info.sales > 0) salesDaysCount++;
+        if (info.adSales > 0) adDaysCount++;
+        if (info.newCust > 0) newCustDaysCount++;
+        if (info.inboundAmt > 0) inboundDaysCount++;
+      }
+
+      const monthOptions = getAvailableMonthOptions(bData);
+      const hasAnyMonthData = monthSales > 0 || monthAdSales > 0 || monthNewCust > 0 || monthInboundAmt > 0;
 
       const cells = [];
       for (let i = 0; i < startDow; i++) {
-        cells.push(`<div class="min-h-[126px] bg-white border-b border-r border-slate-100"></div>`);
+        cells.push(`<div class="min-h-[126px] bg-slate-50/40 border-b border-r border-slate-100"></div>`);
       }
 
       let runSales = 0;
       let runAd = 0;
       let runNew = 0;
-      let runInbound = 0;
+      let runInb = 0;
 
       for (let d = 1; d <= totalDays; d++) {
         const ds = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
         const info = daily[ds];
         runSales += info.sales;
-        runAd += info.adConvSales;
+        runAd += info.adSales;
         runNew += info.newCust;
-        runInbound += info.inboundAmt;
+        runInb += info.inboundAmt;
 
         const dispSales = ui.calendarMode === 'cumulative' ? runSales : info.sales;
-        const dispAd = ui.calendarMode === 'cumulative' ? runAd : info.adConvSales;
+        const dispAd = ui.calendarMode === 'cumulative' ? runAd : info.adSales;
         const dispNew = ui.calendarMode === 'cumulative' ? runNew : info.newCust;
-        const dispInbound = ui.calendarMode === 'cumulative' ? runInbound : info.inboundAmt;
+        const dispInb = ui.calendarMode === 'cumulative' ? runInb : info.inboundAmt;
 
         const dow = (startDow + d - 1) % 7;
-        const dayColor = dow === 0 ? 'text-rose-500' : dow === 6 ? 'text-blue-600' : 'text-slate-800';
+        const dayColor = dow === 0 ? 'text-rose-600' : dow === 6 ? 'text-blue-600' : 'text-slate-900';
 
         cells.push(`
-          <div onclick="openDayDetailModal('${ds}')" class="min-h-[126px] p-3 bg-white hover:bg-blue-50/30 transition-colors border-b border-r border-slate-100 flex flex-col justify-between cursor-pointer">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-extrabold ${dayColor}">${d}</span>
-            </div>
-
+          <div onclick="openDayDetailModal('${ds}')" class="min-h-[126px] bg-white hover:bg-blue-50/30 transition-colors border-b border-r border-slate-100 p-3 flex flex-col justify-between cursor-pointer">
+            <div class="text-xs font-extrabold ${dayColor}">${d}</div>
             <div class="space-y-1 text-[11px] tabular-nums mt-2">
-              <div class="flex items-center justify-between">
-                <span class="text-slate-400 font-medium">매출</span>
-                <span class="font-bold text-slate-900">${fmtWonOrUnaggregated(dispSales)}</span>
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-slate-400">매출</span>
+                <span class="${dispSales > 0 ? 'font-bold text-slate-900' : 'font-semibold text-slate-800'}">${fmtWonOrUnaggregated(dispSales)}</span>
               </div>
-              <div class="flex items-center justify-between">
-                <span class="text-slate-400 font-medium">광고</span>
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-slate-400">광고</span>
                 <span class="font-semibold text-blue-600">${fmtWonOrUnaggregated(dispAd)}</span>
               </div>
-              <div class="flex items-center justify-between">
-                <span class="text-slate-400 font-medium">신규</span>
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-slate-400">신규</span>
                 <span class="font-semibold text-emerald-600">${fmtPeopleOrUnaggregated(dispNew)}</span>
               </div>
-              <div class="flex items-center justify-between">
-                <span class="text-slate-400 font-medium">입고</span>
-                <span class="${dispInbound > 0 ? 'font-extrabold text-rose-600' : 'font-semibold text-rose-500'}">${fmtWonOrUnaggregated(dispInbound)}</span>
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-slate-400">입고</span>
+                <span class="${dispInb > 0 ? 'font-bold text-rose-600' : 'font-semibold text-rose-500'}">${fmtWonOrUnaggregated(dispInb)}</span>
               </div>
             </div>
           </div>
@@ -2825,12 +2915,12 @@
 
       const trailingEmpty = (7 - (cells.length % 7)) % 7;
       for (let i = 0; i < trailingEmpty; i++) {
-        cells.push(`<div class="min-h-[126px] bg-white border-b border-r border-slate-100"></div>`);
+        cells.push(`<div class="min-h-[126px] bg-slate-50/40 border-b border-r border-slate-100"></div>`);
       }
 
       return `
         <div class="max-w-[1360px] mx-auto space-y-5">
-          <!-- Page Title & Top Right Dropdown Controls -->
+          <!-- Page Title & Top-Right Dropdown Filters -->
           <div class="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">월간 캘린더</h1>
@@ -2838,109 +2928,110 @@
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5">
-              <div class="inline-flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 shadow-2xs">
-                <span class="text-[11px] font-semibold text-slate-400">조회 월</span>
-                <select onchange="setSelectMonth(this.value)" class="text-xs font-extrabold text-slate-800 bg-transparent focus:outline-none cursor-pointer">
+              <div class="inline-flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-2xs text-xs">
+                <span class="text-slate-400 font-semibold">조회 월</span>
+                <select onchange="setSelectMonth(this.value)" class="font-extrabold text-slate-800 bg-transparent focus:outline-none cursor-pointer">
                   ${monthOptions.map(ym => `<option value="${ym}" ${ym === ui.month ? 'selected' : ''}>${formatYearMonthKorean(ym)}</option>`).join('')}
                 </select>
               </div>
 
-              <div class="inline-flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5 shadow-2xs">
-                <span class="text-[11px] font-semibold text-slate-400">광고 범위</span>
-                <select onchange="setAdScope(this.value)" class="text-xs font-extrabold text-slate-800 bg-transparent focus:outline-none cursor-pointer">
+              <div class="inline-flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-2xs text-xs">
+                <span class="text-slate-400 font-semibold">광고 범위</span>
+                <select onchange="setAdScope(this.value)" class="font-extrabold text-slate-800 bg-transparent focus:outline-none cursor-pointer">
                   <option value="all" ${ui.adScope === 'all' ? 'selected' : ''}>광고 전체</option>
-                  <option value="with_sales" ${ui.adScope === 'with_sales' ? 'selected' : ''}>전환매출 발생</option>
-                  <option value="with_new" ${ui.adScope === 'with_new' ? 'selected' : ''}>신규고객 발생</option>
+                  <option value="with_sales" ${ui.adScope === 'with_sales' ? 'selected' : ''}>매출 발생 상품만</option>
+                  <option value="with_new" ${ui.adScope === 'with_new' ? 'selected' : ''}>신규고객 발생만</option>
                 </select>
               </div>
             </div>
           </div>
 
-          <!-- Status Banner Bar -->
-          <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-2.5">
-              <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-bold">
-                ${ui.isAdmin ? '관리자 편집 모드' : '읽기 전용 조회 모드'}
+          <!-- Status Bar -->
+          <div class="bg-white px-4 py-3 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2.5 text-xs">
+              ${ui.isAdmin ? `
+                <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">관리자 편집 모드</span>
+              ` : `
+                <button onclick="openLoginModal()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 font-bold transition-colors">읽기 전용 조회 모드 (관리자 로그인)</button>
+              `}
+              <span class="text-slate-500 font-medium">
+                ${hasAnyMonthData
+                  ? `${brandLabel} ${formatYearMonthKorean(ui.month)} 실시간 집계 중 · 날짜 칸 클릭 시 상세 내역 조회`
+                  : '현재 등록된 데이터가 없습니다 (빈 상태 · 미집계)'}
+                ${otherBrandMonthInbound > 0
+                  ? ` <span class="text-blue-600 font-bold ml-1">(참고: ${otherBrandLabel} 입고 ${otherBrandMonthInbound.toLocaleString()}원)</span>`
+                  : ''}
               </span>
-              <span class="text-xs text-slate-600 font-medium">${escapeHtml(statusSummaryText)}</span>
             </div>
 
-            <div class="flex items-center gap-2">
-              <button onclick="copyViewLink()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold transition-colors">
+            <div class="flex flex-wrap items-center gap-2">
+              <button onclick="copyViewLink()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold">
                 조회 링크 복사
               </button>
-              <button onclick="resetAllPoRecords()" class="admin-only px-3 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-xs font-bold transition-colors">
+              <button onclick="resetAllPoRecords()" class="admin-only px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold">
                 발주 내역 초기화
               </button>
-              <button onclick="triggerCategoryUpload('auto')" class="admin-only px-2.5 py-1.5 rounded-lg text-blue-600 hover:bg-blue-50 text-xs font-bold transition-colors">
+              <button onclick="triggerCategoryUpload('auto')" class="admin-only px-3 py-1.5 rounded-xl text-blue-600 hover:bg-blue-50 text-xs font-extrabold">
                 파일 업로드
               </button>
             </div>
           </div>
 
-          <!-- Cumulative KPI Summary Card Container (4 Metric Cards) -->
-          <div class="bg-white rounded-2xl border border-slate-200 p-5">
-            <h2 class="text-sm font-extrabold text-slate-900 mb-3.5">${ymLabel} 누적 실적</h2>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
-              <!-- Card 1: 총매출 -->
-              <div class="rounded-xl border border-slate-200/90 p-4 bg-white">
+          <!-- Cumulative Summary Section -->
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+            <div class="text-sm font-extrabold text-slate-900">${formatYearMonthKorean(ui.month)} 누적 실적</div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 tabular-nums">
+              <div class="p-4 rounded-2xl border border-slate-200 bg-white">
                 <div class="flex items-center gap-1.5 text-xs font-bold text-slate-600">
-                  <span class="w-2 h-2 rounded-xs bg-slate-900"></span>
+                  <span class="w-1.5 h-1.5 rounded-full bg-slate-900"></span>
                   <span>총매출</span>
                 </div>
                 <div class="text-2xl font-extrabold text-slate-900 mt-2.5">${fmtWonOrUnaggregated(monthSales)}</div>
-                <div class="text-[11px] text-slate-400 mt-2">${totalDays}일 집계</div>
+                <div class="text-[11px] text-slate-400 mt-1.5">${salesDaysCount > 0 ? `${salesDaysCount}일 집계` : `${totalDays}일 집계`}</div>
               </div>
 
-              <!-- Card 2: 광고 발생매출 -->
-              <div class="rounded-xl border border-slate-200/90 p-4 bg-white">
+              <div class="p-4 rounded-2xl border border-slate-200 bg-white">
                 <div class="flex items-center gap-1.5 text-xs font-bold text-slate-600">
-                  <span class="w-2 h-2 rounded-xs bg-blue-600"></span>
+                  <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
                   <span>광고 발생매출</span>
                 </div>
-                <div class="text-2xl font-extrabold text-slate-900 mt-2.5">${fmtWonOrUnaggregated(monthAdConvSales)}</div>
-                <div class="text-[11px] text-slate-400 mt-2">${totalDays}일 집계</div>
+                <div class="text-2xl font-extrabold text-slate-900 mt-2.5">${fmtWonOrUnaggregated(monthAdSales)}</div>
+                <div class="text-[11px] text-slate-400 mt-1.5">${adDaysCount > 0 ? `${adDaysCount}일 집계` : `${totalDays}일 집계`}</div>
               </div>
 
-              <!-- Card 3: 신규고객 수 -->
-              <div class="rounded-xl border border-slate-200/90 p-4 bg-white">
+              <div class="p-4 rounded-2xl border border-slate-200 bg-white">
                 <div class="flex items-center gap-1.5 text-xs font-bold text-slate-600">
-                  <span class="w-2 h-2 rounded-xs bg-emerald-500"></span>
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                   <span>신규고객 수</span>
                 </div>
                 <div class="text-2xl font-extrabold text-slate-900 mt-2.5">${fmtPeopleOrUnaggregated(monthNewCust)}</div>
-                <div class="text-[11px] text-slate-400 mt-2">${totalDays}일 집계</div>
+                <div class="text-[11px] text-slate-400 mt-1.5">${newCustDaysCount > 0 ? `${newCustDaysCount}일 집계` : `${totalDays}일 집계`}</div>
               </div>
 
-              <!-- Card 4: 입고 확정금액 -->
-              <div class="rounded-xl border border-slate-200/90 p-4 bg-white">
+              <div class="p-4 rounded-2xl border border-slate-200 bg-white">
                 <div class="flex items-center gap-1.5 text-xs font-bold text-slate-600">
-                  <span class="w-2 h-2 rounded-xs bg-rose-500"></span>
+                  <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
                   <span>입고 확정금액</span>
                 </div>
                 <div class="text-2xl font-extrabold text-slate-900 mt-2.5">${fmtWonOrUnaggregated(monthInboundAmt)}</div>
-                <div class="text-[11px] text-slate-400 mt-2">${totalDays}일 입고 기록${monthInboundCount > 0 ? ` (${monthInboundCount}건)` : ''}</div>
+                <div class="text-[11px] text-slate-400 mt-1.5">${inboundDaysCount > 0 ? `${inboundDaysCount}일 입고 기록` : `${totalDays}일 입고 기록`}</div>
               </div>
             </div>
           </div>
 
-          <!-- Monthly Calendar Grid Container -->
+          <!-- Monthly Calendar Grid Section -->
           <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-              <h3 class="text-sm font-extrabold text-slate-900">${ymLabel}</h3>
-              <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80 text-xs">
-                <button onclick="setCalendarMode('daily')" class="px-3 py-1 rounded-lg transition-all ${ui.calendarMode === 'daily' ? 'bg-white text-blue-600 font-extrabold shadow-2xs' : 'text-slate-500 font-bold hover:text-slate-800'}">
-                  일별
-                </button>
-                <button onclick="setCalendarMode('cumulative')" class="px-3 py-1 rounded-lg transition-all ${ui.calendarMode === 'cumulative' ? 'bg-white text-blue-600 font-extrabold shadow-2xs' : 'text-slate-500 font-bold hover:text-slate-800'}">
-                  월 누적
-                </button>
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+              <div class="text-sm font-extrabold text-slate-900">${formatYearMonthKorean(ui.month)}</div>
+              <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
+                <button onclick="setCalendarMode('daily')" class="px-3 py-1 rounded-lg font-extrabold transition-all ${ui.calendarMode === 'daily' ? 'bg-white text-blue-600 shadow-2xs' : 'text-slate-500 hover:text-slate-800'}">일별</button>
+                <button onclick="setCalendarMode('cumulative')" class="px-3 py-1 rounded-lg font-extrabold transition-all ${ui.calendarMode === 'cumulative' ? 'bg-white text-blue-600 shadow-2xs' : 'text-slate-500 hover:text-slate-800'}">월 누적</button>
               </div>
             </div>
 
-            <!-- 7-Day Weekday Header -->
-            <div class="grid grid-cols-7 border-b border-slate-200 bg-slate-50/50 py-2.5 text-center text-xs font-bold">
-              <div class="text-rose-500">일</div>
+            <div class="grid grid-cols-7 border-b border-slate-200 text-center py-2.5 text-xs font-bold bg-white">
+              <div class="text-rose-600">일</div>
               <div class="text-slate-600">월</div>
               <div class="text-slate-600">화</div>
               <div class="text-slate-600">수</div>
@@ -2949,7 +3040,6 @@
               <div class="text-blue-600">토</div>
             </div>
 
-            <!-- Calendar Cells -->
             <div class="grid grid-cols-7">
               ${cells.join('')}
             </div>
@@ -2959,19 +3049,19 @@
     }
 
     // =========================================================================
-    // VIEW 2: SALES & PO SUB-VIEWS (`매출` 하위: 일자별 / 상품별 / 관심품목 / TOP10 / 동기간 비교 / 발주)
+    // SIDEBAR SUB-VIEWS (매출 · 광고 · 프로모션 · 리베이트 · 상품관리)
     // =========================================================================
-    function renderMonthHeaderStrip(title, subtitle, bData) {
+    function renderMonthHeaderBar(bData, title, subtitle) {
       const monthOptions = getAvailableMonthOptions(bData);
       return `
-        <div class="flex flex-wrap items-start justify-between gap-4 mb-5">
+        <div class="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">${escapeHtml(title)}</h1>
             <p class="text-xs text-slate-500 mt-1">${escapeHtml(subtitle)}</p>
           </div>
-          <div class="inline-flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-3 py-1.5">
-            <span class="text-[11px] font-semibold text-slate-400">조회 월</span>
-            <select onchange="setSelectMonth(this.value)" class="text-xs font-extrabold text-slate-800 bg-transparent focus:outline-none cursor-pointer">
+          <div class="inline-flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-slate-200 text-xs">
+            <span class="text-slate-400 font-semibold">조회 월</span>
+            <select onchange="setSelectMonth(this.value)" class="font-extrabold text-slate-800 bg-transparent focus:outline-none cursor-pointer">
               ${monthOptions.map(ym => `<option value="${ym}" ${ym === ui.month ? 'selected' : ''}>${formatYearMonthKorean(ym)}</option>`).join('')}
             </select>
           </div>
@@ -2983,100 +3073,97 @@
       const [year, month] = ui.month.split('-').map(Number);
       const totalDays = new Date(year, month, 0).getDate();
       const rows = [];
-
       for (let d = 1; d <= totalDays; d++) {
         const ds = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
         const sales = Object.values(bData.salesRecords).filter(r => r.date === ds).reduce((a, b) => a + (b.sales || 0), 0);
+        const orders = Object.values(bData.salesRecords).filter(r => r.date === ds).reduce((a, b) => a + (b.orders || 0), 0);
         const outbound = Object.values(bData.outboundRecords).filter(r => r.date === ds).reduce((a, b) => a + (b.qty || 0), 0);
         const adSpend = Object.values(bData.adRecords).filter(r => r.date === ds).reduce((a, b) => a + (b.spend || 0), 0);
-        const adConv = Object.values(bData.adRecords).filter(r => r.date === ds).reduce((a, b) => a + (b.convSales || 0), 0);
+        const adSales = Object.values(bData.adRecords).filter(r => r.date === ds).reduce((a, b) => a + (b.convSales || 0), 0);
         const newCust = Object.values(bData.adRecords).filter(r => r.date === ds).reduce((a, b) => a + (b.newCust || 0), 0);
-        const inboundAmt = Object.values(bData.poRecords)
-          .filter(r => (r.receiveDate || r.dueDate) === ds && (r.receiveQty > 0 || r.receiveAmt > 0))
-          .reduce((a, b) => a + (b.receiveAmt || 0), 0);
-        if (sales > 0 || outbound > 0 || adSpend > 0 || adConv > 0 || inboundAmt > 0) {
-          rows.push({ ds, sales, outbound, adSpend, adConv, newCust, inboundAmt });
-        }
+        const inboundAmt = Object.values(bData.poRecords).filter(r => (r.receiveDate || r.dueDate) === ds).reduce((a, b) => a + (b.receiveAmt || 0), 0);
+        rows.push({ ds, sales, orders, outbound, adSpend, adSales, newCust, inboundAmt });
       }
 
       return `
-        <div class="max-w-[1360px] mx-auto">
-          ${renderMonthHeaderStrip('매출 · 일자별 실적', `${formatYearMonthKorean(ui.month)} 일자별 총매출 · 출고 · 광고 · 입고 확정금액`, bData)}
+        <div class="max-w-[1360px] mx-auto space-y-5">
+          ${renderMonthHeaderBar(bData, '일자별 매출 · 광고 · 입고 현황', `${formatYearMonthKorean(ui.month)} 일자별 세부 실적 테이블`)}
           <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            ${rows.length === 0 ? `<div class="py-16 text-center text-xs text-slate-400">${formatYearMonthKorean(ui.month)} 일자별 데이터가 없습니다.</div>` : `
-              <div class="overflow-x-auto">
-                <table class="w-full text-xs">
-                  <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
-                    <tr>
-                      <th class="p-3.5 text-left">일자</th>
-                      <th class="p-3.5 text-right">총매출</th>
-                      <th class="p-3.5 text-right">출고수량</th>
-                      <th class="p-3.5 text-right">광고비</th>
-                      <th class="p-3.5 text-right">광고 발생매출</th>
-                      <th class="p-3.5 text-right">신규고객 수</th>
-                      <th class="p-3.5 text-right">입고 확정금액</th>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                  <tr>
+                    <th class="p-3.5 text-left">일자</th>
+                    <th class="p-3.5 text-right">총매출</th>
+                    <th class="p-3.5 text-right">주문수</th>
+                    <th class="p-3.5 text-right">출고수량</th>
+                    <th class="p-3.5 text-right">광고비</th>
+                    <th class="p-3.5 text-right">광고 발생매출</th>
+                    <th class="p-3.5 text-right">신규고객</th>
+                    <th class="p-3.5 text-right">입고 확정금액</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 tabular-nums">
+                  ${rows.map(r => `
+                    <tr onclick="openDayDetailModal('${r.ds}')" class="hover:bg-blue-50/30 cursor-pointer">
+                      <td class="p-3.5 font-bold text-slate-800">${r.ds}</td>
+                      <td class="p-3.5 text-right font-bold text-slate-900">${fmtWonOrUnaggregated(r.sales)}</td>
+                      <td class="p-3.5 text-right text-slate-600">${r.orders > 0 ? `${r.orders.toLocaleString()}건` : '-'}</td>
+                      <td class="p-3.5 text-right text-slate-600">${fmtQty(r.outbound)}</td>
+                      <td class="p-3.5 text-right text-indigo-600 font-semibold">${fmtWonOrUnaggregated(r.adSpend)}</td>
+                      <td class="p-3.5 text-right text-blue-600 font-semibold">${fmtWonOrUnaggregated(r.adSales)}</td>
+                      <td class="p-3.5 text-right text-emerald-600 font-semibold">${fmtPeopleOrUnaggregated(r.newCust)}</td>
+                      <td class="p-3.5 text-right text-rose-600 font-bold">${fmtWonOrUnaggregated(r.inboundAmt)}</td>
                     </tr>
-                  </thead>
-                  <tbody class="divide-y divide-slate-100 tabular-nums">
-                    ${rows.map(r => `
-                      <tr onclick="openDayDetailModal('${r.ds}')" class="hover:bg-blue-50/40 cursor-pointer">
-                        <td class="p-3.5 font-bold text-slate-900">${r.ds}</td>
-                        <td class="p-3.5 text-right font-bold text-slate-900">${fmtWonOrUnaggregated(r.sales)}</td>
-                        <td class="p-3.5 text-right text-slate-700">${fmtQty(r.outbound)}</td>
-                        <td class="p-3.5 text-right text-indigo-600 font-semibold">${fmtWonOrUnaggregated(r.adSpend)}</td>
-                        <td class="p-3.5 text-right text-blue-600 font-bold">${fmtWonOrUnaggregated(r.adConv)}</td>
-                        <td class="p-3.5 text-right text-emerald-600 font-semibold">${fmtPeopleOrUnaggregated(r.newCust)}</td>
-                        <td class="p-3.5 text-right text-rose-600 font-extrabold">${fmtWonOrUnaggregated(r.inboundAmt)}</td>
-                      </tr>
-                    `).join('')}
-                  </tbody>
-                </table>
-              </div>
-            `}
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       `;
     }
 
-    window.toggleProductStar = async function (code) {
-      const p = appState.brands[ui.brand].productCatalog[code];
-      if (!p) return;
-      p.starred = !p.starred;
-      await saveCloudState(p.starred ? '관심품목에 추가되었습니다.' : '관심품목에서 해제되었습니다.');
+    window.toggleWatchProduct = async function (code) {
+      const item = appState.brands[ui.brand].productCatalog[code];
+      if (!item) return;
+      item.starred = !item.starred;
+      await saveCloudState(item.starred ? '관심품목에 등록되었습니다.' : '관심품목에서 해제되었습니다.');
       renderApp();
     };
 
-    function renderSalesProductView(bData, onlyWatchlist = false) {
+    function renderSalesProductView(bData, watchOnly = false) {
       const codes = new Set([
         ...Object.keys(bData.productCatalog),
         ...Object.values(bData.salesRecords).map(r => r.code),
-        ...Object.values(bData.outboundRecords).map(r => r.code),
         ...Object.values(bData.poRecords).map(r => r.code)
       ]);
 
       const rows = Array.from(codes).map(code => {
-        const cat = bData.productCatalog[code];
+        const prod = bData.productCatalog[code];
         const sales = Object.values(bData.salesRecords).filter(r => r.code === code && r.date?.startsWith(ui.month)).reduce((a, b) => a + (b.sales || 0), 0);
         const outbound = Object.values(bData.outboundRecords).filter(r => r.code === code && r.date?.startsWith(ui.month)).reduce((a, b) => a + (b.qty || 0), 0);
-        const adConv = Object.values(bData.adRecords).filter(r => r.code === code && r.date?.startsWith(ui.month)).reduce((a, b) => a + (b.convSales || 0), 0);
+        const adSpend = Object.values(bData.adRecords).filter(r => r.code === code && r.date?.startsWith(ui.month)).reduce((a, b) => a + (b.spend || 0), 0);
+        const adSales = Object.values(bData.adRecords).filter(r => r.code === code && r.date?.startsWith(ui.month)).reduce((a, b) => a + (b.convSales || 0), 0);
         const newCust = Object.values(bData.adRecords).filter(r => r.code === code && r.date?.startsWith(ui.month)).reduce((a, b) => a + (b.newCust || 0), 0);
-        const inboundQty = Object.values(bData.poRecords).filter(r => r.code === code && (r.receiveDate || r.dueDate)?.startsWith(ui.month)).reduce((a, b) => a + (b.receiveQty || 0), 0);
         const inboundAmt = Object.values(bData.poRecords).filter(r => r.code === code && (r.receiveDate || r.dueDate)?.startsWith(ui.month)).reduce((a, b) => a + (b.receiveAmt || 0), 0);
-        return { code, starred: !!cat?.starred, sales, outbound, adConv, newCust, inboundQty, inboundAmt };
-      }).filter(r => {
-        if (onlyWatchlist) return r.starred;
-        return r.sales > 0 || r.outbound > 0 || r.adConv > 0 || r.inboundAmt > 0;
-      }).sort((a, b) => (b.sales + b.inboundAmt) - (a.sales + a.inboundAmt));
+        return { code, starred: !!prod?.starred, sales, outbound, adSpend, adSales, newCust, inboundAmt };
+      }).filter(r => !watchOnly || r.starred)
+        .sort((a, b) => (b.sales + b.inboundAmt) - (a.sales + a.inboundAmt));
 
       return `
-        <div class="max-w-[1360px] mx-auto">
-          ${renderMonthHeaderStrip(
-            onlyWatchlist ? '매출 · 관심품목' : '매출 · 상품별 실적',
-            `${formatYearMonthKorean(ui.month)} 상품별 총매출 · 광고 발생매출 · 신규고객 · 입고 확정금액`,
-            bData
+        <div class="max-w-[1360px] mx-auto space-y-5">
+          ${renderMonthHeaderBar(
+            bData,
+            watchOnly ? '관심품목 집중 모니터링' : '상품별 매출 · 광고 · 입고 현황',
+            watchOnly ? '별표(★) 지정한 핵심 주력 품목의 월간 성과' : `${formatYearMonthKorean(ui.month)} 상품별 통합 실적`
           )}
           <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            ${rows.length === 0 ? `<div class="py-16 text-center text-xs text-slate-400">${onlyWatchlist ? '관심품목으로 지정된 상품이 없습니다. 상품별 화면에서 ★ 버튼을 눌러 지정해 주세요.' : `${formatYearMonthKorean(ui.month)} 상품별 실적 데이터가 없습니다.`}</div>` : `
+            ${rows.length === 0 ? `
+              <div class="py-16 text-center text-xs text-slate-400">
+                ${watchOnly ? '등록된 관심품목이 없습니다. [매출 → 상품별] 메뉴에서 별표(☆)를 눌러 관심품목을 지정하세요.' : '집계된 상품 데이터가 없습니다.'}
+              </div>
+            ` : `
               <div class="overflow-x-auto">
                 <table class="w-full text-xs">
                   <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
@@ -3085,9 +3172,9 @@
                       <th class="p-3.5 text-left">상품명</th>
                       <th class="p-3.5 text-right">총매출</th>
                       <th class="p-3.5 text-right">출고수량</th>
+                      <th class="p-3.5 text-right">광고비</th>
                       <th class="p-3.5 text-right">광고 발생매출</th>
                       <th class="p-3.5 text-right">신규고객</th>
-                      <th class="p-3.5 text-right">납품가능수량</th>
                       <th class="p-3.5 text-right">입고 확정금액</th>
                     </tr>
                   </thead>
@@ -3095,69 +3182,15 @@
                     ${rows.map(r => `
                       <tr class="hover:bg-slate-50/70">
                         <td class="p-3.5 text-center">
-                          <button onclick="toggleProductStar('${escapeHtml(r.code)}')" class="text-base ${r.starred ? 'text-amber-400' : 'text-slate-300 hover:text-amber-400'}">★</button>
+                          <button onclick="toggleWatchProduct('${escapeHtml(r.code)}')" class="text-base ${r.starred ? 'text-amber-400' : 'text-slate-300 hover:text-amber-400'}">★</button>
                         </td>
                         <td class="p-3.5">${renderProductCell(bData, r.code)}</td>
                         <td class="p-3.5 text-right font-bold text-slate-900">${fmtWonOrUnaggregated(r.sales)}</td>
-                        <td class="p-3.5 text-right text-slate-700">${fmtQty(r.outbound)}</td>
-                        <td class="p-3.5 text-right text-blue-600 font-semibold">${fmtWonOrUnaggregated(r.adConv)}</td>
+                        <td class="p-3.5 text-right text-slate-600">${fmtQty(r.outbound)}</td>
+                        <td class="p-3.5 text-right text-indigo-600 font-semibold">${fmtWonOrUnaggregated(r.adSpend)}</td>
+                        <td class="p-3.5 text-right text-blue-600 font-semibold">${fmtWonOrUnaggregated(r.adSales)}</td>
                         <td class="p-3.5 text-right text-emerald-600 font-semibold">${fmtPeopleOrUnaggregated(r.newCust)}</td>
-                        <td class="p-3.5 text-right text-slate-700">${fmtQty(r.inboundQty)}</td>
-                        <td class="p-3.5 text-right text-rose-600 font-extrabold">${fmtWonOrUnaggregated(r.inboundAmt)}</td>
-                      </tr>
-                    `).join('')}
-                  </tbody>
-                </table>
-              </div>
-            `}
-          </div>
-        </div>
-      `;
-    }
-
-    function renderSalesPoView(bData) {
-      const poList = Object.values(bData.poRecords)
-        .filter(r => (r.receiveDate || r.dueDate)?.startsWith(ui.month) && (r.receiveQty > 0 || r.receiveAmt > 0))
-        .sort((a, b) => String(b.receiveDate || b.dueDate).localeCompare(String(a.receiveDate || a.dueDate)));
-
-      const totalQty = poList.reduce((a, b) => a + (b.receiveQty || 0), 0);
-      const totalAmt = poList.reduce((a, b) => a + (b.receiveAmt || 0), 0);
-
-      return `
-        <div class="max-w-[1360px] mx-auto">
-          ${renderMonthHeaderStrip('매출 · 발주 및 입고 확정 내역', '업체납품가능수량이 있는 품목만 매입가 기준으로 합산됩니다.', bData)}
-          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span class="font-extrabold text-slate-800">${formatYearMonthKorean(ui.month)} 유효 발주 ${poList.length}건 · 납품가능 ${totalQty.toLocaleString()}개</span>
-              <div class="flex items-center gap-3">
-                <span class="font-extrabold text-rose-600">입고 확정금액 합계: ${fmtWonOrUnaggregated(totalAmt)}</span>
-                <button onclick="resetAllPoRecords()" class="admin-only px-3 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-[11px] font-bold">
-                  발주 내역 초기화
-                </button>
-              </div>
-            </div>
-            ${poList.length === 0 ? `<div class="py-16 text-center text-xs text-slate-400">${formatYearMonthKorean(ui.month)}에 반영된 유효 발주·입고 내역이 없습니다.</div>` : `
-              <div class="overflow-x-auto">
-                <table class="w-full text-xs">
-                  <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
-                    <tr>
-                      <th class="p-3.5 text-left">입고예정일</th>
-                      <th class="p-3.5 text-left">발주번호</th>
-                      <th class="p-3.5 text-left">물류센터</th>
-                      <th class="p-3.5 text-left">상품명</th>
-                      <th class="p-3.5 text-right">납품가능수량</th>
-                      <th class="p-3.5 text-right">입고 확정금액(매입가)</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-slate-100 tabular-nums">
-                    ${poList.map(r => `
-                      <tr class="hover:bg-slate-50/70">
-                        <td class="p-3.5 font-bold text-slate-800">${escapeHtml(r.receiveDate || r.dueDate)}</td>
-                        <td class="p-3.5 font-mono text-slate-500">${escapeHtml(r.poNo)}</td>
-                        <td class="p-3.5 font-semibold text-slate-700">${escapeHtml(r.center || '-')}</td>
-                        <td class="p-3.5">${renderProductCell(bData, r.code)}</td>
-                        <td class="p-3.5 text-right font-bold text-blue-700">${fmtQty(r.receiveQty)}</td>
-                        <td class="p-3.5 text-right font-extrabold text-rose-600">${fmtWonOrUnaggregated(r.receiveAmt)}</td>
+                        <td class="p-3.5 text-right text-rose-600 font-bold">${fmtWonOrUnaggregated(r.inboundAmt)}</td>
                       </tr>
                     `).join('')}
                   </tbody>
@@ -3179,25 +3212,26 @@
         ...Object.values(bData.salesRecords).map(r => r.code)
       ]);
 
-      const items = Array.from(codes).map(code => {
+      const diffs = Array.from(codes).map(code => {
         const cur = Object.values(bData.salesRecords).filter(r => r.code === code && r.date?.startsWith(ui.month)).reduce((a, b) => a + (b.sales || 0), 0);
         const prev = Object.values(bData.salesRecords).filter(r => r.code === code && r.date?.startsWith(prevYm)).reduce((a, b) => a + (b.sales || 0), 0);
         return { code, cur, prev, diff: cur - prev };
-      }).filter(r => r.cur > 0 || r.prev > 0);
+      }).filter(r => r.cur > 0 || r.prev > 0)
+        .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
 
-      const sorted = mode === 'top10'
-        ? items.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff)).slice(0, 10)
-        : items.sort((a, b) => b.cur - a.cur);
+      const sliceList = mode === 'top10' ? diffs.slice(0, 10) : diffs;
 
       return `
-        <div class="max-w-[1360px] mx-auto">
-          ${renderMonthHeaderStrip(
-            mode === 'top10' ? '매출 · 상승·하락 TOP10' : '매출 · 동기간 비교 (전월 대비)',
-            `${formatYearMonthKorean(prevYm)} 대비 ${formatYearMonthKorean(ui.month)} 매출 증감 비교`,
-            bData
+        <div class="max-w-[1360px] mx-auto space-y-5">
+          ${renderMonthHeaderBar(
+            bData,
+            mode === 'top10' ? '전월 대비 상승·하락 TOP 10' : '전월 동기간 매출 비교',
+            `${formatYearMonthKorean(prevYm)} 대비 ${formatYearMonthKorean(ui.month)} 증감 분석`
           )}
           <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            ${sorted.length === 0 ? `<div class="py-16 text-center text-xs text-slate-400">비교할 매출 데이터가 없습니다.</div>` : `
+            ${sliceList.length === 0 ? `
+              <div class="py-16 text-center text-xs text-slate-400">비교할 매출 데이터가 없습니다.</div>
+            ` : `
               <div class="overflow-x-auto">
                 <table class="w-full text-xs">
                   <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
@@ -3209,12 +3243,14 @@
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-100 tabular-nums">
-                    ${sorted.map(r => `
+                    ${sliceList.map(r => `
                       <tr>
                         <td class="p-3.5">${renderProductCell(bData, r.code)}</td>
                         <td class="p-3.5 text-right text-slate-600">${fmtWonOrUnaggregated(r.prev)}</td>
                         <td class="p-3.5 text-right font-bold text-slate-900">${fmtWonOrUnaggregated(r.cur)}</td>
-                        <td class="p-3.5 text-right font-extrabold ${r.diff >= 0 ? 'text-blue-600' : 'text-rose-600'}">${r.diff >= 0 ? '+' : ''}${r.diff.toLocaleString()}원</td>
+                        <td class="p-3.5 text-right font-extrabold ${r.diff >= 0 ? 'text-blue-600' : 'text-rose-600'}">
+                          ${r.diff >= 0 ? '+' : ''}${Math.round(r.diff).toLocaleString()}원
+                        </td>
                       </tr>
                     `).join('')}
                   </tbody>
@@ -3226,267 +3262,66 @@
       `;
     }
 
-    // =========================================================================
-    // VIEW 3: ADVERTISING, PROMOTION, REBATE, ANNUAL AD VIEWS
-    // =========================================================================
-    window.addPromotionItem = async function () {
-      const titleEl = document.getElementById('promo-title-input');
-      const periodEl = document.getElementById('promo-period-input');
-      const noteEl = document.getElementById('promo-note-input');
-      const title = titleEl?.value.trim();
-      if (!title) {
-        showToast('프로모션 행사명을 입력해 주세요.', 'error');
-        return;
-      }
-      const bData = appState.brands[ui.brand];
-      if (!Array.isArray(bData.promotions)) bData.promotions = [];
-      bData.promotions.unshift({
-        id: `promo_${Date.now()}`,
-        month: ui.month,
-        title,
-        period: periodEl?.value.trim() || ui.month,
-        note: noteEl?.value.trim() || ''
-      });
-      await saveCloudState('프로모션 일정이 등록되었습니다.');
-      renderApp();
-    };
+    function renderSalesPoView(bData) {
+      const poList = Object.values(bData.poRecords)
+        .filter(r => (r.receiveDate || r.dueDate)?.startsWith(ui.month) && (r.receiveQty > 0 || r.receiveAmt > 0))
+        .sort((a, b) => String(b.receiveDate || b.dueDate).localeCompare(String(a.receiveDate || a.dueDate)));
 
-    window.deletePromotionItem = async function (id) {
-      const bData = appState.brands[ui.brand];
-      bData.promotions = (bData.promotions || []).filter(p => p.id !== id);
-      await saveCloudState('프로모션이 삭제되었습니다.');
-      renderApp();
-    };
+      const totalQty = poList.reduce((a, b) => a + (b.receiveQty || 0), 0);
+      const totalAmt = poList.reduce((a, b) => a + (b.receiveAmt || 0), 0);
 
-    window.updateRebateRate = async function (val) {
-      const rate = parseFloat(val);
-      if (!Number.isFinite(rate) || rate < 0) return;
-      appState.brands[ui.brand].rebateRate = rate;
-      await saveCloudState('리베이트 정산 요율이 저장되었습니다.');
-      renderApp();
-    };
+      return `
+        <div class="max-w-[1360px] mx-auto space-y-5">
+          ${renderMonthHeaderBar(
+            bData,
+            '발주 · 입고 확정 내역',
+            `${formatYearMonthKorean(ui.month)} 납품가능수량 기준 발주금액(매입가) 합계: ${totalAmt.toLocaleString()}원 (${totalQty.toLocaleString()}개)`
+          )}
 
-    function renderAdAndOverviewView(bData, route) {
-      const titles = {
-        promotion: ['프로모션 현황', '쿠팡 로켓배송 행사·프로모션 운영 내역'],
-        rebate: ['리베이트 정산', '월 매입·매출 기준 리베이트 산출 내역'],
-        annual_ad: ['연간 광고 현황', `${ui.month.slice(0, 4)}년 월별 매출 · 광고비 · 광고 발생매출 추이`],
-        ad_campaign: ['광고 · 광고 캠페인', `${formatYearMonthKorean(ui.month)} 캠페인·상품별 광고 집행 실적`],
-        ad_budget: ['광고 · 광고 예산', `${formatYearMonthKorean(ui.month)} 일평균 광고비 및 예산 소진 현황`],
-        ad_before_after: ['광고 · 예산 증액 전후', '월 전반부 vs 후반부 광고 효율 비교'],
-        ad_kw_group: ['광고 · 키워드 그룹', `${formatYearMonthKorean(ui.month)} 검색 키워드별 전환 성과`],
-        ad_kw_discover: ['광고 · 추가 키워드 발굴', '고효율 전환 키워드 발굴 목록'],
-        ad_kw_manual: ['광고 · 수기 키워드·입찰가', '핵심 키워드 입찰 효율 점검'],
-        ad_sim_up: ['광고 · 예산 증액 시뮬레이션', '광고 예산 증액 시 예상 전환매출 시뮬레이션'],
-        ad_sim_down: ['광고 · 예산 감축 시뮬레이션', '광고 예산 감축 시 예상 효율 변화 시뮬레이션']
-      };
-      const [title, subtitle] = titles[route] || ['운영 분석', ''];
-
-      if (route === 'promotion') {
-        const promos = (bData.promotions || []).filter(p => !p.month || p.month === ui.month);
-        return `
-          <div class="max-w-[1360px] mx-auto">
-            ${renderMonthHeaderStrip(title, subtitle, bData)}
-            <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-              <div class="admin-only flex flex-wrap items-center gap-2 pb-4 border-b border-slate-100">
-                <input id="promo-title-input" type="text" placeholder="프로모션명 (예: 12월 펫페어 특가)" class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-300 text-xs" />
-                <input id="promo-period-input" type="text" placeholder="진행 기간 (예: 12/10 ~ 12/17)" class="w-44 px-3 py-2 rounded-xl border border-slate-300 text-xs" />
-                <input id="promo-note-input" type="text" placeholder="할인율/비고" class="w-44 px-3 py-2 rounded-xl border border-slate-300 text-xs" />
-                <button onclick="addPromotionItem()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">+ 프로모션 등록</button>
-              </div>
-              ${promos.length === 0 ? `<div class="py-12 text-center text-xs text-slate-400">등록된 프로모션 내역이 없습니다.</div>` : `
-                <div class="divide-y divide-slate-100">
-                  ${promos.map(p => `
-                    <div class="py-3 flex items-center justify-between gap-3">
-                      <div>
-                        <div class="text-xs font-extrabold text-slate-900">${escapeHtml(p.title)}</div>
-                        <div class="text-[11px] text-slate-500 mt-0.5">기간: ${escapeHtml(p.period)} ${p.note ? `· ${escapeHtml(p.note)}` : ''}</div>
-                      </div>
-                      <button onclick="deletePromotionItem('${escapeHtml(p.id)}')" class="admin-only text-xs text-slate-400 hover:text-rose-600 font-bold">삭제</button>
-                    </div>
-                  `).join('')}
-                </div>
-              `}
-            </div>
-          </div>
-        `;
-      }
-
-      if (route === 'rebate') {
-        const rate = Number(bData.rebateRate ?? 3.5);
-        const totalInbound = Object.values(bData.poRecords)
-          .filter(r => (r.receiveDate || r.dueDate)?.startsWith(ui.month) && (r.receiveQty > 0 || r.receiveAmt > 0))
-          .reduce((a, b) => a + (b.receiveAmt || 0), 0);
-        const estRebate = Math.round(totalInbound * (rate / 100));
-        return `
-          <div class="max-w-[1360px] mx-auto">
-            ${renderMonthHeaderStrip(title, subtitle, bData)}
-            <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
-              <div class="flex items-center gap-3">
-                <span class="text-xs font-extrabold text-slate-700">적용 리베이트율 (%):</span>
-                <input type="number" step="0.1" value="${rate}" onchange="updateRebateRate(this.value)" class="w-24 px-3 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-right" />
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums">
-                <div class="p-4 rounded-xl border border-slate-200">
-                  <div class="text-xs font-bold text-slate-500">월 입고 확정금액 (매입가 기준)</div>
-                  <div class="text-xl font-extrabold text-slate-900 mt-1">${fmtWonOrUnaggregated(totalInbound)}</div>
-                </div>
-                <div class="p-4 rounded-xl border border-slate-200">
-                  <div class="text-xs font-bold text-slate-500">약정 리베이트 요율</div>
-                  <div class="text-xl font-extrabold text-blue-600 mt-1">${rate}%</div>
-                </div>
-                <div class="p-4 rounded-xl border border-rose-200 bg-rose-50/40">
-                  <div class="text-xs font-bold text-rose-700">예상 리베이트 정산액</div>
-                  <div class="text-xl font-extrabold text-rose-700 mt-1">${fmtWonOrUnaggregated(estRebate)}</div>
-                </div>
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+              <span class="text-xs font-extrabold text-slate-800">유효 발주 건수: ${poList.length}건 · 총 ${totalQty.toLocaleString()}개 · 입고 확정금액 ${totalAmt.toLocaleString()}원</span>
+              <div class="flex items-center gap-2">
+                <button onclick="resetAllPoRecords()" class="admin-only px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold">발주 내역 초기화</button>
+                <button onclick="triggerCategoryUpload('po')" class="admin-only px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">+ 발주서 업로드</button>
               </div>
             </div>
-          </div>
-        `;
-      }
 
-      if (route === 'annual_ad') {
-        const yr = ui.month.slice(0, 4);
-        const months = Array.from({ length: 12 }, (_, i) => `${yr}-${String(i + 1).padStart(2, '0')}`);
-        return `
-          <div class="max-w-[1360px] mx-auto">
-            ${renderMonthHeaderStrip(title, subtitle, bData)}
-            <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            ${poList.length === 0 ? `
+              <div class="py-16 text-center text-xs text-slate-400">${formatYearMonthKorean(ui.month)}에 등록된 유효 발주 내역이 없습니다.</div>
+            ` : `
               <div class="overflow-x-auto">
                 <table class="w-full text-xs">
                   <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
                     <tr>
-                      <th class="p-3.5 text-left">월</th>
-                      <th class="p-3.5 text-right">총매출</th>
-                      <th class="p-3.5 text-right">광고비</th>
-                      <th class="p-3.5 text-right">광고 발생매출</th>
-                      <th class="p-3.5 text-right">신규고객 수</th>
-                      <th class="p-3.5 text-right">입고 확정금액</th>
+                      <th class="p-3.5 text-left">입고예정일</th>
+                      <th class="p-3.5 text-left">발주번호</th>
+                      <th class="p-3.5 text-left">물류센터</th>
+                      <th class="p-3.5 text-left">상품명</th>
+                      <th class="p-3.5 text-right">납품가능수량</th>
+                      <th class="p-3.5 text-right">입고 확정금액 (매입가)</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-100 tabular-nums">
-                    ${months.map(ym => {
-                      const s = Object.values(bData.salesRecords).filter(r => r.date?.startsWith(ym)).reduce((a, b) => a + (b.sales || 0), 0);
-                      const sp = Object.values(bData.adRecords).filter(r => r.date?.startsWith(ym)).reduce((a, b) => a + (b.spend || 0), 0);
-                      const cv = Object.values(bData.adRecords).filter(r => r.date?.startsWith(ym)).reduce((a, b) => a + (b.convSales || 0), 0);
-                      const nc = Object.values(bData.adRecords).filter(r => r.date?.startsWith(ym)).reduce((a, b) => a + (b.newCust || 0), 0);
-                      const ib = Object.values(bData.poRecords).filter(r => (r.receiveDate || r.dueDate)?.startsWith(ym) && (r.receiveQty > 0 || r.receiveAmt > 0)).reduce((a, b) => a + (b.receiveAmt || 0), 0);
-                      return `
-                        <tr class="hover:bg-slate-50/70">
-                          <td class="p-3.5 font-bold text-slate-900">${formatYearMonthKorean(ym)}</td>
-                          <td class="p-3.5 text-right font-bold text-slate-900">${fmtWonOrUnaggregated(s)}</td>
-                          <td class="p-3.5 text-right text-indigo-600">${fmtWonOrUnaggregated(sp)}</td>
-                          <td class="p-3.5 text-right text-blue-600 font-bold">${fmtWonOrUnaggregated(cv)}</td>
-                          <td class="p-3.5 text-right text-emerald-600">${fmtPeopleOrUnaggregated(nc)}</td>
-                          <td class="p-3.5 text-right text-rose-600 font-bold">${fmtWonOrUnaggregated(ib)}</td>
-                        </tr>
-                      `;
-                    }).join('')}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        `;
-      }
-
-      if (route.startsWith('ad_sim_')) {
-        const isUp = route === 'ad_sim_up';
-        const curSpend = Object.values(bData.adRecords).filter(r => r.date?.startsWith(ui.month)).reduce((a, b) => a + (b.spend || 0), 0);
-        const curConv = Object.values(bData.adRecords).filter(r => r.date?.startsWith(ui.month)).reduce((a, b) => a + (b.convSales || 0), 0);
-        const factor = isUp ? (1 + ui.simDeltaPct / 100) : Math.max(0.1, 1 - ui.simDeltaPct / 100);
-        const simSpend = Math.round(curSpend * factor);
-        const simConv = Math.round(curConv * factor);
-
-        return `
-          <div class="max-w-[1360px] mx-auto">
-            ${renderMonthHeaderStrip(title, subtitle, bData)}
-            <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-5">
-              <div class="flex items-center gap-4">
-                <label class="text-xs font-extrabold text-slate-700">${isUp ? '예산 증액 비율' : '예산 감축 비율'}: <span class="text-blue-600">${ui.simDeltaPct}%</span></label>
-                <input type="range" min="5" max="80" step="5" value="${ui.simDeltaPct}" oninput="setSimDeltaPct(this.value)" class="w-64" />
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 tabular-nums">
-                <div class="p-4 rounded-xl border border-slate-200">
-                  <div class="text-xs font-bold text-slate-500">현재 월 광고비</div>
-                  <div class="text-xl font-extrabold text-slate-900 mt-1">${fmtWonOrUnaggregated(curSpend)}</div>
-                </div>
-                <div class="p-4 rounded-xl border border-blue-200 bg-blue-50/40">
-                  <div class="text-xs font-bold text-blue-700">시뮬레이션 광고비</div>
-                  <div class="text-xl font-extrabold text-blue-700 mt-1">${fmtWonOrUnaggregated(simSpend)}</div>
-                </div>
-                <div class="p-4 rounded-xl border border-slate-200">
-                  <div class="text-xs font-bold text-slate-500">현재 광고 발생매출</div>
-                  <div class="text-xl font-extrabold text-slate-900 mt-1">${fmtWonOrUnaggregated(curConv)}</div>
-                </div>
-                <div class="p-4 rounded-xl border border-emerald-200 bg-emerald-50/40">
-                  <div class="text-xs font-bold text-emerald-700">예상 광고 발생매출</div>
-                  <div class="text-xl font-extrabold text-emerald-700 mt-1">${fmtWonOrUnaggregated(simConv)}</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        `;
-      }
-
-      const kwList = Object.values(bData.keywordRecords).filter(r => r.date?.startsWith(ui.month)).sort((a, b) => (b.sales || 0) - (a.sales || 0));
-      const adList = Object.values(bData.adRecords).filter(r => r.date?.startsWith(ui.month));
-      const totalSpend = adList.reduce((a, b) => a + (b.spend || 0), 0);
-      const totalConv = adList.reduce((a, b) => a + (b.convSales || 0), 0);
-      const totalInbound = Object.values(bData.poRecords)
-        .filter(r => (r.receiveDate || r.dueDate)?.startsWith(ui.month) && (r.receiveQty > 0 || r.receiveAmt > 0))
-        .reduce((a, b) => a + (b.receiveAmt || 0), 0);
-
-      return `
-        <div class="max-w-[1360px] mx-auto">
-          ${renderMonthHeaderStrip(title, subtitle, bData)}
-          <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums">
-              <div class="p-4 rounded-xl border border-slate-200">
-                <div class="text-xs font-bold text-slate-500">월 집행 광고비</div>
-                <div class="text-xl font-extrabold text-slate-900 mt-1">${fmtWonOrUnaggregated(totalSpend)}</div>
-              </div>
-              <div class="p-4 rounded-xl border border-slate-200">
-                <div class="text-xs font-bold text-slate-500">월 광고 발생매출</div>
-                <div class="text-xl font-extrabold text-blue-600 mt-1">${fmtWonOrUnaggregated(totalConv)}</div>
-              </div>
-              <div class="p-4 rounded-xl border border-slate-200">
-                <div class="text-xs font-bold text-slate-500">입고 확정금액 (리베이트 기준)</div>
-                <div class="text-xl font-extrabold text-rose-600 mt-1">${fmtWonOrUnaggregated(totalInbound)}</div>
-              </div>
-            </div>
-            ${kwList.length > 0 ? `
-              <div class="overflow-x-auto border border-slate-200 rounded-xl">
-                <table class="w-full text-xs">
-                  <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
-                    <tr>
-                      <th class="p-3 text-left">키워드</th>
-                      <th class="p-3 text-right">클릭수</th>
-                      <th class="p-3 text-right">광고비</th>
-                      <th class="p-3 text-right">전환매출</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-slate-100 tabular-nums">
-                    ${kwList.slice(0, 100).map(k => `
-                      <tr>
-                        <td class="p-3 font-bold text-slate-900">${escapeHtml(k.kw)}</td>
-                        <td class="p-3 text-right">${k.clicks.toLocaleString()}</td>
-                        <td class="p-3 text-right text-indigo-600">${fmtWonOrUnaggregated(k.spend)}</td>
-                        <td class="p-3 text-right font-bold text-blue-600">${fmtWonOrUnaggregated(k.sales)}</td>
+                    ${poList.map(r => `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="p-3.5 font-bold text-slate-800">${escapeHtml(r.receiveDate || r.dueDate)}</td>
+                        <td class="p-3.5 font-mono text-slate-500">${escapeHtml(r.poNo)}</td>
+                        <td class="p-3.5 font-semibold text-slate-700">${escapeHtml(r.center || '-')}</td>
+                        <td class="p-3.5">${renderProductCell(bData, r.code)}</td>
+                        <td class="p-3.5 text-right font-bold text-blue-700">${fmtQty(r.receiveQty)}</td>
+                        <td class="p-3.5 text-right font-extrabold text-rose-600">${fmtWon(r.receiveAmt)}</td>
                       </tr>
                     `).join('')}
                   </tbody>
                 </table>
               </div>
-            ` : `<div class="py-10 text-center text-xs text-slate-400">상단 [데이터 업로드]에서 광고/키워드 엑셀을 업로드하면 상세 내역이 자동 표시됩니다.</div>`}
+            `}
           </div>
         </div>
       `;
     }
 
-    // =========================================================================
-    // VIEW 4: PRODUCTS & SHIPMENT ALIAS VIEW (`상품·약칭 관리`)
-    // =========================================================================
     window.moveProductBrand = async function (code, targetBrand) {
       const currentBrand = ui.brand;
       if (currentBrand === targetBrand) return;
@@ -3537,15 +3372,10 @@
 
       return `
         <div class="max-w-[1360px] mx-auto space-y-5">
-          <div>
-            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">상품 · 약칭 관리</h1>
-            <p class="text-xs text-slate-500 mt-1">상품명에 '퍼핑'이 포함된 품목은 자동으로 퍼핑 브랜드로 귀속됩니다.</p>
-          </div>
-
           <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 class="text-sm font-extrabold text-slate-900">쉽먼트 품목명 약칭 매핑 (${aliasEntries.length}건)</h3>
+                <h2 class="text-sm font-extrabold text-slate-900">쉽먼트 품목명 약칭 매핑 (${aliasEntries.length}건)</h2>
                 <p class="text-[11px] text-slate-500">쿠팡 원본 상품명(또는 옵션ID)을 물류팀 출고용 약칭으로 자동 치환합니다.</p>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
@@ -3570,7 +3400,10 @@
 
           <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
             <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-              <h3 class="text-sm font-extrabold text-slate-900">${ui.brand === 'pupping' ? '퍼핑 (PUPPING)' : '알집 (ALZIP)'} 상품 마스터 (${products.length}개)</h3>
+              <div>
+                <h3 class="text-sm font-extrabold text-slate-900">${ui.brand === 'pupping' ? '퍼핑 (PUPPING)' : '알집 (ALZIP)'} 상품 마스터 (${products.length}개)</h3>
+                <p class="text-[11px] text-slate-500">상품명에 '퍼핑'이 포함되면 퍼핑, 포함되지 않으면 알집 브랜드로 자동 분류됩니다.</p>
+              </div>
               <input
                 type="text"
                 value="${escapeHtml(ui.searchQuery)}"
@@ -3581,7 +3414,7 @@
             </div>
 
             ${products.length === 0 ? `
-              <div class="py-16 text-center text-xs text-slate-400">등록된 상품이 없습니다. 매출/발주 엑셀을 업로드하면 자동으로 등록됩니다.</div>
+              <div class="py-16 text-center text-xs text-slate-400">등록된 상품이 없습니다. 엑셀을 업로드하면 자동으로 등록됩니다.</div>
             ` : `
               <div class="overflow-x-auto">
                 <table class="w-full text-xs">
@@ -3625,8 +3458,300 @@
       `;
     }
 
+    window.addPromotionEntry = async function () {
+      const titleEl = document.getElementById('promo-title-input');
+      const periodEl = document.getElementById('promo-period-input');
+      const discEl = document.getElementById('promo-disc-input');
+      const title = titleEl?.value.trim();
+      if (!title) {
+        showToast('프로모션 행사명을 입력해 주세요.', 'error');
+        return;
+      }
+      if (!Array.isArray(appState.brands[ui.brand].promotions)) appState.brands[ui.brand].promotions = [];
+      appState.brands[ui.brand].promotions.unshift({
+        title,
+        period: periodEl?.value.trim() || ui.month,
+        discount: discEl?.value.trim() || '-'
+      });
+      await saveCloudState('프로모션 일정이 등록되었습니다.');
+      renderApp();
+    };
+
+    window.deletePromotionEntry = async function (idx) {
+      appState.brands[ui.brand].promotions.splice(idx, 1);
+      await saveCloudState('프로모션이 삭제되었습니다.');
+      renderApp();
+    };
+
+    window.updateRebateRate = async function (val) {
+      appState.brands[ui.brand].rebateRate = parseNumber(val);
+      await saveCloudState('리베이트 기준 요율이 반영되었습니다.');
+      renderApp();
+    };
+
+    function renderAdAndOverviewView(bData, routeKey) {
+      const routeMeta = {
+        promotion: { title: '프로모션 관리', desc: '쿠팡 골드박스 · 브랜드데이 · 할인 쿠폰 프로모션 성과 관리' },
+        rebate: { title: '리베이트 정산', desc: '월간 매입(입고) 및 매출 기준 리베이트 정산 현황' },
+        annual_ad: { title: '연간 광고 현황', desc: '월별 광고비 · 광고 발생매출 · ROAS 연간 추이' },
+        ad_campaign: { title: '광고 캠페인 분석', desc: '상품별 집행 광고비 · 전환매출 · 신규고객 효율' },
+        ad_budget: { title: '광고 예산 운영', desc: '일평균 광고비 소진 현황 및 목표 예산 관리' },
+        ad_before_after: { title: '예산 증액 전후 비교', desc: '월 전반(1~15일) 대비 후반(16일~말일) 광고 성과 비교' },
+        ad_kw_group: { title: '키워드 그룹 성과', desc: '키워드 광고 클릭수 · 비용 · 전환매출 분석' },
+        ad_kw_discover: { title: '추가 키워드 발굴', desc: '전환 효율이 높은 확장 추천 키워드 목록' },
+        ad_kw_manual: { title: '수기 키워드·입찰가', desc: '핵심 방어·공격 키워드 수기 입찰 관리' },
+        ad_sim_up: { title: '예산 증액 시뮬레이션', desc: '광고 예산 증액 시 예상 전환매출 시뮬레이션' },
+        ad_sim_down: { title: '예산 감축 시뮬레이션', desc: '비효율 광고비 감축 시 예상 순수익 시뮬레이션' }
+      };
+      const meta = routeMeta[routeKey] || { title: '운영 분석', desc: '실시간 데이터 요약' };
+
+      if (routeKey === 'promotion') {
+        const promos = bData.promotions || [];
+        return `
+          <div class="max-w-[1360px] mx-auto space-y-5">
+            ${renderMonthHeaderBar(bData, meta.title, meta.desc)}
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+              <div class="admin-only flex flex-wrap items-center gap-2">
+                <input id="promo-title-input" type="text" placeholder="프로모션명 (예: 12월 쿠팡 메가세일)" class="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+                <input id="promo-period-input" type="text" placeholder="진행 기간 (예: 2026-12-01 ~ 12-10)" class="w-48 px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+                <input id="promo-disc-input" type="text" placeholder="할인율/혜택 (예: 즉시할인 15%)" class="w-40 px-3 py-2 rounded-xl border border-slate-300 text-xs" />
+                <button onclick="addPromotionEntry()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">+ 프로모션 등록</button>
+              </div>
+              ${promos.length === 0 ? `<div class="py-12 text-center text-xs text-slate-400">등록된 프로모션 내역이 없습니다.</div>` : `
+                <div class="divide-y divide-slate-100 border border-slate-200 rounded-xl">
+                  ${promos.map((p, idx) => `
+                    <div class="p-3.5 flex items-center justify-between gap-3 text-xs">
+                      <div>
+                        <div class="font-extrabold text-slate-900">${escapeHtml(p.title)}</div>
+                        <div class="text-[11px] text-slate-500 mt-0.5">기간: ${escapeHtml(p.period)} · 혜택: ${escapeHtml(p.discount)}</div>
+                      </div>
+                      <button onclick="deletePromotionEntry(${idx})" class="admin-only text-slate-400 hover:text-rose-600 font-bold px-2">삭제</button>
+                    </div>
+                  `).join('')}
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+      }
+
+      if (routeKey === 'rebate') {
+        const rate = Number(bData.rebateRate ?? 3.5);
+        const monthInb = Object.values(bData.poRecords)
+          .filter(r => (r.receiveDate || r.dueDate)?.startsWith(ui.month) && (r.receiveQty > 0 || r.receiveAmt > 0))
+          .reduce((a, b) => a + (b.receiveAmt || 0), 0);
+        const estRebate = Math.round(monthInb * (rate / 100));
+        return `
+          <div class="max-w-[1360px] mx-auto space-y-5">
+            ${renderMonthHeaderBar(bData, meta.title, meta.desc)}
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums">
+              <div class="p-4 rounded-xl border border-slate-200">
+                <div class="text-xs font-bold text-slate-500">당월 입고 확정금액</div>
+                <div class="text-2xl font-extrabold text-slate-900 mt-2">${fmtWonOrUnaggregated(monthInb)}</div>
+              </div>
+              <div class="p-4 rounded-xl border border-slate-200">
+                <div class="text-xs font-bold text-slate-500">적용 리베이트 요율 (%)</div>
+                <div class="mt-2 flex items-center gap-2">
+                  <input type="number" step="0.1" value="${rate}" onchange="updateRebateRate(this.value)" class="w-24 px-3 py-1.5 rounded-lg border border-slate-300 text-base font-extrabold text-blue-700" />
+                  <span class="text-xs font-bold text-slate-500">%</span>
+                </div>
+              </div>
+              <div class="p-4 rounded-xl border border-slate-200 bg-blue-50/40">
+                <div class="text-xs font-bold text-blue-700">예상 리베이트 정산액</div>
+                <div class="text-2xl font-extrabold text-blue-700 mt-2">${fmtWonOrUnaggregated(estRebate)}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (routeKey === 'annual_ad') {
+        const baseYear = (ui.month || '2026-12').slice(0, 4);
+        const months = Array.from({ length: 12 }, (_, idx) => `${baseYear}-${String(idx + 1).padStart(2, '0')}`);
+        return `
+          <div class="max-w-[1360px] mx-auto space-y-5">
+            ${renderMonthHeaderBar(bData, `${baseYear}년 연간 광고 현황`, meta.desc)}
+            <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+              <table class="w-full text-xs">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                  <tr>
+                    <th class="p-3.5 text-left">월</th>
+                    <th class="p-3.5 text-right">총매출</th>
+                    <th class="p-3.5 text-right">집행 광고비</th>
+                    <th class="p-3.5 text-right">광고 발생매출</th>
+                    <th class="p-3.5 text-right">ROAS</th>
+                    <th class="p-3.5 text-right">신규고객</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 tabular-nums">
+                  ${months.map(ym => {
+                    const s = Object.values(bData.salesRecords).filter(r => r.date?.startsWith(ym)).reduce((a, b) => a + (b.sales || 0), 0);
+                    const sp = Object.values(bData.adRecords).filter(r => r.date?.startsWith(ym)).reduce((a, b) => a + (b.spend || 0), 0);
+                    const cv = Object.values(bData.adRecords).filter(r => r.date?.startsWith(ym)).reduce((a, b) => a + (b.convSales || 0), 0);
+                    const nc = Object.values(bData.adRecords).filter(r => r.date?.startsWith(ym)).reduce((a, b) => a + (b.newCust || 0), 0);
+                    const roas = sp > 0 ? `${Math.round((cv / sp) * 100)}%` : '-';
+                    return `
+                      <tr>
+                        <td class="p-3.5 font-bold text-slate-800">${formatYearMonthKorean(ym)}</td>
+                        <td class="p-3.5 text-right font-bold">${fmtWonOrUnaggregated(s)}</td>
+                        <td class="p-3.5 text-right text-indigo-600 font-semibold">${fmtWonOrUnaggregated(sp)}</td>
+                        <td class="p-3.5 text-right text-blue-600 font-semibold">${fmtWonOrUnaggregated(cv)}</td>
+                        <td class="p-3.5 text-right font-extrabold text-slate-800">${roas}</td>
+                        <td class="p-3.5 text-right text-emerald-600 font-semibold">${fmtPeopleOrUnaggregated(nc)}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      if (routeKey === 'ad_campaign' || routeKey === 'ad_budget' || routeKey === 'ad_before_after') {
+        const adItems = Object.values(bData.adRecords).filter(r => r.date?.startsWith(ui.month));
+        const totalSpend = adItems.reduce((a, b) => a + (b.spend || 0), 0);
+        const totalConv = adItems.reduce((a, b) => a + (b.convSales || 0), 0);
+        const totalNew = adItems.reduce((a, b) => a + (b.newCust || 0), 0);
+        const roas = totalSpend > 0 ? Math.round((totalConv / totalSpend) * 100) : 0;
+
+        const byCode = new Map();
+        adItems.forEach(r => {
+          const key = r.code || '전체 캠페인';
+          const prev = byCode.get(key) || { code: key, spend: 0, convSales: 0, newCust: 0 };
+          prev.spend += r.spend || 0;
+          prev.convSales += r.convSales || 0;
+          prev.newCust += r.newCust || 0;
+          byCode.set(key, prev);
+        });
+        const campRows = Array.from(byCode.values()).sort((a, b) => b.spend - a.spend);
+
+        return `
+          <div class="max-w-[1360px] mx-auto space-y-5">
+            ${renderMonthHeaderBar(bData, meta.title, meta.desc)}
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3.5 tabular-nums">
+              <div class="bg-white p-4 rounded-2xl border border-slate-200">
+                <div class="text-xs font-bold text-slate-500">집행 광고비</div>
+                <div class="text-xl font-extrabold text-slate-900 mt-2">${fmtWonOrUnaggregated(totalSpend)}</div>
+              </div>
+              <div class="bg-white p-4 rounded-2xl border border-slate-200">
+                <div class="text-xs font-bold text-slate-500">광고 발생매출</div>
+                <div class="text-xl font-extrabold text-blue-600 mt-2">${fmtWonOrUnaggregated(totalConv)}</div>
+              </div>
+              <div class="bg-white p-4 rounded-2xl border border-slate-200">
+                <div class="text-xs font-bold text-slate-500">광고 수익률 (ROAS)</div>
+                <div class="text-xl font-extrabold text-slate-900 mt-2">${roas > 0 ? `${roas}%` : '미집계'}</div>
+              </div>
+              <div class="bg-white p-4 rounded-2xl border border-slate-200">
+                <div class="text-xs font-bold text-slate-500">신규고객 수</div>
+                <div class="text-xl font-extrabold text-emerald-600 mt-2">${fmtPeopleOrUnaggregated(totalNew)}</div>
+              </div>
+            </div>
+
+            <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+              ${campRows.length === 0 ? `<div class="py-16 text-center text-xs text-slate-400">광고 보고서 엑셀을 업로드하면 캠페인·상품별 효율이 자동 집계됩니다.</div>` : `
+                <table class="w-full text-xs">
+                  <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                    <tr>
+                      <th class="p-3.5 text-left">상품 / 캠페인 대상</th>
+                      <th class="p-3.5 text-right">광고비</th>
+                      <th class="p-3.5 text-right">광고 발생매출</th>
+                      <th class="p-3.5 text-right">ROAS</th>
+                      <th class="p-3.5 text-right">신규고객</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 tabular-nums">
+                    ${campRows.map(c => `
+                      <tr>
+                        <td class="p-3.5">${c.code === '전체 캠페인' ? '<span class="font-bold text-slate-800">전체 캠페인</span>' : renderProductCell(bData, c.code)}</td>
+                        <td class="p-3.5 text-right font-semibold text-indigo-600">${fmtWonOrUnaggregated(c.spend)}</td>
+                        <td class="p-3.5 text-right font-bold text-blue-600">${fmtWonOrUnaggregated(c.convSales)}</td>
+                        <td class="p-3.5 text-right font-extrabold">${c.spend > 0 ? `${Math.round((c.convSales / c.spend) * 100)}%` : '-'}</td>
+                        <td class="p-3.5 text-right text-emerald-600 font-semibold">${fmtPeopleOrUnaggregated(c.newCust)}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              `}
+            </div>
+          </div>
+        `;
+      }
+
+      if (routeKey === 'ad_sim_up' || routeKey === 'ad_sim_down') {
+        const isUp = routeKey === 'ad_sim_up';
+        const curSpend = Object.values(bData.adRecords).filter(r => r.date?.startsWith(ui.month)).reduce((a, b) => a + (b.spend || 0), 0);
+        const curConv = Object.values(bData.adRecords).filter(r => r.date?.startsWith(ui.month)).reduce((a, b) => a + (b.convSales || 0), 0);
+        const factor = isUp ? (1 + ui.simDeltaPct / 100) : Math.max(0.1, 1 - ui.simDeltaPct / 100);
+        const simSpend = Math.round(curSpend * factor);
+        const simConv = Math.round(curConv * (isUp ? (1 + (ui.simDeltaPct * 0.85) / 100) : Math.max(0.1, 1 - (ui.simDeltaPct * 0.7) / 100)));
+
+        return `
+          <div class="max-w-[1360px] mx-auto space-y-5">
+            ${renderMonthHeaderBar(bData, meta.title, meta.desc)}
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 space-y-5">
+              <div class="flex items-center justify-between gap-4">
+                <span class="text-xs font-extrabold text-slate-700">${isUp ? '예산 증액 비율' : '예산 감축 비율'}: <span class="text-blue-600">${isUp ? '+' : '-'}${ui.simDeltaPct}%</span></span>
+                <input type="range" min="5" max="100" step="5" value="${ui.simDeltaPct}" oninput="setSimDeltaPct(this.value)" class="w-64 accent-blue-600" />
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 tabular-nums">
+                <div class="p-4 rounded-xl border border-slate-200">
+                  <div class="text-xs font-bold text-slate-500">예상 집행 광고비</div>
+                  <div class="text-2xl font-extrabold text-slate-900 mt-2">${fmtWonOrUnaggregated(simSpend)}</div>
+                </div>
+                <div class="p-4 rounded-xl border border-slate-200 bg-blue-50/40">
+                  <div class="text-xs font-bold text-blue-700">예상 광고 발생매출</div>
+                  <div class="text-2xl font-extrabold text-blue-700 mt-2">${fmtWonOrUnaggregated(simConv)}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      const kwList = Object.values(bData.keywordRecords)
+        .filter(r => r.date?.startsWith(ui.month))
+        .sort((a, b) => (b.sales || 0) - (a.sales || 0));
+
+      return `
+        <div class="max-w-[1360px] mx-auto space-y-5">
+          ${renderMonthHeaderBar(bData, meta.title, meta.desc)}
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            ${kwList.length === 0 ? `
+              <div class="py-16 text-center text-xs text-slate-400">쿠팡 키워드 광고 보고서 엑셀을 업로드하면 키워드별 클릭·비용·전환매출이 표시됩니다.</div>
+            ` : `
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs">
+                  <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                    <tr>
+                      <th class="p-3.5 text-left">키워드</th>
+                      <th class="p-3.5 text-right">클릭수</th>
+                      <th class="p-3.5 text-right">광고비</th>
+                      <th class="p-3.5 text-right">전환주문</th>
+                      <th class="p-3.5 text-right">전환매출</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 tabular-nums">
+                    ${kwList.slice(0, 150).map(k => `
+                      <tr>
+                        <td class="p-3.5 font-bold text-slate-900">${escapeHtml(k.kw)}</td>
+                        <td class="p-3.5 text-right">${k.clicks.toLocaleString()}</td>
+                        <td class="p-3.5 text-right text-indigo-600 font-semibold">${fmtWonOrUnaggregated(k.spend)}</td>
+                        <td class="p-3.5 text-right">${k.conv.toLocaleString()}건</td>
+                        <td class="p-3.5 text-right font-bold text-blue-700">${fmtWonOrUnaggregated(k.sales)}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
     // =========================================================================
-    // VIEW 5: SHIPMENT VIEW (`쉽먼트 발주 변환`)
+    // SHIPMENT VIEW (`쉽먼트 발주 변환`)
     // =========================================================================
     window.setShipmentDateFilter = function (val) {
       ui.shipmentDateFilter = val;
