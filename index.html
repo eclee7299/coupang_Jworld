@@ -247,7 +247,10 @@
     <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
       <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
         <div>
-          <h3 class="text-base font-extrabold text-slate-900">자동 메일 설정 · 사내 주소록 · 발송 이력</h3>
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="text-base font-extrabold text-slate-900">자동 메일 설정 · 사내 주소록 · 발송 이력</h3>
+            <span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">클라우드 영구 보관 (코드 덮어쓰기 시 유지)</span>
+          </div>
           <p class="text-xs text-slate-500 mt-0.5">변환된 퍼핑 발주서(.xlsx)와 업로드한 원본 발주서리스트가 함께 첨부되어 무인 발송됩니다.</p>
         </div>
         <button onclick="closeModal('modal-mail')" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/60">
@@ -431,6 +434,10 @@
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-slate-700">클라우드 프로젝트</span>
             <span class="text-xs font-mono font-bold text-blue-700">pupping-ops (실시간 동기화)</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-700">설정 영구 보관</span>
+            <span class="text-[11px] font-bold text-emerald-700">비밀번호·주소록·메일양식·토큰 분리 저장 (코드 업데이트 시 유지)</span>
           </div>
           <div class="flex items-center justify-between">
             <span class="text-xs font-bold text-slate-700">현재 권한 모드</span>
@@ -674,6 +681,9 @@
     let auth = null;
     let currentUser = null;
     let stateDocRef = null;
+    let settingsDocRef = null;
+    let hasLoadedCloud = false;
+    let initFirebasePromise = null;
     let isApplyingRemote = false;
 
     function updateSyncBadge(status, label) {
@@ -715,17 +725,30 @@
         }
 
         stateDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'ops_dashboard', 'main_state');
+        settingsDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'ops_dashboard', 'settings_state');
 
-        const initialSnap = await getDoc(stateDocRef);
+        const [initialSnap, settingsSnap] = await Promise.all([
+          getDoc(stateDocRef),
+          getDoc(settingsDocRef)
+        ]);
+
+        let needsMigrationSave = false;
         if (initialSnap.exists()) {
-          const needsMigrationSave = mergeRemoteState(initialSnap.data());
-          syncAvailableMonth();
-          renderApp();
-          if (needsMigrationSave) {
-            await saveCloudState(null, true);
-          }
-        } else {
+          needsMigrationSave = mergeRemoteState(initialSnap.data());
+        }
+        if (settingsSnap.exists()) {
+          mergeRemoteSettings(settingsSnap.data());
+        }
+        hasLoadedCloud = true;
+
+        syncAvailableMonth();
+        renderApp();
+
+        if (!initialSnap.exists() || needsMigrationSave) {
           await saveCloudState(null, true);
+        }
+        if (!settingsSnap.exists()) {
+          await saveSettingsState(null, true);
         }
 
         updateSyncBadge('connected', '실시간 저장됨');
@@ -735,10 +758,10 @@
           (snap) => {
             if (!snap.exists()) return;
             isApplyingRemote = true;
-            const needsMigrationSave = mergeRemoteState(snap.data());
+            const migrated = mergeRemoteState(snap.data(), true);
             isApplyingRemote = false;
             renderApp();
-            if (needsMigrationSave) {
+            if (migrated) {
               saveCloudState(null, true);
             }
           },
@@ -747,8 +770,23 @@
             updateSyncBadge('error', '동기화 재연결 중');
           }
         );
+
+        onSnapshot(
+          settingsDocRef,
+          (snap) => {
+            if (!snap.exists()) return;
+            isApplyingRemote = true;
+            mergeRemoteSettings(snap.data());
+            isApplyingRemote = false;
+            renderApp();
+          },
+          (err) => {
+            console.error('Firestore settings snapshot error:', err);
+          }
+        );
       } catch (err) {
         console.error('Firebase init failed:', err);
+        hasLoadedCloud = true;
         updateSyncBadge('error', '클라우드 연결 실패');
       }
     }
@@ -772,43 +810,33 @@
         }
       });
 
-      const shouldMoveRecord = (rec) => {
-        if (!rec || !rec.code) return false;
-        if (movedCodes.has(rec.code)) return true;
-        if (rec.code.startsWith('NAME_') && !isPuppingText(rec.code)) return true;
-        if (alz.productCatalog[rec.code] && !pup.productCatalog[rec.code]) return true;
-        return false;
-      };
-
-      ['poRecords', 'salesRecords', 'outboundRecords', 'adRecords', 'keywordRecords'].forEach(colKey => {
-        const src = pup[colKey] || {};
-        const dst = alz[colKey] || {};
-        Object.entries(src).forEach(([k, rec]) => {
-          if (shouldMoveRecord(rec)) {
-            dst[k] = rec;
-            delete src[k];
-            changed = true;
-          }
+      if (movedCodes.size > 0) {
+        ['salesRecords', 'outboundRecords', 'adRecords', 'poRecords'].forEach(storeKey => {
+          const src = pup[storeKey] || {};
+          const dst = alz[storeKey] || {};
+          Object.entries(src).forEach(([recKey, rec]) => {
+            if (rec && movedCodes.has(rec.code)) {
+              dst[recKey] = rec;
+              delete src[recKey];
+              changed = true;
+            }
+          });
         });
-      });
+      }
 
       return changed;
     }
 
-    function mergeRemoteState(data) {
-      if (!data) return false;
-      if (data.brands) {
-        appState.brands.pupping = { ...createEmptyBrandState(), ...(data.brands.pupping || {}) };
-        appState.brands.alzip = { ...createEmptyBrandState(), ...(data.brands.alzip || {}) };
+    function mergeRemoteSettings(data) {
+      if (!data) return;
+      if (data.shipmentAliases) {
+        appState.shipmentAliases = { ...appState.shipmentAliases, ...data.shipmentAliases };
       }
-      if (data.unmatchedProducts) appState.unmatchedProducts = data.unmatchedProducts;
-      if (Array.isArray(data.shipmentRows)) appState.shipmentRows = data.shipmentRows;
-      if (data.shipmentAliases) appState.shipmentAliases = data.shipmentAliases;
       if (data.mailSettings) {
         appState.mailSettings = {
           ...JSON.parse(JSON.stringify(DEFAULT_MAIL_SETTINGS)),
           ...data.mailSettings,
-          addressBook: Array.isArray(data.mailSettings.addressBook) && data.mailSettings.addressBook.length
+          addressBook: Array.isArray(data.mailSettings.addressBook)
             ? data.mailSettings.addressBook
             : JSON.parse(JSON.stringify(DEFAULT_MAIL_SETTINGS.addressBook))
         };
@@ -818,13 +846,46 @@
       if (data.githubConfig) {
         appState.githubConfig = { ...appState.githubConfig, ...data.githubConfig };
       }
+    }
+
+    function mergeRemoteState(data, skipSettingsIfDedicated = false) {
+      if (!data) return false;
+      if (data.brands) {
+        appState.brands.pupping = { ...createEmptyBrandState(), ...(data.brands.pupping || {}) };
+        appState.brands.alzip = { ...createEmptyBrandState(), ...(data.brands.alzip || {}) };
+      }
+      if (data.unmatchedProducts) appState.unmatchedProducts = data.unmatchedProducts;
+      if (Array.isArray(data.shipmentRows)) appState.shipmentRows = data.shipmentRows;
+      if (!skipSettingsIfDedicated) {
+        mergeRemoteSettings(data);
+      }
       return reclassifyNonPuppingToAlzip();
+    }
+
+    async function saveSettingsState(toastMsg = null, silent = false) {
+      if (isApplyingRemote) return;
+      if (toastMsg && !silent) showToast(toastMsg, 'success');
+      if (!db || !currentUser || !settingsDocRef || !hasLoadedCloud) return;
+      try {
+        const settingsPayload = JSON.parse(JSON.stringify({
+          shipmentAliases: appState.shipmentAliases,
+          mailSettings: appState.mailSettings,
+          mailHistory: (appState.mailHistory || []).slice(0, 50),
+          adminPassword: appState.adminPassword || 'pupping7299',
+          githubConfig: appState.githubConfig,
+          updatedAt: new Date().toISOString()
+        }));
+        await setDoc(settingsDocRef, settingsPayload, { merge: true });
+      } catch (err) {
+        console.error('Settings cloud save error:', err);
+        if (!silent) showToast('설정 클라우드 저장 중 일시적인 오류가 발생했습니다.', 'error');
+      }
     }
 
     async function saveCloudState(toastMsg = null, silent = false) {
       if (isApplyingRemote) return;
       if (toastMsg && !silent) showToast(toastMsg, 'success');
-      if (!db || !currentUser || !stateDocRef) return;
+      if (!db || !currentUser || !stateDocRef || !hasLoadedCloud) return;
       try {
         // Firestore 1MB 문서 한도 초과 방지: 키워드 기록이 과다할 경우 상위 1,500건 유지
         ['pupping', 'alzip'].forEach(bKey => {
@@ -840,14 +901,9 @@
           brands: appState.brands,
           unmatchedProducts: appState.unmatchedProducts,
           shipmentRows: appState.shipmentRows,
-          shipmentAliases: appState.shipmentAliases,
-          mailSettings: appState.mailSettings,
-          mailHistory: appState.mailHistory.slice(0, 50),
-          adminPassword: appState.adminPassword || 'pupping7299',
-          githubConfig: appState.githubConfig,
           updatedAt: new Date().toISOString()
         }));
-        await setDoc(stateDocRef, payload);
+        await setDoc(stateDocRef, payload, { merge: true });
       } catch (err) {
         console.error('Cloud save error:', err);
         if (!silent) showToast('클라우드 저장 중 일시적인 오류가 발생했습니다.', 'error');
@@ -2120,7 +2176,7 @@
           status: isAutoTriggered ? '업로드 직후 자동 발송' : '무인 자동 발송 완료'
         });
 
-        await saveCloudState(`메일 발송 완료! (첨부 ${attachments.length}개: ${fileName} 외)`);
+        await saveSettingsState(`메일 발송 완료! (첨부 ${attachments.length}개: ${fileName} 외)`);
         renderApp();
       } catch (err) {
         console.error('Mail send error:', err);
@@ -2173,7 +2229,7 @@
           return;
         }
         appState.githubConfig = { owner, repo, path, branch, token };
-        await saveCloudState('GitHub 저장소 연결 확인 및 클라우드 저장 완료!');
+        await saveSettingsState('GitHub 저장소 연결 확인 및 클라우드 영구 저장 완료!');
         updateGithubStatusBadge();
       } catch (err) {
         showToast('GitHub API 연결 중 네트워크 오류가 발생했습니다.', 'error');
@@ -2246,6 +2302,7 @@
         }
 
         appState.githubConfig = { owner, repo, path, branch, token };
+        await saveSettingsState(null, true);
         await saveCloudState('GitHub Pages 배포 완료! 약 30초 후 웹사이트에 자동 반영됩니다.');
         closeModal('modal-github');
       } catch (err) {
@@ -2423,8 +2480,8 @@
       el.classList.add('hidden');
       el.classList.remove('flex');
     };
-
-    window.openMailModal = function () {
+    window.openMailModal = async function () {
+      if (!hasLoadedCloud && initFirebasePromise) await initFirebasePromise;
       const ms = appState.mailSettings;
       document.getElementById('mail-gas-url').value = ms.gasUrl || '';
       document.getElementById('mail-auto-send-upload').checked = !!ms.autoSendOnUpload;
@@ -2550,14 +2607,14 @@
       appState.mailSettings.cc = document.getElementById('mail-cc').value.trim();
       appState.mailSettings.subjectTemplate = document.getElementById('mail-subject').value.trim();
       appState.mailSettings.bodyTemplate = document.getElementById('mail-body').value;
-      await saveCloudState('자동 메일 및 사내 주소록 설정이 저장되었습니다.');
+      await saveSettingsState('자동 메일 및 사내 주소록 설정이 클라우드에 영구 저장되었습니다.');
       closeModal('modal-mail');
     };
 
     window.clearMailHistory = async function () {
       appState.mailHistory = [];
       renderMailHistory();
-      await saveCloudState('발송 이력이 초기화되었습니다.');
+      await saveSettingsState('발송 이력이 초기화되었습니다.');
     };
 
     window.copyAppsScriptCode = function () {
@@ -2583,10 +2640,11 @@
     return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err) })).setMimeType(ContentService.MimeType.JSON);
   }
 }`;
-      copyTextToClipboard(code, 'Google Apps Script 다중 첨부 발송 코드가 복사되었습니다!');
+      copyTextToClipboard(code, 'Google Apps Script 코드가 클립보드에 복사되었습니다.');
     };
 
-    window.openGithubModal = function () {
+    window.openGithubModal = async function () {
+      if (!hasLoadedCloud && initFirebasePromise) await initFirebasePromise;
       const cfg = appState.githubConfig || {};
       document.getElementById('gh-owner').value = cfg.owner || 'eclee7299';
       document.getElementById('gh-repo').value = cfg.repo || 'coupang_Jworld';
@@ -2597,7 +2655,8 @@
       openModal('modal-github');
     };
 
-    window.openAdminModal = function () {
+    window.openAdminModal = async function () {
+      if (!hasLoadedCloud && initFirebasePromise) await initFirebasePromise;
       if (!ui.isAdmin) {
         openLoginModal();
         return;
@@ -2617,8 +2676,9 @@
       setTimeout(() => pwInput?.focus(), 60);
     };
 
-    window.submitAdminLogin = function (event) {
+    window.submitAdminLogin = async function (event) {
       if (event) event.preventDefault();
+      if (!hasLoadedCloud && initFirebasePromise) await initFirebasePromise;
       const pwInput = document.getElementById('admin-login-password');
       const errEl = document.getElementById('admin-login-error');
       const entered = String(pwInput?.value || '').trim();
@@ -2660,7 +2720,7 @@
       }
       appState.adminPassword = nextPw;
       if (input) input.value = '';
-      await saveCloudState('관리자 비밀번호가 변경되어 클라우드에 저장되었습니다.');
+      await saveSettingsState('관리자 비밀번호가 변경되어 클라우드에 영구 저장되었습니다.');
     };
 
     window.resetAllPoRecords = async function () {
@@ -3392,13 +3452,13 @@
       appState.shipmentAliases[orig] = shortName;
       origEl.value = '';
       shortEl.value = '';
-      await saveCloudState('쉽먼트 품목명 약칭이 등록되었습니다.');
+      await saveSettingsState('쉽먼트 품목명 약칭이 클라우드에 영구 등록되었습니다.');
       renderApp();
     };
 
     window.deleteShipmentAlias = async function (key) {
       delete appState.shipmentAliases[key];
-      await saveCloudState('품목명 약칭이 삭제되었습니다.');
+      await saveSettingsState('품목명 약칭이 삭제되었습니다.');
       renderApp();
     };
 
@@ -4011,7 +4071,7 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       renderApp();
-      initFirebase();
+      initFirebasePromise = initFirebase();
     });
   </script>
 </body>
