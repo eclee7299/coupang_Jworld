@@ -397,6 +397,8 @@
       '알집', 'alzip', '제로매트', '에코실리온', '범퍼침대', '유아', '아기', '키즈', '어린이'
     ];
 
+    const LOCAL_STORAGE_KEY = 'coupang_ops_master_state_v2';
+
     const urlParams = new URLSearchParams(window.location.search);
     const isReadOnlyLink = urlParams.get('view') === '1';
 
@@ -407,6 +409,7 @@
         brand: '퍼핑',
         view: 'calendar',
         month: '2026-12',
+        poFilterMonth: 'all',
         adScope: 'all',
         calendarMode: 'daily'
       },
@@ -507,88 +510,188 @@
       return { center: shortName, phone: '', addr: '' };
     }
 
+    function syncShipmentRowsWithAddressTable() {
+      for (const brand of ['퍼핑', '알집']) {
+        const rows = appState.brands[brand]?.shipmentRows || [];
+        for (const r of rows) {
+          const matched = lookupCenterFromAddressSheet(r.center);
+          if (matched.center) r.center = matched.center;
+          r.phone = matched.phone;
+          r.addr = matched.addr;
+        }
+      }
+    }
+
     function parseAddressSheetFromWorkbook(wb) {
       if (!wb || !Array.isArray(wb.SheetNames)) return null;
-      const addrSheetName = wb.SheetNames.find(s => s.trim() === '주소')
-        || wb.SheetNames.find(s => s.trim().includes('주소'));
-      const formSheetName = wb.SheetNames.find(s => s.trim() === '양식')
-        || wb.SheetNames.find(s => s.trim().includes('양식'));
+      const addrSheetName =
+        wb.SheetNames.find(s => s.trim() === '주소') ||
+        wb.SheetNames.find(s => s.trim().includes('주소'));
+      const formSheetName =
+        wb.SheetNames.find(s => s.trim() === '양식') ||
+        wb.SheetNames.find(s => s.trim().includes('양식'));
 
       if (!addrSheetName && !formSheetName) return null;
 
-      const headerLabels = new Set(['센터', '물류센터', '센터명', '성명', '거래처', '입고센터', '납품처']);
-      const mapByCenter = new Map();
-
-      const extractRowsFromSheet = (sheetName, centerColIdx, phoneColIdx, addrColIdx) => {
-        if (!sheetName) return;
-        const ws = wb.Sheets[sheetName];
-        if (!ws || !ws['!ref']) return;
-        const range = XLSX.utils.decode_range(ws['!ref']);
-        for (let r = range.s.r; r <= range.e.r; r++) {
-          const rawCenter = getCellDisplayText(ws, r, centerColIdx);
-          const rawPhone = getCellDisplayText(ws, r, phoneColIdx);
-          const rawAddr = getCellDisplayText(ws, r, addrColIdx);
-          const colCenter = isValidSheetText(rawCenter) ? toShortCenterName(rawCenter) : '';
-          const colPhone = isValidSheetText(rawPhone) ? rawPhone : '';
-          const colAddr = isValidSheetText(rawAddr) ? rawAddr : '';
-          if (!colCenter) continue;
-          if (headerLabels.has(normText(colCenter))) continue;
-          if (!colPhone && !colAddr) continue;
-          const key = normalizeCenterKey(colCenter);
-          if (!key) continue;
-          const prev = mapByCenter.get(key) || { center: colCenter, phone: '', addr: '' };
-          mapByCenter.set(key, {
-            center: colCenter,
-            phone: colPhone || prev.phone,
-            addr: colAddr || prev.addr
-          });
-        }
-      };
+      const map = new Map();
 
       if (addrSheetName) {
-        // [주소] 시트(A열: 물류센터, B열: 전화번호, C열: 주소)에 있는 항목만 단독 기준으로 로드
-        extractRowsFromSheet(addrSheetName, 0, 1, 2);
-      } else if (formSheetName) {
-        const wsForm = wb.Sheets[formSheetName];
-        if (wsForm && wsForm['!ref']) {
-          const r0 = XLSX.utils.decode_range(wsForm['!ref']).s.r;
-          const h0 = normText(getCellDisplayText(wsForm, r0, 0));
-          const h1 = normText(getCellDisplayText(wsForm, r0, 1));
-          if (h0 === '거래처' || h1 === '성명') {
-            extractRowsFromSheet(formSheetName, 1, 2, 3);
-          } else {
-            extractRowsFromSheet(formSheetName, 0, 1, 2);
+        const ws = wb.Sheets[addrSheetName];
+        if (ws && ws['!ref']) {
+          const range = XLSX.utils.decode_range(ws['!ref']);
+          let colA = range.s.c;
+          let colB = range.s.c + 1;
+          let colC = range.s.c + 2;
+          let startRow = range.s.r;
+
+          for (let r = range.s.r; r <= Math.min(range.e.r, range.s.r + 10); r++) {
+            for (let c = range.s.c; c <= range.e.c; c++) {
+              const h = normText(getCellDisplayText(ws, r, c));
+              if (h === '성명' || h === '물류센터' || h === '센터명' || h === '센터') {
+                colA = c;
+                startRow = r + 1;
+              } else if (h.includes('전화') || h.includes('연락처')) {
+                colB = c;
+              } else if (h.includes('주소')) {
+                colC = c;
+              }
+            }
+            if (startRow > range.s.r) break;
+          }
+
+          for (let r = startRow; r <= range.e.r; r++) {
+            const rawCenter = getCellDisplayText(ws, r, colA);
+            if (!isValidSheetText(rawCenter)) continue;
+            const nHeader = normText(rawCenter);
+            if (nHeader === '성명' || nHeader === '물류센터' || nHeader === '센터명') continue;
+            const center = toShortCenterName(rawCenter);
+            if (!center) continue;
+            const rawPhone = getCellDisplayText(ws, r, colB);
+            const rawAddr = getCellDisplayText(ws, r, colC);
+            const phone = isValidSheetText(rawPhone) ? rawPhone : '';
+            const addr = isValidSheetText(rawAddr) ? rawAddr : '';
+            map.set(normalizeCenterKey(center), { center, phone, addr });
           }
         }
       }
 
-      const parsed = Array.from(mapByCenter.values());
-      return parsed.length > 0 ? parsed : null;
-    }
-
-    function syncShipmentRowsWithAddressTable() {
-      for (const brandKey of ['퍼핑', '알집']) {
-        const rows = appState.brands[brandKey].shipmentRows;
-        for (const row of rows) {
-          const matched = lookupCenterFromAddressSheet(row.center);
-          row.center = matched.center || toShortCenterName(row.center);
-          row.phone = matched.phone;
-          row.addr = matched.addr;
+      if (formSheetName) {
+        const wsForm = wb.Sheets[formSheetName];
+        if (wsForm && wsForm['!ref']) {
+          const range = XLSX.utils.decode_range(wsForm['!ref']);
+          let colName = -1, colPhone = -1, colAddr = -1, headerR = -1;
+          for (let r = range.s.r; r <= Math.min(range.e.r, range.s.r + 10); r++) {
+            for (let c = range.s.c; c <= range.e.c; c++) {
+              const h = normText(getCellDisplayText(wsForm, r, c));
+              if (h === '성명' || h === '물류센터') colName = c;
+              else if (h.includes('전화')) colPhone = c;
+              else if (h.includes('주소')) colAddr = c;
+            }
+            if (colName >= 0 && (colPhone >= 0 || colAddr >= 0)) {
+              headerR = r;
+              break;
+            }
+          }
+          if (headerR >= 0) {
+            for (let r = headerR + 1; r <= range.e.r; r++) {
+              const rawCenter = getCellDisplayText(wsForm, r, colName);
+              if (!isValidSheetText(rawCenter)) continue;
+              const center = toShortCenterName(rawCenter);
+              if (!center) continue;
+              const rawPhone = colPhone >= 0 ? getCellDisplayText(wsForm, r, colPhone) : '';
+              const rawAddr = colAddr >= 0 ? getCellDisplayText(wsForm, r, colAddr) : '';
+              const phone = isValidSheetText(rawPhone) ? rawPhone : '';
+              const addr = isValidSheetText(rawAddr) ? rawAddr : '';
+              const key = normalizeCenterKey(center);
+              if (map.has(key)) {
+                const prev = map.get(key);
+                map.set(key, {
+                  center: prev.center || center,
+                  phone: phone || prev.phone,
+                  addr: addr || prev.addr
+                });
+              } else if (phone || addr) {
+                map.set(key, { center, phone, addr });
+              }
+            }
+          }
         }
       }
+
+      return Array.from(map.values());
     }
 
-    // Firebase Firestore 실시간 동기화
+    // Firebase Firestore 실시간 동기화 및 로컬 즉시 영구 보관 (핑퐁 덮어쓰기 방지)
     let db = null;
     let auth = null;
     let currentUser = null;
     let saveDebounceTimer = null;
+    let isSavingLocal = false;
+    let lastLocalMutationAt = 0;
     const appId = typeof __app_id !== 'undefined' ? __app_id : 'pupping-ops-default';
+
+    function deduplicatePoRecords(list) {
+      if (!Array.isArray(list)) return [];
+      const map = new Map();
+      for (const item of list) {
+        if (!item || !item.inboundDate || !item.productName) continue;
+        const cleanCenter = toShortCenterName(item.center || '미지정');
+        const qtyNum = Number(item.qty) || 0;
+        if (qtyNum <= 0) continue;
+        const canonicalKey = `${String(item.poNumber || '').trim()}_${normalizeCenterKey(cleanCenter)}_${item.inboundDate}_${normText(item.productName)}_${qtyNum}`;
+        map.set(canonicalKey, {
+          ...item,
+          uid: canonicalKey,
+          center: cleanCenter,
+          qty: qtyNum,
+          amount: Number(item.amount) || 0
+        });
+      }
+      return Array.from(map.values()).sort((a, b) => {
+        if (a.inboundDate !== b.inboundDate) return b.inboundDate.localeCompare(a.inboundDate);
+        if (a.poNumber !== b.poNumber) return String(a.poNumber).localeCompare(String(b.poNumber));
+        return String(a.productName).localeCompare(String(b.productName));
+      });
+    }
+
+    function saveToLocalStorage() {
+      try {
+        const snapshot = {
+          adminPassword: appState.adminPassword,
+          centerAddressTable: appState.centerAddressTable,
+          addressSheetNameLoaded: appState.addressSheetNameLoaded,
+          shipmentAliases: appState.shipmentAliases,
+          mailSettings: appState.mailSettings,
+          githubSettings: appState.githubSettings,
+          brands: appState.brands,
+          updatedAt: Date.now()
+        };
+        localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(snapshot));
+      } catch (e) {
+        // 스토리지 용량 제한 등 예외 무시
+      }
+    }
+
+    function loadFromLocalStorage() {
+      try {
+        const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          if (parsed.brands) {
+            parsed.brandsJson = JSON.stringify(parsed.brands);
+          }
+          applyRemoteState(parsed, { force: true });
+        }
+      } catch (e) {
+        // 로컬 파싱 예외 무시
+      }
+    }
 
     async function initCloudSync() {
       try {
         if (typeof __firebase_config === 'undefined' || !__firebase_config) {
-          updateSyncBadge('로컬 세션 모드');
+          updateSyncBadge('로컬 영구 저장됨');
           return;
         }
         const firebaseConfig = JSON.parse(__firebase_config);
@@ -613,21 +716,25 @@
 
         onSnapshot(settingsDocRef, (docSnap) => {
           if (docSnap.exists()) {
+            // 로컬 업로드·수정 직후 저장 완료 전 이전 서버 스냅샷이 덮어쓰는 현상 차단
+            if (isSavingLocal || (Date.now() - lastLocalMutationAt < 2500)) {
+              return;
+            }
             applyRemoteState(docSnap.data());
             renderApp();
             updateSyncBadge('실시간 저장됨');
           }
         }, (err) => {
           console.warn('Firestore snapshot warning:', err);
-          updateSyncBadge('연결 대기중');
+          updateSyncBadge('로컬 영구 저장됨');
         });
       } catch (err) {
         console.warn('Cloud init fallback:', err);
-        updateSyncBadge('로컬 세션 모드');
+        updateSyncBadge('로컬 영구 저장됨');
       }
     }
 
-    function applyRemoteState(data) {
+    function applyRemoteState(data, options = {}) {
       if (!data) return;
       if (data.adminPassword) appState.adminPassword = data.adminPassword;
       if (data.shipmentAliases) {
@@ -665,8 +772,14 @@
           const parsedBrands = JSON.parse(data.brandsJson);
           for (const b of ['퍼핑', '알집']) {
             if (parsedBrands[b]) {
+              const incomingPo = deduplicatePoRecords(parsedBrands[b].poRecords);
+              const localPo = appState.brands[b].poRecords;
+              // 로컬에 이미 반영된 발주 데이터가 있는데 서버가 빈 초기 상태라면 로컬 데이터 보존
+              if (!options.force && incomingPo.length === 0 && localPo.length > 0) {
+                continue;
+              }
               appState.brands[b] = {
-                poRecords: Array.isArray(parsedBrands[b].poRecords) ? parsedBrands[b].poRecords : [],
+                poRecords: incomingPo,
                 salesRecords: Array.isArray(parsedBrands[b].salesRecords) ? parsedBrands[b].salesRecords : [],
                 adRecords: Array.isArray(parsedBrands[b].adRecords) ? parsedBrands[b].adRecords : [],
                 shipmentRows: Array.isArray(parsedBrands[b].shipmentRows) ? parsedBrands[b].shipmentRows : []
@@ -674,6 +787,7 @@
             }
           }
           syncShipmentRowsWithAddressTable();
+          saveToLocalStorage();
         } catch (e) {
           console.warn('brandsJson parse error', e);
         }
@@ -681,14 +795,17 @@
     }
 
     function scheduleSaveState() {
+      lastLocalMutationAt = Date.now();
+      isSavingLocal = true;
+      saveToLocalStorage();
       updateSyncBadge('저장 중...');
       clearTimeout(saveDebounceTimer);
       saveDebounceTimer = setTimeout(async () => {
-        if (!db || !currentUser) {
-          updateSyncBadge('로컬 세션 반영됨');
-          return;
-        }
         try {
+          if (!db || !currentUser) {
+            updateSyncBadge('로컬 영구 저장됨');
+            return;
+          }
           const settingsDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'coupang_ops', 'master_state');
           await setDoc(settingsDocRef, {
             adminPassword: appState.adminPassword,
@@ -703,7 +820,9 @@
           updateSyncBadge('실시간 저장됨');
         } catch (err) {
           console.warn('Firestore save error:', err);
-          updateSyncBadge('저장 오류');
+          updateSyncBadge('로컬 영구 저장됨');
+        } finally {
+          isSavingLocal = false;
         }
       }, 450);
     }
@@ -800,11 +919,15 @@
 
     function classifyBrand(productName, skuCode = '') {
       const text = `${productName} ${skuCode}`.toLowerCase();
-      for (const kw of PUPPING_KEYWORDS) {
-        if (text.includes(kw.toLowerCase())) return '퍼핑';
-      }
+      // 1. 명시적 브랜드명 최우선 판별
+      if (text.includes('알집') || text.includes('alzip')) return '알집';
+      if (text.includes('퍼핑') || text.includes('pupping')) return '퍼핑';
+      // 2. 브랜드 전용 품목 키워드 판별
       for (const kw of ALZIP_KEYWORDS) {
         if (text.includes(kw.toLowerCase())) return '알집';
+      }
+      for (const kw of PUPPING_KEYWORDS) {
+        if (text.includes(kw.toLowerCase())) return '퍼핑';
       }
       return appState.ui.brand || '퍼핑';
     }
@@ -935,32 +1058,50 @@
       if (headerRowIdx === -1) return results;
 
       const colCount = range.e.c - range.s.c + 1;
-      const subHeaders = [];
       const parentHeaders = [];
-      for (let c = range.s.c; c <= range.e.c; c++) {
-        subHeaders.push(getCellDisplayText(ws, headerRowIdx, c));
+      const subHeaders = [];
+      for (let i = 0; i < colCount; i++) {
+        const c = range.s.c + i;
         parentHeaders.push(headerRowIdx > range.s.r ? topMergeValue(headerRowIdx - 1, c) : '');
+        subHeaders.push(topMergeValue(headerRowIdx, c));
       }
 
-      const idxPo = findCol(subHeaders, ['발주번호', 'po번호']);
-      const idxCenter = findCol(subHeaders, ['물류센터', '입고센터', '센터명']);
-      const idxInboundDate = findCol(subHeaders, ['입고예정일시', '입고예정일']);
-      const idxStatus = findCol(subHeaders, ['발주상태', '상태']);
-      const idxSku = findCol(subHeaders, ['상품코드', 'sku번호', 'skuid', '바코드']);
+      const idxPo = findCol(subHeaders, ['발주번호', '발주서번호', 'po번호']);
+      const idxCenter = findCol(subHeaders, ['물류센터', '입고센터', '센터명', '센터']);
+      const idxInboundDate = findCol(subHeaders, ['입고예정일시', '입고예정일', '입고일']);
+      const idxSku = findCol(subHeaders, ['상품코드', 'sku코드', 'skuid', '바코드']);
       const idxName = findCol(subHeaders, ['상품명', 'sku명', '품목명']);
-      const idxAvailQty = findCol(subHeaders, ['업체납품가능수량', '업체가능납품수량']);
-      const idxConfirmQty = findCol(subHeaders, ['확정수량', '납품수량']);
-      const idxOrderQty = findCol(subHeaders, ['발주수량', '수량']);
+      const idxStatus = findCol(subHeaders, ['발주상태', '상태']);
+      const idxOrderQty = findCol(subHeaders, ['발주수량']);
+      const idxConfirmQty = findCol(subHeaders, ['확정수량']);
+      const idxAvailQty = findCol(subHeaders, ['업체납품가능수량', '업체가능납품수량', '납품가능수량']);
 
+      // 병합/비병합 양식 차이 없이 항상 [발주금액 > 매입가] 열을 일관 선택
       let idxPurchaseAmt = -1;
+      let activeGroupHeader = '';
       for (let i = 0; i < colCount; i++) {
-        const p = normText(parentHeaders[i]);
+        const rawP = normText(parentHeaders[i]);
+        if (rawP) activeGroupHeader = rawP;
         const s = normText(subHeaders[i]);
-        if (p.includes('발주금액') && s.includes('매입가')) {
+        if (activeGroupHeader.includes('발주금액') && s === '매입가') {
           idxPurchaseAmt = i;
           break;
         }
       }
+      // 2단 병합 상단 행이 제거된 발주서리스트의 경우, 발주수량/납품가능수량 뒤에 나오는 첫 번째 '매입가'(=발주금액 매입가) 선택
+      if (idxPurchaseAmt === -1) {
+        const qtyBoundary = Math.max(idxAvailQty, idxConfirmQty, idxOrderQty);
+        for (let i = Math.max(0, qtyBoundary); i < colCount; i++) {
+          const p = normText(parentHeaders[i]);
+          const s = normText(subHeaders[i]);
+          if (p.includes('입고')) break;
+          if (s === '매입가' || s === '발주매입가') {
+            idxPurchaseAmt = i;
+            break;
+          }
+        }
+      }
+      // 개별 인쇄형 발주서(PO_xxx.xlsx)처럼 개당 단가(매입가)와 합계 공급가(공급가)만 있는 양식 보조 처리
       if (idxPurchaseAmt === -1) {
         const idxSupply = findCol(subHeaders, ['공급가액', '공급가', '매입금액', '총발주매입금']);
         if (idxSupply !== -1) {
@@ -1091,7 +1232,8 @@
 
           for (const item of rows) {
             const brand = classifyBrand(item.productName, item.skuCode);
-            const uid = `${item.poNumber}_${normalizeCenterKey(item.center)}_${normText(item.skuCode || item.productName)}_${item.inboundDate}`;
+            // SKU 표기 유무와 무관하게 변동 없는 결정론적 고유 키 사용
+            const uid = `${item.poNumber}_${normalizeCenterKey(item.center)}_${item.inboundDate}_${normText(item.productName)}_${item.qty}`;
 
             const targetPoList = appState.brands[brand].poRecords;
             const existingIdx = targetPoList.findIndex(x => x.uid === uid);
@@ -1184,6 +1326,10 @@
             const buf = await file.arrayBuffer();
             await processWorkbookBuffer(buf, file.name, rawAttachmentObj);
           }
+        }
+
+        for (const brandKey of ['퍼핑', '알집']) {
+          appState.brands[brandKey].poRecords = deduplicatePoRecords(appState.brands[brandKey].poRecords);
         }
 
         scheduleSaveState();
@@ -2078,21 +2224,64 @@
 
     function renderPurchaseOrdersView() {
       const brand = appState.ui.brand;
-      const list = appState.brands[brand].poRecords;
+      const allList = deduplicatePoRecords(appState.brands[brand].poRecords);
+      const availableMonths = Array.from(new Set(allList.map(r => r.inboundDate.slice(0, 7)))).sort().reverse();
+      const filterMonth = appState.ui.poFilterMonth || 'all';
+      const list = filterMonth === 'all'
+        ? allList
+        : allList.filter(r => r.inboundDate.startsWith(filterMonth));
+
+      const uniquePoCount = new Set(list.map(r => r.poNumber)).size;
       const totalAmt = list.reduce((s, r) => s + r.amount, 0);
       const totalQty = list.reduce((s, r) => s + r.qty, 0);
 
+      const monthFilterOptions = [
+        `<option value="all" ${filterMonth === 'all' ? 'selected' : ''}>전체 기간 (${allList.length}행)</option>`,
+        ...availableMonths.map(m => {
+          const [yy, mm] = m.split('-');
+          return `<option value="${m}" ${filterMonth === m ? 'selected' : ''}>${yy}년 ${Number(mm)}월</option>`;
+        })
+      ].join('');
+
       return `
-        <div class="flex items-center justify-between">
+        <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 class="text-xl font-extrabold text-slate-900">${brand} 발주 · 입고 확정 내역</h1>
-            <p class="text-xs text-slate-500 mt-0.5">업체납품가능수량 &gt; 0 기준 · 발주금액 &gt; 매입가 합산</p>
+            <p class="text-xs text-slate-500 mt-0.5">업체납품가능수량 &gt; 0 기준 · 발주금액 &gt; 매입가 고정 합산 (중복 자동 제거)</p>
           </div>
-          <div class="text-right">
-            <div class="text-xs text-slate-500">누적 입고 확정금액</div>
-            <div class="text-lg font-extrabold text-rose-600">${totalAmt.toLocaleString()}원 (${totalQty.toLocaleString()}개)</div>
+          <div class="flex items-center gap-2">
+            <select onchange="appState.ui.poFilterMonth=this.value; renderApp();"
+              class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700">
+              ${monthFilterOptions}
+            </select>
+            ${appState.isAdmin ? `
+              <button type="button" onclick="triggerGlobalUpload()"
+                class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-blue-600 hover:bg-blue-700 text-white shadow-sm">
+                + 발주서 업로드
+              </button>
+              <button type="button" onclick="openModal('resetPoModal')"
+                class="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200">
+                초기화
+              </button>
+            ` : ''}
           </div>
         </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <div class="text-xs font-bold text-slate-500">고유 발주서 / 품목 행</div>
+            <div class="text-2xl font-extrabold text-slate-900 mt-1.5">${uniquePoCount.toLocaleString()}건 <span class="text-sm font-bold text-slate-400">/ ${list.length.toLocaleString()}행</span></div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <div class="text-xs font-bold text-slate-500">총 업체납품가능수량</div>
+            <div class="text-2xl font-extrabold text-blue-600 mt-1.5">${totalQty.toLocaleString()}개</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 bg-rose-50/20">
+            <div class="text-xs font-bold text-slate-500">누적 입고 확정금액 (발주금액 &gt; 매입가)</div>
+            <div class="text-2xl font-extrabold text-rose-600 mt-1.5">${totalAmt.toLocaleString()}원</div>
+          </div>
+        </div>
+
         <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
           <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
@@ -2307,6 +2496,7 @@
     window.appState = appState;
     window.renderApp = renderApp;
 
+    loadFromLocalStorage();
     renderApp();
     initCloudSync();
   </script>
