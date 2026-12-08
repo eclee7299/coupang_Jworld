@@ -98,7 +98,7 @@
 
       <button onclick="toggleAdminMode()" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold transition-all">
         <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
-        <span id="header-logout-label">로그아웃</span>
+        <span id="header-logout-label">관리자 로그인</span>
       </button>
 
       <button onclick="openAdminModal()" id="header-admin-pill" class="hidden lg:inline-flex items-center px-3.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold">
@@ -539,39 +539,48 @@
       measurementId: "G-2ZYLVZ5ZG1"
     };
 
-    const COUPANG_CENTERS = [
-      { shortName: '고양1', keys: ['고양1', '고양'], name: '쿠팡 고양1센터', phone: '031-990-7000', addr: '경기도 고양시 덕양구 권율대로 570 (원흥동)' },
-      { shortName: '동탄1', keys: ['동탄1', '동탄'], name: '쿠팡 동탄1센터', phone: '031-8053-7000', addr: '경기도 화성시 동탄순환대로 830' },
-      { shortName: '인천4', keys: ['인천4', '인천'], name: '쿠팡 인천4센터', phone: '032-720-7000', addr: '인천광역시 서구 북항로 120번길 55' },
-      { shortName: '용인2', keys: ['용인2'], name: '쿠팡 용인2센터', phone: '031-8092-7000', addr: '경기도 용인시 처인구 백암면 죽양대로 1168' },
-      { shortName: '용인3', keys: ['용인3', '용인'], name: '쿠팡 용인3센터', phone: '031-8093-7000', addr: '경기도 용인시 처인구 남사읍 경기동로 629' },
-      { shortName: '덕평1', keys: ['덕평1', '덕평'], name: '쿠팡 덕평1센터', phone: '031-630-7000', addr: '경기도 이천시 마장면 덕평로 663번길 127' },
-      { shortName: '호법1', keys: ['호법1', '호법'], name: '쿠팡 호법1센터', phone: '031-645-7000', addr: '경기도 이천시 호법면 중부대로 797번길 170' },
-      { shortName: '이천1', keys: ['이천1', '이천'], name: '쿠팡 이천1센터', phone: '031-639-7000', addr: '경기도 이천시 부발읍 경충대로 2092번길 39-47' },
-      { shortName: '평택1', keys: ['평택1', '평택'], name: '쿠팡 평택1센터', phone: '031-8054-7000', addr: '경기도 평택시 청북읍 드림산단로 91' },
-      { shortName: '안성4', keys: ['안성4'], name: '쿠팡 안성4센터', phone: '031-8056-7000', addr: '경기도 안성시 죽산면 녹배길 35' },
-      { shortName: '안성5', keys: ['안성5'], name: '쿠팡 안성5센터', phone: '031-8057-7000', addr: '경기도 안성시 원곡면 원곡물류단지1로 61' },
-      { shortName: '안성8', keys: ['안성8', '안성'], name: '쿠팡 안성8센터', phone: '031-8058-7000', addr: '경기도 안성시 일죽면 노성로 168-121' },
-      { shortName: '곤지암1', keys: ['곤지암1', '곤지암'], name: '쿠팡 곤지암1센터', phone: '031-799-7000', addr: '경기도 광주시 곤지암읍 경충대로 731' },
-      { shortName: '여주1', keys: ['여주1', '여주'], name: '쿠팡 여주1센터', phone: '031-887-7000', addr: '경기도 여주시 가남읍 여주남로 541' },
-      { shortName: '시흥1', keys: ['시흥1', '시흥'], name: '쿠팡 시흥1센터', phone: '031-500-7000', addr: '경기도 시흥시 정왕동 2167-3' },
-      { shortName: '남양주1', keys: ['남양주1', '남양주'], name: '쿠팡 남양주1센터', phone: '031-590-7000', addr: '경기도 남양주시 진접읍 팔야산단로 12번길 55' },
-      { shortName: '파주1', keys: ['파주1', '파주'], name: '쿠팡 파주1센터', phone: '031-950-7000', addr: '경기도 파주시 월롱면 엘지로 365' },
-      { shortName: '천안1', keys: ['천안1', '천안'], name: '쿠팡 천안1센터', phone: '041-559-7000', addr: '충청남도 천안시 동남구 수신면 5산단1로 106' },
-      { shortName: '음성1', keys: ['음성1', '음성'], name: '쿠팡 음성1센터', phone: '043-870-7000', addr: '충청북도 음성군 금왕읍 대금로 1515' },
-      { shortName: '진천1', keys: ['진천1', '진천'], name: '쿠팡 진천1센터', phone: '043-530-7000', addr: '충청북도 진천군 이월면 진광로 928' },
-      { shortName: '대전1', keys: ['대전1', '대전'], name: '쿠팡 대전1센터', phone: '042-939-7000', addr: '대전광역시 대덕구 문평서로 18번길 127' },
-      { shortName: '대구1', keys: ['대구1', 'dae1'], name: '쿠팡 대구1센터', phone: '053-610-7000', addr: '대구광역시 달성군 구지면 국가산단대로 34길 40' },
-      { shortName: '대구2', keys: ['대구2', 'dae2'], name: '쿠팡 대구2센터', phone: '053-610-7100', addr: '대구광역시 달성군 현풍읍 테크노중앙대로 123' },
-      { shortName: '대구3', keys: ['대구3', 'dae3'], name: '쿠팡 대구3센터', phone: '053-610-7200', addr: '대구광역시 달성군 구지면 국가산단대로46길 113' },
-      { shortName: '대구7', keys: ['대구7', 'dae7'], name: '쿠팡 대구7센터', phone: '053-610-7200', addr: '대구광역시 달성군 구지면 국가산단대로46길 113' },
-      { shortName: '대구8', keys: ['대구8', 'dae8'], name: '쿠팡 대구8센터', phone: '053-610-7200', addr: '대구광역시 달성군 구지면 국가산단대로46길 113' },
-      { shortName: '양산1', keys: ['양산1', '양산'], name: '쿠팡 양산1센터', phone: '055-370-7000', addr: '경상남도 양산시 어곡공단4길 42' },
-      { shortName: '김해1', keys: ['김해1', '김해'], name: '쿠팡 김해1센터', phone: '055-340-7000', addr: '경상남도 김해시 상동면 상동로 678' },
-      { shortName: '창원1', keys: ['창원1', '창원'], name: '쿠팡 창원1센터', phone: '055-230-7000', addr: '경상남도 창원시 진해구 두동 1672' },
-      { shortName: '광주1', keys: ['광주1', '광주'], name: '쿠팡 광주1센터', phone: '062-970-7000', addr: '광주광역시 광산구 평동산단로 245' },
-      { shortName: '완주1', keys: ['완주1', '완주'], name: '쿠팡 완주1센터', phone: '063-260-7000', addr: '전북특별자치도 완주군 봉동읍 완주산단5로 195' },
-      { shortName: '제주1', keys: ['제주1', '제주'], name: '쿠팡 제주1센터', phone: '064-790-7000', addr: '제주특별자치도 제주시 애월읍 평화로 2715' }
+    // [주소] 시트 기본 마스터 테이블 (A열: 물류센터, B열: 전화번호, C열: 주소)
+    // 발주양식_날짜 입고.xls 업로드 시 해당 파일의 [주소] 시트 A·B·C열로 자동 갱신·영구 저장됩니다.
+    const DEFAULT_CENTER_ADDRESS_TABLE = [
+      { center: '고양1', phone: '031-990-7000', addr: '경기도 고양시 덕양구 권율대로 570 (원흥동)' },
+      { center: '고양2', phone: '031-990-7000', addr: '경기도 고양시 덕양구 권율대로 570' },
+      { center: '동탄1', phone: '031-8053-7000', addr: '경기도 화성시 동탄순환대로 830' },
+      { center: '동탄2', phone: '031-8053-7000', addr: '경기도 화성시 동탄순환대로 830' },
+      { center: '인천1', phone: '032-720-7000', addr: '인천광역시 서구 오류동 1540-2' },
+      { center: '인천2', phone: '032-720-7000', addr: '인천광역시 서구 오류동 1545-1' },
+      { center: '인천4', phone: '032-720-7000', addr: '인천광역시 서구 북항로 120번길 55' },
+      { center: '인천14', phone: '032-720-7000', addr: '인천광역시 중구 서해대로 179' },
+      { center: '인천26', phone: '032-720-7000', addr: '인천광역시 서구 북항로 120번길 55' },
+      { center: '인천36', phone: '032-720-7000', addr: '인천광역시 서구 북항로120번길 55 / 6층 7번 Dock' },
+      { center: '용인2', phone: '031-8092-7000', addr: '경기도 용인시 처인구 백암면 죽양대로 1168' },
+      { center: '용인3', phone: '031-8093-7000', addr: '경기도 용인시 처인구 남사읍 경기동로 629' },
+      { center: '덕평1', phone: '031-630-7000', addr: '경기도 이천시 마장면 덕평로 663번길 127' },
+      { center: '호법1', phone: '031-645-7000', addr: '경기도 이천시 호법면 중부대로 797번길 170' },
+      { center: '이천1', phone: '031-639-7000', addr: '경기도 이천시 부발읍 경충대로 2092번길 39-47' },
+      { center: '평택1', phone: '031-8054-7000', addr: '경기도 평택시 청북읍 드림산단로 91' },
+      { center: '안성4', phone: '031-8056-7000', addr: '경기도 안성시 죽산면 녹배길 35' },
+      { center: '안성5', phone: '031-8057-7000', addr: '경기도 안성시 원곡면 원곡물류단지1로 61' },
+      { center: '안성8', phone: '031-8058-7000', addr: '경기도 안성시 일죽면 노성로 168-121' },
+      { center: '곤지암1', phone: '031-799-7000', addr: '경기도 광주시 곤지암읍 경충대로 731' },
+      { center: '여주1', phone: '031-887-7000', addr: '경기도 여주시 가남읍 여주남로 541' },
+      { center: '시흥1', phone: '031-500-7000', addr: '경기도 시흥시 정왕동 2167-3' },
+      { center: '남양주1', phone: '031-590-7000', addr: '경기도 남양주시 진접읍 팔야산단로 12번길 55' },
+      { center: '파주1', phone: '031-950-7000', addr: '경기도 파주시 월롱면 엘지로 365' },
+      { center: '천안1', phone: '041-559-7000', addr: '충청남도 천안시 동남구 수신면 5산단1로 106' },
+      { center: '음성1', phone: '043-870-7000', addr: '충청북도 음성군 금왕읍 대금로 1515' },
+      { center: '진천1', phone: '043-530-7000', addr: '충청북도 진천군 이월면 진광로 928' },
+      { center: '대전1', phone: '042-939-7000', addr: '대전광역시 대덕구 문평서로 18번길 127' },
+      { center: '대구1', phone: '053-610-7000', addr: '대구광역시 달성군 구지면 국가산단대로 34길 40' },
+      { center: '대구2', phone: '053-610-7100', addr: '대구광역시 달성군 현풍읍 테크노중앙대로 123' },
+      { center: '대구3', phone: '053-610-7200', addr: '대구광역시 달성군 구지면 국가산단대로46길 113' },
+      { center: '대구7', phone: '053-610-7200', addr: '대구광역시 달성군 구지면 국가산단대로46길 113' },
+      { center: '대구8', phone: '053-610-7200', addr: '대구광역시 달성군 구지면 국가산단대로46길 113' },
+      { center: '양산1', phone: '055-370-7000', addr: '경상남도 양산시 어곡공단4길 42' },
+      { center: '김해1', phone: '055-340-7000', addr: '경상남도 김해시 상동면 상동로 678' },
+      { center: '창원1', phone: '055-230-7000', addr: '경상남도 창원시 진해구 두동 1672' },
+      { center: '광주1', phone: '062-970-7000', addr: '광주광역시 광산구 평동산단로 245' },
+      { center: '완주1', phone: '063-260-7000', addr: '전북특별자치도 완주군 봉동읍 완주산단5로 195' },
+      { center: '제주1', phone: '064-790-7000', addr: '제주특별자치도 제주시 애월읍 평화로 2715' }
     ];
 
     const SHIPMENT_COLUMNS = [
@@ -631,6 +640,7 @@
       unmatchedProducts: {},
       shipmentRows: [],
       shipmentAliases: {},
+      centerAddressTable: JSON.parse(JSON.stringify(DEFAULT_CENTER_ADDRESS_TABLE)),
       mailSettings: JSON.parse(JSON.stringify(DEFAULT_MAIL_SETTINGS)),
       mailHistory: [],
       adminPassword: 'pupping7299',
@@ -675,6 +685,7 @@
       isAdmin: hasSavedAdminSession,
       searchQuery: '',
       shipmentDateFilter: 'ALL',
+      showAddressSheetPanel: false,
       simDeltaPct: 20
     };
 
@@ -868,6 +879,9 @@
       if (data.shipmentAliases) {
         appState.shipmentAliases = { ...appState.shipmentAliases, ...data.shipmentAliases };
       }
+      if (Array.isArray(data.centerAddressTable) && data.centerAddressTable.length > 0) {
+        appState.centerAddressTable = data.centerAddressTable;
+      }
       if (data.mailSettings) {
         const savedGasUrl = String(data.mailSettings.gasUrl || '').trim();
         appState.mailSettings = {
@@ -913,6 +927,7 @@
       try {
         const settingsPayload = JSON.parse(JSON.stringify({
           shipmentAliases: appState.shipmentAliases,
+          centerAddressTable: appState.centerAddressTable,
           mailSettings: appState.mailSettings,
           mailHistory: (appState.mailHistory || []).slice(0, 50),
           adminPassword: appState.adminPassword || 'pupping7299',
@@ -1122,38 +1137,72 @@
       return '';
     }
 
-    function lookupCenterInfo(rawText) {
-      const cleaned = normText(rawText);
-      if (!cleaned) return null;
-      for (const c of COUPANG_CENTERS) {
-        if (c.keys.some(k => cleaned.includes(normText(k)))) return c;
-      }
-      return null;
+    function normalizeCenterKey(rawText) {
+      return normText(rawText).replace(/^쿠팡/, '').replace(/(물류)?센터$/, '');
     }
 
     function toShortCenterName(rawText) {
-      const cInfo = lookupCenterInfo(rawText);
-      if (cInfo && cInfo.shortName) return cInfo.shortName;
       return String(rawText || '')
         .replace(/^쿠팡\s*/i, '')
         .replace(/(물류)?센터$/i, '')
+        .replace(/\s+/g, '')
         .trim();
     }
 
-    function isValidKoreanCenterAddress(val) {
-      const s = String(val || '').trim();
-      if (s.length < 8) return false;
-      const blocked = ['입고예정일시', '입고예정일', '물류센터', '회송담당자', '발주번호', '발주일시', '사업자번호', '거래처명', '대표자', '전화번호', '연락처', '주소'];
-      if (blocked.some(b => normText(s).includes(normText(b)))) return false;
-      return /(특별시|광역시|특별자치|경기도|강원|충청|충북|충남|전라|전북|전남|경상|경북|경남|제주|시\s|군\s|구\s|로\s*\d|길\s*\d)/.test(s);
+    // 발주서에서 추출한 [물류센터] 값을 [주소] 시트 A열과 대조하여 B열(전화번호), C열(주소) 반환
+    function lookupCenterFromAddressSheet(rawCenter) {
+      const rawNorm = normText(rawCenter);
+      const coreNorm = normalizeCenterKey(rawCenter);
+      if (!rawNorm && !coreNorm) return null;
+
+      const table = Array.isArray(appState.centerAddressTable) ? appState.centerAddressTable : [];
+
+      for (const entry of table) {
+        const aNorm = normText(entry.center);
+        if (aNorm && aNorm === rawNorm) {
+          return { center: entry.center, phone: String(entry.phone || '').trim(), addr: String(entry.addr || '').trim() };
+        }
+      }
+
+      for (const entry of table) {
+        const aCore = normalizeCenterKey(entry.center);
+        if (aCore && coreNorm && aCore === coreNorm) {
+          return { center: entry.center, phone: String(entry.phone || '').trim(), addr: String(entry.addr || '').trim() };
+        }
+      }
+
+      for (const entry of table) {
+        const tokens = String(entry.center || '').split(/[,/·\n]+/).map(t => normalizeCenterKey(t)).filter(Boolean);
+        if (coreNorm && tokens.includes(coreNorm)) {
+          return { center: toShortCenterName(rawCenter) || entry.center, phone: String(entry.phone || '').trim(), addr: String(entry.addr || '').trim() };
+        }
+      }
+
+      return null;
     }
 
-    function isValidCenterPhone(val) {
-      const s = String(val || '').trim();
-      const digits = s.replace(/\D/g, '');
-      if (digits.length < 8 || digits.length > 12) return false;
-      if (digits === '15779887') return false; // 공급사(제이월드산업) 대표번호 제외
-      return /^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(s);
+    function parseAddressSheetFromWorkbook(wb) {
+      if (!wb || !Array.isArray(wb.SheetNames)) return null;
+      const addrSheetName = wb.SheetNames.find(s => s.trim() === '주소')
+        || wb.SheetNames.find(s => s.trim().includes('주소'));
+      if (!addrSheetName) return null;
+
+      const ws = wb.Sheets[addrSheetName];
+      if (!ws || !ws['!ref']) return null;
+      const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
+      const headerLabels = new Set(['센터', '물류센터', '센터명', '성명', '거래처', '입고센터', '납품처']);
+      const parsed = [];
+
+      for (const row of aoa) {
+        const colA = String(row?.[0] ?? '').trim();
+        const colB = String(row?.[1] ?? '').trim();
+        const colC = String(row?.[2] ?? '').trim();
+        if (!colA) continue;
+        if (headerLabels.has(normText(colA))) continue;
+        if (!colB && !colC) continue;
+        parsed.push({ center: colA, phone: colB, addr: colC });
+      }
+      return parsed.length > 0 ? parsed : null;
     }
 
     function stripBrandPrefix(str) {
@@ -1250,6 +1299,7 @@
       if (!Array.isArray(appState.shipmentRows) || !appState.shipmentRows.length) return false;
       let changed = false;
       appState.shipmentRows.forEach(r => {
+        const prevCenter = r['성명'];
         const prevPhone = r['전화번호'];
         const prevAddr = r['주소'];
         const prevItem = r['품목명'];
@@ -1264,34 +1314,19 @@
         if (qty > 0) {
           r['품목명'] = formatShipmentProductWithQty(cleanBase, r._rawCode || '', qty, rawOrig);
         }
-        if (r['성명']) {
-          const shortName = toShortCenterName(r['성명']);
-          r['성명'] = shortName;
-          const cInfo = lookupCenterInfo(shortName);
 
-          if (!isValidCenterPhone(r._sourcePhone)) {
-            if (r._sourcePhone) changed = true;
-            r._sourcePhone = '';
-          }
-          if (!isValidKoreanCenterAddress(r._sourceAddr)) {
-            if (r._sourceAddr) changed = true;
-            r._sourceAddr = '';
-          }
+        const rawCenterCandidate = r._rawCenter || r['성명'] || '';
+        if (rawCenterCandidate) {
+          const matched = lookupCenterFromAddressSheet(rawCenterCandidate);
+          const resolvedCenter = matched ? matched.center : toShortCenterName(rawCenterCandidate);
+          r['성명'] = resolvedCenter;
+          r['전화번호'] = matched ? matched.phone : '';
+          r['주소'] = matched ? matched.addr : '';
 
-          if (r._sourcePhone) {
-            r['전화번호'] = r._sourcePhone;
-          } else if (cInfo) {
-            r['전화번호'] = cInfo.phone;
-          } else if (!isValidCenterPhone(r['전화번호'])) {
-            r['전화번호'] = '';
-          }
-
-          if (r._sourceAddr) {
-            r['주소'] = r._sourceAddr;
-          } else if (cInfo) {
-            r['주소'] = cInfo.addr;
-          } else if (!isValidKoreanCenterAddress(r['주소'])) {
-            r['주소'] = '';
+          const updatedMergeKey = getMergeKey(resolvedCenter, r._dueDate || r['입고예정일'] || '', r._rawCode || '', cleanBase);
+          if (updatedMergeKey && r._mergeKey !== updatedMergeKey) {
+            r._mergeKey = updatedMergeKey;
+            changed = true;
           }
         }
         if (r['입고예정일'] && !r._dueDate) r._dueDate = r['입고예정일'];
@@ -1302,7 +1337,7 @@
           }
         });
 
-        if (r['전화번호'] !== prevPhone || r['주소'] !== prevAddr || r['품목명'] !== prevItem) {
+        if (r['성명'] !== prevCenter || r['전화번호'] !== prevPhone || r['주소'] !== prevAddr || r['품목명'] !== prevItem) {
           changed = true;
         }
       });
@@ -1349,7 +1384,6 @@
 
     function extractPoPurchaseAmount(row) {
       const keys = Object.keys(row || {});
-      // 1순위: '발주금액' 그룹 하위의 '매입가' 열 값을 그대로 사용 (단가 × 수량 계산 안 함)
       const poPurchaseKey = keys.find(k => {
         const nk = normText(k);
         if (nk.includes('입고금액') || nk.includes('입고매입') || nk.includes('단가') || nk.includes('부가세') || nk.includes('총발주')) return false;
@@ -1360,22 +1394,25 @@
         return parseNumber(row[poPurchaseKey]);
       }
 
-      // 2순위: 단일 헤더 양식에서 '매입금액' 또는 '매입가' 열 (입고금액·단가 제외)
       const directPurchaseKey = keys.find(k => {
         const nk = normText(k);
         if (nk.includes('입고금액') || nk.includes('입고매입') || nk.includes('단가') || nk.includes('부가세') || nk.includes('총발주') || nk.includes('총입고')) return false;
         return nk === '매입가' || nk === '매입금액' || nk.startsWith('매입가(') || nk.startsWith('매입금액(');
       });
-      if (directPurchaseKey) {
-        return parseNumber(row[directPurchaseKey]);
-      }
-
-      // 3순위: 매입가 열이 없는 경우 발주금액_공급가 / 공급가액
       const supplyKey = keys.find(k => {
         const nk = normText(k);
         if (nk.includes('입고금액') || nk.includes('단가')) return false;
         return nk.includes('공급가') || nk.includes('납품금액') || nk.includes('입고예정금액');
       });
+      if (directPurchaseKey) {
+        const directVal = parseNumber(row[directPurchaseKey]);
+        if (supplyKey) {
+          const supplyVal = parseNumber(row[supplyKey]);
+          if (supplyVal > directVal) return supplyVal;
+        }
+        return directVal;
+      }
+
       if (supplyKey) {
         return parseNumber(row[supplyKey]);
       }
@@ -1562,18 +1599,11 @@
       let metaDueDate = '';
       let metaOrderDate = '';
       let metaCenter = '';
-      let metaCenterAddr = '';
-      let metaCenterPhone = '';
       const metaFileDate = extractDateFromFileName(fileName);
 
-      // '1. 거래처정보'(공급사 제이월드산업 주소·전화번호 1577-9887)는 제외하고 '2. 발주정보' 이후만 센터 주소/전화번호로 파싱
-      let inPoInfoSection = false;
+      // 상단 발주정보에서 발주번호·입고예정일·발주일·물류센터만 추출 (주소/전화번호는 [주소] 시트 A·B·C열 대조로만 입력)
       for (let r = 0; r < headerRowIdx; r++) {
         const row = grid[r] || [];
-        const rowJoined = row.map(v => normText(v)).join(' ');
-        if (rowJoined.includes('발주정보') || rowJoined.includes('발주번호') || rowJoined.includes('물류센터') || rowJoined.includes('입고예정일')) {
-          inPoInfoSection = true;
-        }
         const isHorizontalHeaderBand = ['물류센터', '주소', '입고예정일시', '발주일시', '회송담당자']
           .filter(k => row.some(cell => normText(cell) === k)).length >= 2;
 
@@ -1614,12 +1644,6 @@
               return nv.length >= 2 && !['주소', '입고예정일시', '물류센터', '회송담당자'].includes(nv);
             }, isHorizontalHeaderBand)).trim();
             if (v) metaCenter = v;
-          } else if (inPoInfoSection && (label === '주소' || label.includes('센터주소') || label.includes('납품처주소')) && !metaCenterAddr) {
-            const v = String(findNeighborVal(val => isValidKoreanCenterAddress(val), isHorizontalHeaderBand)).trim();
-            if (v) metaCenterAddr = v;
-          } else if (inPoInfoSection && (label.includes('전화번호') || label.includes('연락처')) && !metaCenterPhone) {
-            const v = String(findNeighborVal(val => isValidCenterPhone(val), isHorizontalHeaderBand)).trim();
-            if (v) metaCenterPhone = v;
           }
         }
       }
@@ -1663,9 +1687,7 @@
         const obj = {
           _metaFileDate: metaFileDate,
           _metaDueDate: metaDueDate,
-          _metaOrderDate: metaOrderDate,
-          _metaCenterAddr: metaCenterAddr,
-          _metaCenterPhone: metaCenterPhone
+          _metaOrderDate: metaOrderDate
         };
 
         colKeys.forEach((key, cIdx) => {
@@ -1990,7 +2012,37 @@
         const fileArr = Array.from(files || []);
         if (!fileArr.length) return;
 
+        const poFilesToProcess = [];
+        let importedAddressCount = 0;
+
         for (const f of fileArr) {
+          const lower = String(f.name || '').toLowerCase();
+          if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) {
+            try {
+              const buf = await f.arrayBuffer();
+              const wb = XLSX.read(buf, { type: 'array', cellDates: false });
+              const addrRows = parseAddressSheetFromWorkbook(wb);
+              if (addrRows && addrRows.length > 0) {
+                appState.centerAddressTable = addrRows;
+                importedAddressCount = addrRows.length;
+                refreshShipmentRowsFormat();
+                await saveSettingsState(`[주소] 시트에서 ${addrRows.length}개 물류센터(A·B·C열)가 반영되어 영구 저장되었습니다.`);
+                await saveCloudState(null, true);
+                renderApp();
+                continue;
+              }
+            } catch (err) {
+              console.error('Address sheet check error:', err);
+            }
+          }
+          poFilesToProcess.push(f);
+        }
+
+        if (!poFilesToProcess.length) {
+          return;
+        }
+
+        for (const f of poFilesToProcess) {
           try {
             const b64 = await fileToBase64(f);
             const cleanFileName = String(f.name || 'attachment').trim();
@@ -2005,22 +2057,22 @@
           }
         }
 
-        const expandedList = await expandSpreadsheetFiles(fileArr);
+        const expandedList = await expandSpreadsheetFiles(poFilesToProcess);
         const todayStr = new Date().toISOString().slice(0, 10);
         const invalidSubLabels = new Set(['주소', '수량', '단가', '금액', '합계', '총계', '비고']);
         const batchPoMap = new Map();
+        const unmatchedCenters = new Set();
         let skippedZeroAvailCount = 0;
         let mergedDupCount = 0;
         let processedItemCount = 0;
 
         for (const { entryUid, fileName, rows } of expandedList) {
-          const centerFromFile = lookupCenterInfo(fileName)?.name || '';
           const poFromFile = extractPoNumberFromFileName(fileName);
 
           for (const r of rows) {
             const orderDate = normalizeDate(r._metaOrderDate || findCol(r, ['발주일', '발주일시', '일자', '주문일', 'Date'])) || todayStr;
             const dueDate = extractPoDueDate(r) || orderDate;
-            const rawCenter = String(findCol(r, ['물류센터', '입고센터', '센터명', '센터', '성명', '납품처']) || centerFromFile).trim();
+            const rawCenter = String(findCol(r, ['물류센터', '입고센터', '센터명', '센터', '성명', '납품처'])).trim();
             const rawCode = String(findCol(r, ['상품번호', '상품코드', '옵션ID', 'SKUID', 'SKU코드', '노출상품ID', '상품바코드', '바코드', 'SKU'])).trim();
             const rawName = String(findCol(r, ['품목명', '상품명', '상품이름', 'SKU명', 'SKU이름', '등록상품명'])).trim();
             const rawOption = String(findCol(r, ['옵션', '단품명'])).trim();
@@ -2029,9 +2081,12 @@
               continue;
             }
 
-            const cInfo = lookupCenterInfo(rawCenter);
-            const centerShortName = cInfo ? cInfo.shortName : toShortCenterName(rawCenter);
-            const centerFullName = cInfo ? cInfo.name : rawCenter;
+            const matchedCenter = lookupCenterFromAddressSheet(rawCenter);
+            const centerShortName = matchedCenter ? matchedCenter.center : toShortCenterName(rawCenter);
+            if (centerShortName && !matchedCenter) {
+              unmatchedCenters.add(centerShortName);
+            }
+
             const orderNo = String(findCol(r, ['발주번호', '주문번호', 'PO번호', 'PO']) || poFromFile).trim();
             const poInstanceKey = orderNo || entryUid || fileName;
 
@@ -2060,11 +2115,6 @@
             const totalPoAmt = extractPoPurchaseAmount(r);
             const unitPrice = qty > 0 ? Math.round(totalPoAmt / qty) : 0;
 
-            const rawExcelPhone = String(findCol(r, ['물류센터연락처', '입고센터연락처', '센터연락처', '센터전화번호', '전화번호', '연락처']) || r._metaCenterPhone || '').trim();
-            const rawExcelAddr = String(findCol(r, ['물류센터주소', '입고센터주소', '납품처주소', '센터주소', '주소', '배송지']) || r._metaCenterAddr || '').trim();
-            const validExcelPhone = isValidCenterPhone(rawExcelPhone) ? rawExcelPhone : '';
-            const validExcelAddr = isValidKoreanCenterAddress(rawExcelAddr) ? rawExcelAddr : '';
-
             const mKey = getMergeKey(centerShortName, dueDate, rawCode, baseName) || `${poInstanceKey}_${processedItemCount}`;
             const batchKey = `${mKey}::${poInstanceKey}`;
 
@@ -2078,12 +2128,10 @@
                 orderNo,
                 orderDate,
                 dueDate,
+                rawCenter,
                 centerShortName,
-                centerFullName,
-                sourcePhone: validExcelPhone,
-                sourceAddr: validExcelAddr,
-                phone: validExcelPhone || (cInfo ? cInfo.phone : ''),
-                address: validExcelAddr || (cInfo ? cInfo.addr : ''),
+                phone: matchedCenter ? matchedCenter.phone : '',
+                address: matchedCenter ? matchedCenter.addr : '',
                 rawCode,
                 rawName,
                 rawOption,
@@ -2131,7 +2179,7 @@
               brandGuess: guessBrand('', entry.rawName || entry.baseName, entry.rawOption, entry.rawCode),
               autoRegister: true
             }) || 'pupping';
-            const poKey = `${entry.orderNo || 'SHIP'}_${entry.centerFullName || entry.centerShortName || 'ALL'}_${effectiveCode}_${entry.dueDate}`;
+            const poKey = `${entry.orderNo || 'SHIP'}_${entry.centerShortName || 'ALL'}_${effectiveCode}_${entry.dueDate}`;
             const otherBrand = targetBrand === 'pupping' ? 'alzip' : 'pupping';
             delete appState.brands[otherBrand].poRecords[poKey];
             appState.brands[targetBrand].poRecords[poKey] = {
@@ -2139,7 +2187,7 @@
               orderDate: entry.orderDate,
               dueDate: entry.dueDate,
               receiveDate: entry.dueDate,
-              center: entry.centerFullName || entry.centerShortName,
+              center: entry.centerShortName,
               code: effectiveCode,
               orderQty: entry.qty,
               receiveQty: entry.qty,
@@ -2155,12 +2203,11 @@
           const rowObj = {
             _mergeKey: mKey,
             _dueDate: entry.dueDate,
+            _rawCenter: entry.rawCenter || entry.centerShortName,
             _baseName: entry.baseName,
             _rawName: entry.rawName,
             _rawCode: entry.rawCode,
             _qty: entry.qty,
-            _sourcePhone: entry.sourcePhone || '',
-            _sourceAddr: entry.sourceAddr || '',
             '거래처': '쿠팡',
             '성명': entry.centerShortName,
             '전화번호': entry.phone,
@@ -2191,9 +2238,13 @@
 
         syncAvailableMonth();
         const summaryMsg = `발주 ${mergedByKey.size}건 반영 완료` +
+          (importedAddressCount > 0 ? ` · [주소] 시트 ${importedAddressCount}개 갱신` : '') +
           (skippedZeroAvailCount > 0 ? ` · 납품가능 0건 ${skippedZeroAvailCount}행 생략` : '') +
           (mergedDupCount > 0 ? ` · 동일상품 ${mergedDupCount}건 합산` : '');
         await saveCloudState(summaryMsg);
+        if (unmatchedCenters.size > 0) {
+          showToast(`[주소] 시트 A열에 없는 센터가 있습니다: ${Array.from(unmatchedCenters).join(', ')}`, 'error');
+        }
         renderApp();
 
         if (appState.mailSettings.autoSendOnUpload && appState.mailSettings.gasUrl) {
@@ -2206,227 +2257,182 @@
     }
     window.processShipmentFiles = processShipmentFiles;
 
+    // =========================================================================
+    // 6. SHIPMENT WORKBOOK BUILDER, DOWNLOAD & AUTO-MAIL
+    // =========================================================================
     function getFilteredShipmentRows() {
-      const rows = appState.shipmentRows || [];
-      if (!ui.shipmentDateFilter || ui.shipmentDateFilter === 'ALL') return rows;
-      return rows.filter(r => (r._dueDate || r['입고예정일'] || '') === ui.shipmentDateFilter);
+      const all = appState.shipmentRows || [];
+      if (!ui.shipmentDateFilter || ui.shipmentDateFilter === 'ALL') return all;
+      return all.filter(r => (r._dueDate || r['입고예정일']) === ui.shipmentDateFilter);
     }
 
-    function buildStyledShipmentWorkbook() {
+    function buildShipmentWorkbook() {
       const rows = getFilteredShipmentRows();
-      const wsData = [SHIPMENT_COLUMNS];
+      const wb = XLSX.utils.book_new();
 
-      rows.forEach(r => {
-        wsData.push(SHIPMENT_COLUMNS.map(col => {
-          if (col === '박스수량' || col === '기본운임' || col === '금액' || col === '수량') {
-            const rawVal = r[col];
-            return (rawVal !== '' && rawVal !== null && rawVal !== undefined) ? parseNumber(rawVal) : '';
-          }
-          return String(r[col] ?? '');
-        }));
+      const sheetData = [
+        SHIPMENT_COLUMNS,
+        ...rows.map(r => SHIPMENT_COLUMNS.map(col => (FILLED_SHIPMENT_COLUMNS.has(col) ? (r[col] ?? '') : '')))
+      ];
+      const ws = XLSX.utils.aoa_to_sheet(sheetData);
+
+      ws['!cols'] = SHIPMENT_COLUMNS.map(col => {
+        if (col === '주소' || col === '보내는분주소') return { wch: 46 };
+        if (col === '품목명') return { wch: 32 };
+        if (col === '전화번호' || col === '보내는분전화번호') return { wch: 16 };
+        if (col === '거래처' || col === '성명' || col === '택배사') return { wch: 13 };
+        return { wch: 12 };
       });
 
-      const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.aoa_to_sheet(wsData);
-
-      const thinBlack = { style: 'thin', color: { rgb: '000000' } };
-      const thinGray = { style: 'thin', color: { rgb: 'D9D9D9' } };
-      const numericCols = new Set(['박스수량', '기본운임', '금액', '수량']);
-
-      for (let rIdx = 0; rIdx < wsData.length; rIdx++) {
-        for (let cIdx = 0; cIdx < SHIPMENT_COLUMNS.length; cIdx++) {
-          const cellRef = XLSX.utils.encode_cell({ r: rIdx, c: cIdx });
-          if (!ws[cellRef]) continue;
-          const colName = SHIPMENT_COLUMNS[cIdx];
-
-          if (rIdx === 0) {
-            const isRequiredRed = REQUIRED_RED_HEADERS.has(colName);
-            ws[cellRef].s = {
-              font: {
-                name: '맑은 고딕',
-                sz: 10,
-                bold: true,
-                color: { rgb: isRequiredRed ? 'FF0000' : '000000' }
-              },
-              fill: {
-                patternType: 'solid',
-                fgColor: { rgb: 'CCFFFF' }
-              },
-              alignment: {
-                horizontal: 'center',
-                vertical: 'center',
-                wrapText: false
-              },
+      const range = XLSX.utils.decode_range(ws['!ref'] || 'A1:S1');
+      for (let r = range.s.r; r <= range.e.r; r++) {
+        for (let c = range.s.c; c <= range.e.c; c++) {
+          const addr = XLSX.utils.encode_cell({ r, c });
+          if (!ws[addr]) ws[addr] = { t: 's', v: '' };
+          if (r === 0) {
+            const colName = SHIPMENT_COLUMNS[c];
+            const isRed = REQUIRED_RED_HEADERS.has(colName);
+            ws[addr].s = {
+              font: { name: '맑은 고딕', sz: 10, bold: true, color: { rgb: isRed ? 'FF0000' : '0F172A' } },
+              fill: { fgColor: { rgb: 'CCFFFF' } },
+              alignment: { horizontal: 'center', vertical: 'center' },
               border: {
-                top: thinBlack,
-                bottom: thinBlack,
-                left: thinBlack,
-                right: thinBlack
+                top: { style: 'thin', color: { rgb: '94A3B8' } },
+                bottom: { style: 'thin', color: { rgb: '94A3B8' } },
+                left: { style: 'thin', color: { rgb: '94A3B8' } },
+                right: { style: 'thin', color: { rgb: '94A3B8' } }
               }
             };
           } else {
-            const isNum = numericCols.has(colName);
-            ws[cellRef].s = {
-              font: {
-                name: '맑은 고딕',
-                sz: 10,
-                bold: false,
-                color: { rgb: '000000' }
-              },
-              fill: {
-                patternType: 'solid',
-                fgColor: { rgb: 'FFFFFF' }
-              },
-              alignment: {
-                horizontal: isNum ? 'right' : (colName === '거래처' || colName === '택배사' || colName === '운임구분' ? 'center' : 'left'),
-                vertical: 'center',
-                wrapText: false
-              },
+            ws[addr].s = {
+              font: { name: '맑은 고딕', sz: 10, color: { rgb: '0F172A' } },
+              alignment: { vertical: 'center' },
               border: {
-                top: thinGray,
-                bottom: thinGray,
-                left: thinGray,
-                right: thinGray
+                top: { style: 'thin', color: { rgb: 'E2E8F0' } },
+                bottom: { style: 'thin', color: { rgb: 'E2E8F0' } },
+                left: { style: 'thin', color: { rgb: 'E2E8F0' } },
+                right: { style: 'thin', color: { rgb: 'E2E8F0' } }
               }
             };
-            if (isNum && wsData[rIdx][cIdx] !== '') {
-              ws[cellRef].z = '#,##0';
-            }
           }
         }
       }
-
-      ws['!rows'] = wsData.map((_, idx) => ({ hpt: idx === 0 ? 24 : 20 }));
-      ws['!cols'] = [
-        { wch: 10 }, { wch: 18 }, { wch: 15 }, { wch: 42 }, { wch: 11 },
-        { wch: 15 }, { wch: 15 }, { wch: 36 }, { wch: 10 }, { wch: 10 },
-        { wch: 11 }, { wch: 10 }, { wch: 22 }, { wch: 24 }, { wch: 15 },
-        { wch: 34 }, { wch: 9 },  { wch: 22 }, { wch: 14 }
-      ];
 
       const dueDates = Array.from(new Set(rows.map(r => r._dueDate || r['입고예정일']).filter(Boolean))).sort();
       const compactDate = (dueDates[0] || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
       const fileName = `발주양식_${compactDate} 입고.xlsx`;
 
       XLSX.utils.book_append_sheet(wb, ws, '발주서');
+
+      // [주소] 시트(A열: 물류센터, B열: 전화번호, C열: 주소)도 함께 시트로 포함
+      const addrSheetData = [
+        ['물류센터', '전화번호', '주소'],
+        ...(appState.centerAddressTable || []).map(c => [c.center || '', c.phone || '', c.addr || ''])
+      ];
+      const wsAddr = XLSX.utils.aoa_to_sheet(addrSheetData);
+      wsAddr['!cols'] = [{ wch: 16 }, { wch: 18 }, { wch: 48 }];
+      XLSX.utils.book_append_sheet(wb, wsAddr, '주소');
+
       return { wb, fileName, dueDates, rows };
     }
 
     window.downloadShipmentExcel = function () {
       const rows = getFilteredShipmentRows();
       if (!rows.length) {
-        showToast('다운로드할 쉽먼트 발주 데이터가 없습니다.', 'error');
+        showToast('다운로드할 쉽먼트 발주 내역이 없습니다.', 'error');
         return;
       }
-      const { wb, fileName } = buildStyledShipmentWorkbook();
+      const { wb, fileName } = buildShipmentWorkbook();
       XLSX.writeFile(wb, fileName);
-      showToast(`${fileName} 다운로드 완료`, 'success');
+      showToast(`'${fileName}' 파일이 다운로드되었습니다.`, 'success');
     };
 
-    function resolveRecipients(rawInput) {
-      const tokens = String(rawInput || '').split(/[,;\n]+/).map(t => t.trim()).filter(Boolean);
+    function resolveRecipients(rawStr) {
+      if (!rawStr) return [];
       const book = appState.mailSettings.addressBook || [];
-      const emails = [];
-      const missingNames = [];
-
-      for (const token of tokens) {
-        if (token.includes('@')) {
-          emails.push(token);
-        } else {
+      return String(rawStr)
+        .split(/[,;\n]+/)
+        .map(token => token.trim())
+        .filter(Boolean)
+        .map(token => {
+          if (token.includes('@')) return token;
           const found = book.find(entry => normText(entry.name) === normText(token));
-          if (found && found.email && found.email.includes('@')) {
-            emails.push(found.email.trim());
-          } else {
-            missingNames.push(token);
-          }
-        }
-      }
-      return {
-        emails: Array.from(new Set(emails)),
-        missingNames: Array.from(new Set(missingNames))
-      };
+          return found && found.email ? found.email.trim() : '';
+        })
+        .filter(email => email && email.includes('@'));
     }
 
-    window.sendShipmentAutoMail = async function (isAutoTriggered = false) {
+    window.sendShipmentAutoMail = async function (isAuto = false) {
       const rows = getFilteredShipmentRows();
       if (!rows.length) {
-        showToast('발송할 쉽먼트 발주 데이터가 없습니다.', 'error');
+        if (!isAuto) showToast('발송할 쉽먼트 발주 내역이 없습니다.', 'error');
         return;
       }
-
-      const ms = appState.mailSettings;
-      if (!ms.gasUrl || !ms.gasUrl.startsWith('http')) {
-        showToast('먼저 [자동 메일 설정]에서 Google Apps Script 웹 앱 URL을 저장해 주세요.', 'error');
+      const gasUrl = String(appState.mailSettings.gasUrl || '').trim();
+      if (!gasUrl) {
+        showToast('먼저 [자동 메일 설정]에서 Google Apps Script URL을 저장해 주세요.', 'error');
         openMailModal();
         return;
       }
 
-      const toRes = resolveRecipients(ms.to);
-      const ccRes = resolveRecipients(ms.cc);
-
-      if (toRes.missingNames.length > 0) {
-        showToast(`주소록에 이메일이 없는 이름이 있습니다: ${toRes.missingNames.join(', ')}`, 'error');
+      const toEmails = resolveRecipients(appState.mailSettings.to);
+      const ccEmails = resolveRecipients(appState.mailSettings.cc);
+      if (!toEmails.length) {
+        showToast('유효한 수신자(To) 이메일이 없습니다. 사내 주소록에 이메일을 등록해 주세요.', 'error');
         openMailModal();
         return;
       }
-      if (!toRes.emails.length) {
-        showToast('수신자(To) 이메일을 입력해 주세요.', 'error');
-        openMailModal();
-        return;
-      }
-
-      const { wb, fileName, dueDates } = buildStyledShipmentWorkbook();
-      const dueDateIso = dueDates[0] || new Date().toISOString().slice(0, 10);
-      const dueDateLabel = formatKoreanDateLabel(dueDateIso);
-      const reqDateIso = calcShipmentRequestDate(dueDateIso);
-      const reqDateLabel = formatKoreanDateLabel(reqDateIso);
-      const centers = Array.from(new Set(rows.map(r => r['성명']).filter(Boolean)));
-      const centerSummary = centers.length > 3
-        ? `${centers.slice(0, 3).join(', ')} 외 ${centers.length - 3}곳`
-        : (centers.join(', ') || '쿠팡 물류센터');
-      const totalBoxes = rows.reduce((sum, r) => sum + parseNumber(r._qty || r['박스수량']), 0);
-
-      const applyVars = (tpl) => String(tpl || '')
-        .replace(/\{발주서날짜\}/g, dueDateLabel)
-        .replace(/\{출고요청일\}/g, reqDateLabel)
-        .replace(/\{센터목록\}/g, centerSummary)
-        .replace(/\{총수량\}/g, totalBoxes.toLocaleString('ko-KR'));
-
-      const subject = applyVars(ms.subjectTemplate);
-      const body = applyVars(ms.bodyTemplate);
-
-      const excelBase64 = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
-      const safeExcelName = String(fileName || '발주양식.xlsx').trim();
-      const attachments = [
-        {
-          name: safeExcelName,
-          fileName: safeExcelName,
-          filename: safeExcelName,
-          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-          base64: excelBase64
-        },
-        ...uploadedOriginalFiles.map(f => {
-          const origName = String(f.name || '첨부파일').trim();
-          return {
-            name: origName,
-            fileName: origName,
-            filename: origName,
-            mimeType: getNormalizedMimeType(origName, f.mimeType),
-            base64: f.base64
-          };
-        })
-      ];
-
-      showToast(isAutoTriggered ? '업로드 완료 — 자동 메일 발송 중...' : '메일 자동 발송 중...', 'info');
 
       try {
-        await fetch(ms.gasUrl.trim(), {
+        const { wb, fileName, dueDates } = buildShipmentWorkbook();
+        const xlsxBase64 = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
+
+        const dueLabel = dueDates.length > 0
+          ? dueDates.map(formatKoreanDateLabel).join(', ')
+          : formatKoreanDateLabel(new Date().toISOString().slice(0, 10));
+        const reqDates = Array.from(new Set(dueDates.map(calcShipmentRequestDate).filter(Boolean)));
+        const reqLabel = reqDates.length > 0
+          ? reqDates.map(formatKoreanDateLabel).join(', ')
+          : dueLabel;
+        const centers = Array.from(new Set(rows.map(r => r['성명']).filter(Boolean))).join(', ');
+        const totalQty = rows.reduce((acc, r) => acc + parseNumber(r._qty || r['박스수량']), 0);
+
+        const applyVars = (tpl) => String(tpl || '')
+          .replace(/\{발주서날짜\}/g, dueLabel)
+          .replace(/\{출고요청일\}/g, reqLabel)
+          .replace(/\{센터목록\}/g, centers || '-')
+          .replace(/\{총수량\}/g, String(totalQty));
+
+        const subject = applyVars(appState.mailSettings.subjectTemplate || DEFAULT_MAIL_SETTINGS.subjectTemplate);
+        const body = applyVars(appState.mailSettings.bodyTemplate || DEFAULT_MAIL_SETTINGS.bodyTemplate);
+
+        const attachments = [
+          {
+            name: fileName,
+            fileName: fileName,
+            filename: fileName,
+            mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            base64: xlsxBase64,
+            data: xlsxBase64
+          },
+          ...uploadedOriginalFiles.map(f => ({
+            name: f.name,
+            fileName: f.name,
+            filename: f.name,
+            mimeType: f.mimeType || getNormalizedMimeType(f.name, ''),
+            base64: f.base64,
+            data: f.base64
+          }))
+        ];
+
+        showToast('메일 자동 발송을 요청 중입니다...', 'info');
+        await fetch(gasUrl, {
           method: 'POST',
           mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({
-            to: toRes.emails.join(','),
-            cc: ccRes.emails.join(','),
+            to: toEmails.join(','),
+            cc: ccEmails.join(','),
             subject,
             body,
             attachments
@@ -2434,1280 +2440,92 @@
         });
 
         appState.mailHistory.unshift({
-          id: `mail_${Date.now()}`,
           sentAt: new Date().toLocaleString('ko-KR'),
+          to: toEmails.join(', '),
           subject,
-          to: toRes.emails.join(', '),
-          attachmentCount: attachments.length,
-          status: isAutoTriggered ? '업로드 직후 자동 발송' : '무인 자동 발송 완료'
+          attachmentNames: attachments.map(a => a.name).join(', '),
+          rowCount: rows.length
         });
-
-        await saveSettingsState(`메일 발송 완료! (첨부 ${attachments.length}개: ${fileName} 외)`);
+        await saveSettingsState(`메일 자동 발송 완료 (${toEmails.length}명 · 첨부 ${attachments.length}개)`);
         renderApp();
       } catch (err) {
-        console.error('Mail send error:', err);
-        showToast('메일 발송 요청 중 오류가 발생했습니다. 웹 앱 URL을 확인해 주세요.', 'error');
+        console.error('Auto mail send error:', err);
+        showToast(`메일 발송 중 오류가 발생했습니다: ${err?.message || err}`, 'error');
       }
     };
 
     // =========================================================================
-    // 7. GITHUB ONE-CLICK DEPLOY ENGINE
+    // 7. ADDRESS SHEET & ALIAS MANAGEMENT HANDLERS
     // =========================================================================
-    function utf8ToBase64(str) {
-      const bytes = new TextEncoder().encode(str);
-      let binary = '';
-      const chunk = 0x8000;
-      for (let i = 0; i < bytes.length; i += chunk) {
-        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-      }
-      return btoa(binary);
-    }
-
-    window.parseGithubRepoUrl = function (url) {
-      const m = String(url || '').trim().match(/github\.com\/([^/\s]+)\/([^/\s#?]+)/i);
-      if (m) {
-        document.getElementById('gh-owner').value = m[1];
-        document.getElementById('gh-repo').value = m[2].replace(/\.git$/i, '');
-      }
+    window.toggleAddressSheetPanel = function () {
+      ui.showAddressSheetPanel = !ui.showAddressSheetPanel;
+      renderApp();
     };
 
-    window.saveAndVerifyGithub = async function () {
-      const owner = document.getElementById('gh-owner').value.trim();
-      const repo = document.getElementById('gh-repo').value.trim();
-      const path = document.getElementById('gh-path').value.trim() || 'index.html';
-      const branch = document.getElementById('gh-branch').value.trim() || 'main';
-      const token = document.getElementById('gh-token').value.trim();
-
-      if (!owner || !repo || !token) {
-        showToast('GitHub 아이디, 저장소 이름, Token을 모두 입력해 주세요.', 'error');
-        return;
-      }
-
-      try {
-        const res = await fetch(`https://api.github.com/repos/${owner}/${repo}`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: 'application/vnd.github+json'
-          }
-        });
-        if (!res.ok) {
-          showToast(`GitHub 연결 실패 (HTTP ${res.status}): 토큰 권한(Contents: Read and write)을 확인해 주세요.`, 'error');
-          return;
-        }
-        appState.githubConfig = { owner, repo, path, branch, token };
-        await saveSettingsState('GitHub 저장소 연결 확인 및 클라우드 영구 저장 완료!');
-        updateGithubStatusBadge();
-      } catch (err) {
-        showToast('GitHub API 연결 중 네트워크 오류가 발생했습니다.', 'error');
-      }
-    };
-
-    window.loadHtmlFileForDeploy = async function (event) {
-      const file = event.target.files?.[0];
+    window.importAddressSheetFile = async function (files) {
+      const file = files?.[0];
       if (!file) return;
-      const text = await file.text();
-      document.getElementById('gh-html-source').value = text;
-      showToast(`${file.name} 로드 완료 (${text.length.toLocaleString()}자)`, 'success');
-    };
-
-    window.deployToGithub = async function () {
-      const cfg = appState.githubConfig;
-      const owner = document.getElementById('gh-owner').value.trim() || cfg.owner;
-      const repo = document.getElementById('gh-repo').value.trim() || cfg.repo;
-      const path = document.getElementById('gh-path').value.trim() || cfg.path || 'index.html';
-      const branch = document.getElementById('gh-branch').value.trim() || cfg.branch || 'main';
-      const token = document.getElementById('gh-token').value.trim() || cfg.token;
-      const htmlContent = document.getElementById('gh-html-source').value.trim();
-
-      if (!owner || !repo || !token) {
-        showToast('먼저 1단계에서 GitHub 저장소와 Token을 연결해 주세요.', 'error');
-        return;
-      }
-      if (!htmlContent || !htmlContent.includes('<html')) {
-        showToast('2단계 입력란에 <!DOCTYPE html>로 시작하는 전체 HTML 코드를 붙여넣어 주세요.', 'error');
-        return;
-      }
-
-      const btn = document.getElementById('btn-gh-deploy');
-      if (btn) btn.disabled = true;
-      showToast('GitHub에 index.html 자동 배포 중...', 'info');
-
       try {
-        const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents/${path}`;
-        let sha = undefined;
-        const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, {
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: 'application/vnd.github+json'
-          }
-        });
-        if (getRes.ok) {
-          const existing = await getRes.json();
-          sha = existing.sha;
-        }
-
-        const putRes = await fetch(apiUrl, {
-          method: 'PUT',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            Accept: 'application/vnd.github+json',
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            message: `Update ${path} via Pupping Ops Dashboard (${new Date().toLocaleString('ko-KR')})`,
-            content: utf8ToBase64(htmlContent),
-            branch,
-            ...(sha ? { sha } : {})
-          })
-        });
-
-        if (!putRes.ok) {
-          const errData = await putRes.json().catch(() => ({}));
-          showToast(`배포 실패: ${errData.message || putRes.status}`, 'error');
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array', cellDates: false });
+        const addrRows = parseAddressSheetFromWorkbook(wb);
+        if (!addrRows || !addrRows.length) {
+          showToast('선택한 파일에서 [주소] 시트(A열: 센터, B열: 전화번호, C열: 주소)를 찾지 못했습니다.', 'error');
           return;
         }
-
-        appState.githubConfig = { owner, repo, path, branch, token };
-        await saveSettingsState(null, true);
-        await saveCloudState('GitHub Pages 배포 완료! 약 30초 후 웹사이트에 자동 반영됩니다.');
-        closeModal('modal-github');
-      } catch (err) {
-        console.error('GitHub deploy error:', err);
-        showToast('GitHub 배포 중 오류가 발생했습니다.', 'error');
-      } finally {
-        if (btn) btn.disabled = false;
-      }
-    };
-
-    function updateGithubStatusBadge() {
-      const badge = document.getElementById('gh-status-badge');
-      if (!badge) return;
-      if (appState.githubConfig?.token) {
-        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800';
-        badge.textContent = '연결 완료 (자동 배포 가능)';
-      } else {
-        badge.className = 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800';
-        badge.textContent = '초기 설정 필요';
-      }
-    }
-
-    // =========================================================================
-    // 8. SIDEBAR & BRAND SWITCHING HANDLERS
-    // =========================================================================
-    window.switchBrand = function (brand) {
-      ui.brand = brand;
-      const bPup = document.getElementById('btn-brand-pupping');
-      const bAlz = document.getElementById('btn-brand-alzip');
-      const dotPup = document.getElementById('dot-brand-pupping');
-      const dotAlz = document.getElementById('dot-brand-alzip');
-      const avatar = document.getElementById('sidebar-brand-avatar');
-      const bName = document.getElementById('sidebar-brand-name');
-
-      if (brand === 'pupping') {
-        bPup.className = 'inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-extrabold transition-all bg-blue-600 text-white shadow-xs';
-        dotPup.className = 'w-1.5 h-1.5 rounded-full bg-white';
-        bAlz.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all text-slate-600 hover:text-slate-900';
-        dotAlz.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
-        if (avatar) {
-          avatar.textContent = '퍼';
-          avatar.className = 'w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-extrabold text-sm shrink-0 shadow-xs';
-        }
-        if (bName) bName.textContent = '퍼핑';
-      } else {
-        bAlz.className = 'inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-extrabold transition-all bg-emerald-600 text-white shadow-xs';
-        dotAlz.className = 'w-1.5 h-1.5 rounded-full bg-white';
-        bPup.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all text-slate-600 hover:text-slate-900';
-        dotPup.className = 'w-1.5 h-1.5 rounded-full bg-blue-600';
-        if (avatar) {
-          avatar.textContent = '알';
-          avatar.className = 'w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center font-extrabold text-sm shrink-0 shadow-xs';
-        }
-        if (bName) bName.textContent = '알집';
-      }
-      syncAvailableMonth();
-      renderApp();
-    };
-
-    window.switchRoute = function (route) {
-      ui.route = route;
-      document.querySelectorAll('.side-nav-btn').forEach(btn => {
-        const r = btn.getAttribute('data-route');
-        const isPrimaryTop = ['calendar', 'promotion', 'rebate', 'annual_ad'].includes(r);
-        if (r === route) {
-          btn.className = isPrimaryTop
-            ? 'side-nav-btn w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl font-bold bg-blue-50 text-blue-600'
-            : 'side-nav-btn w-full flex items-center justify-between text-left px-3 py-1.5 rounded-lg font-bold bg-blue-50 text-blue-600';
-        } else {
-          btn.className = isPrimaryTop
-            ? 'side-nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-xl font-semibold text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-            : 'side-nav-btn w-full flex items-center justify-between text-left px-3 py-1.5 rounded-lg font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900';
-        }
-      });
-      renderApp();
-    };
-
-    window.toggleSidebarGroup = function (grpId) {
-      const grp = document.getElementById(grpId);
-      const chev = document.getElementById(`chev-${grpId}`);
-      if (!grp) return;
-      grp.classList.toggle('hidden');
-      if (chev) chev.classList.toggle('rotate-180');
-    };
-
-    window.setSelectMonth = function (ym) {
-      ui.month = ym;
-      renderApp();
-    };
-
-    window.setAdScope = function (scope) {
-      ui.adScope = scope;
-      renderApp();
-    };
-
-    window.setCalendarMode = function (mode) {
-      ui.calendarMode = mode;
-      renderApp();
-    };
-
-    window.setSimDeltaPct = function (val) {
-      ui.simDeltaPct = Number(val);
-      renderApp();
-    };
-
-    window.setSearchQuery = function (val) {
-      ui.searchQuery = val;
-      renderApp();
-    };
-
-    function getAvailableMonthOptions(bData) {
-      const set = new Set([ui.month, new Date().toISOString().slice(0, 7)]);
-      const addDates = (arr, fn) => arr.forEach(item => {
-        const d = fn(item);
-        if (d && d.length >= 7) set.add(d.slice(0, 7));
-      });
-      addDates(Object.values(bData.salesRecords), r => r.date);
-      addDates(Object.values(bData.outboundRecords), r => r.date);
-      addDates(Object.values(bData.adRecords), r => r.date);
-      addDates(Object.values(bData.poRecords), r => r.receiveDate || r.dueDate);
-
-      const baseYear = Number((ui.month || '2026-12').slice(0, 4)) || 2026;
-      for (let m = 1; m <= 12; m++) {
-        set.add(`${baseYear}-${String(m).padStart(2, '0')}`);
-      }
-      return Array.from(set).sort().reverse();
-    }
-
-    function syncAvailableMonth() {
-      const bData = appState.brands[ui.brand];
-      const allDates = [
-        ...Object.values(bData.salesRecords).map(r => r.date),
-        ...Object.values(bData.outboundRecords).map(r => r.date),
-        ...Object.values(bData.adRecords).map(r => r.date),
-        ...Object.values(bData.poRecords).map(r => r.receiveDate || r.dueDate)
-      ].filter(Boolean).sort();
-
-      if (!allDates.length) return;
-      const hasCurrentMonthData = allDates.some(d => d.startsWith(ui.month));
-      if (!hasCurrentMonthData) {
-        ui.month = allDates[allDates.length - 1].slice(0, 7);
-      }
-    }
-
-    window.handleGlobalFileSelect = async function (event) {
-      const files = event.target.files;
-      if (!files || !files.length) return;
-      await processUploadedFiles(files, 'auto', true);
-      event.target.value = '';
-    };
-
-    window.triggerCategoryUpload = function (forcedType) {
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.multiple = true;
-      input.accept = '.xlsx,.xls,.csv,.zip';
-      input.onchange = async (e) => {
-        if (e.target.files && e.target.files.length) {
-          await processUploadedFiles(e.target.files, forcedType, true);
-        }
-      };
-      input.click();
-    };
-
-    window.openModal = function (id) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.classList.remove('hidden');
-      el.classList.add('flex');
-    };
-
-    window.closeModal = function (id) {
-      const el = document.getElementById(id);
-      if (!el) return;
-      el.classList.add('hidden');
-      el.classList.remove('flex');
-    };
-
-    window.openMailModal = async function () {
-      if (!hasLoadedCloud && initFirebasePromise) await initFirebasePromise;
-      const ms = appState.mailSettings;
-      document.getElementById('mail-gas-url').value = ms.gasUrl || '';
-      document.getElementById('mail-auto-send-upload').checked = !!ms.autoSendOnUpload;
-      document.getElementById('mail-to').value = ms.to || '';
-      document.getElementById('mail-cc').value = ms.cc || '';
-      document.getElementById('mail-subject').value = ms.subjectTemplate || DEFAULT_MAIL_SETTINGS.subjectTemplate;
-      document.getElementById('mail-body').value = ms.bodyTemplate || DEFAULT_MAIL_SETTINGS.bodyTemplate;
-      renderAddressBook();
-      updateRecipientPreview();
-      renderMailHistory();
-      openModal('modal-mail');
-    };
-
-    function renderAddressBook() {
-      const container = document.getElementById('address-book-list');
-      if (!container) return;
-      const book = appState.mailSettings.addressBook || [];
-      container.innerHTML = book.map((entry, idx) => `
-        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-slate-200">
-          <div class="flex items-center gap-2 min-w-0 flex-1">
-            <span class="text-xs font-extrabold text-slate-900 shrink-0 w-14 truncate">${escapeHtml(entry.name)}</span>
-            <input
-              type="email"
-              value="${escapeHtml(entry.email || '')}"
-              onchange="updateAddressBookEmail(${idx}, this.value)"
-              placeholder="이메일 입력 (예: ${escapeHtml(entry.name)}@pupping.co.kr)"
-              class="flex-1 min-w-0 px-2 py-1 rounded-lg border border-slate-200 text-[11px] focus:outline-none focus:border-blue-500"
-            />
-          </div>
-          <div class="flex items-center gap-1 shrink-0">
-            <button onclick="appendRecipientToken('mail-to', decodeURIComponent('${encodeURIComponent(entry.name)}'))" class="px-2 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 text-[10px] font-bold">+ 수신</button>
-            <button onclick="appendRecipientToken('mail-cc', decodeURIComponent('${encodeURIComponent(entry.name)}'))" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold">+ 참조</button>
-            <button onclick="removeAddressBookEntry(${idx})" class="p-1 text-slate-400 hover:text-rose-600" title="삭제">×</button>
-          </div>
-        </div>
-      `).join('');
-    }
-
-    window.updateAddressBookEmail = function (idx, email) {
-      if (!appState.mailSettings.addressBook[idx]) return;
-      appState.mailSettings.addressBook[idx].email = email.trim();
-      updateRecipientPreview();
-    };
-
-    window.addAddressBookEntry = function () {
-      const nameEl = document.getElementById('new-contact-name');
-      const emailEl = document.getElementById('new-contact-email');
-      const name = nameEl.value.trim();
-      const email = emailEl.value.trim();
-      if (!name) {
-        showToast('추가할 팀원 이름을 입력해 주세요.', 'error');
-        return;
-      }
-      appState.mailSettings.addressBook.push({ name, email });
-      nameEl.value = '';
-      emailEl.value = '';
-      renderAddressBook();
-      updateRecipientPreview();
-    };
-
-    window.removeAddressBookEntry = function (idx) {
-      appState.mailSettings.addressBook.splice(idx, 1);
-      renderAddressBook();
-      updateRecipientPreview();
-    };
-
-    window.appendRecipientToken = function (inputId, name) {
-      const el = document.getElementById(inputId);
-      if (!el) return;
-      const existing = el.value.split(/[,;]+/).map(s => s.trim()).filter(Boolean);
-      if (!existing.includes(name)) existing.push(name);
-      el.value = existing.join(', ');
-      updateRecipientPreview();
-    };
-
-    window.updateRecipientPreview = function () {
-      const toVal = document.getElementById('mail-to')?.value || '';
-      const ccVal = document.getElementById('mail-cc')?.value || '';
-      const toRes = resolveRecipients(toVal);
-      const ccRes = resolveRecipients(ccVal);
-
-      const toPrev = document.getElementById('mail-to-preview');
-      if (toPrev) {
-        toPrev.innerHTML = [
-          toRes.emails.length ? `<span class="text-emerald-700 font-semibold">발송 주소: ${escapeHtml(toRes.emails.join(', '))}</span>` : '',
-          toRes.missingNames.length ? `<span class="text-rose-600 font-bold ml-2">이메일 미등록: ${escapeHtml(toRes.missingNames.join(', '))}</span>` : ''
-        ].join('');
-      }
-      const ccPrev = document.getElementById('mail-cc-preview');
-      if (ccPrev) {
-        ccPrev.innerHTML = [
-          ccRes.emails.length ? `<span class="text-slate-600 font-semibold">참조 주소: ${escapeHtml(ccRes.emails.join(', '))}</span>` : '',
-          ccRes.missingNames.length ? `<span class="text-rose-600 font-bold ml-2">이메일 미등록: ${escapeHtml(ccRes.missingNames.join(', '))}</span>` : ''
-        ].join('');
-      }
-    };
-
-    function renderMailHistory() {
-      const titleEl = document.getElementById('mail-history-title');
-      const listEl = document.getElementById('mail-history-list');
-      if (!titleEl || !listEl) return;
-      const hist = appState.mailHistory || [];
-      titleEl.textContent = `발송 이력 (${hist.length}건)`;
-      if (!hist.length) {
-        listEl.innerHTML = `<div class="p-4 rounded-xl bg-slate-50 text-center text-xs text-slate-400">아직 자동 발송된 메일 이력이 없습니다.</div>`;
-        return;
-      }
-      listEl.innerHTML = hist.map(item => `
-        <div class="p-3 rounded-xl border border-slate-200 bg-white flex items-center justify-between gap-3">
-          <div class="min-w-0">
-            <div class="text-xs font-bold text-slate-900 truncate">${escapeHtml(item.subject)}</div>
-            <div class="text-[11px] text-slate-500 mt-0.5 truncate">${escapeHtml(item.sentAt)} · 수신: ${escapeHtml(item.to)}</div>
-          </div>
-          <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-[11px] font-bold shrink-0">${escapeHtml(item.status)}</span>
-        </div>
-      `).join('');
-    }
-
-    window.saveMailSettings = async function () {
-      const inputGasUrl = document.getElementById('mail-gas-url').value.trim();
-      appState.mailSettings.gasUrl = inputGasUrl || DEFAULT_GAS_URL;
-      appState.mailSettings.autoSendOnUpload = document.getElementById('mail-auto-send-upload').checked;
-      appState.mailSettings.to = document.getElementById('mail-to').value.trim();
-      appState.mailSettings.cc = document.getElementById('mail-cc').value.trim();
-      appState.mailSettings.subjectTemplate = document.getElementById('mail-subject').value.trim();
-      appState.mailSettings.bodyTemplate = document.getElementById('mail-body').value;
-      await saveSettingsState('자동 메일 및 사내 주소록 설정이 클라우드에 영구 저장되었습니다.');
-      closeModal('modal-mail');
-    };
-
-    window.clearMailHistory = async function () {
-      appState.mailHistory = [];
-      renderMailHistory();
-      await saveSettingsState('발송 이력이 초기화되었습니다.');
-    };
-
-    window.copyAppsScriptCode = function () {
-      const code = `function doPost(e) {
-  try {
-    var data = JSON.parse(e.postData.contents);
-    var blobs = [];
-    if (data.attachments && data.attachments.length) {
-      for (var i = 0; i < data.attachments.length; i++) {
-        var att = data.attachments[i];
-        var attName = att.name || att.fileName || att.filename || ('attachment_' + (i + 1));
-        var bytes = Utilities.base64Decode(att.base64);
-        blobs.push(Utilities.newBlob(bytes, att.mimeType || 'application/octet-stream', attName));
-      }
-    }
-    var options = {
-      name: '퍼핑 이커머스팀 자동발송',
-      attachments: blobs
-    };
-    if (data.cc) options.cc = data.cc;
-    GmailApp.sendEmail(data.to, data.subject, data.body, options);
-    return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
-  } catch (err) {
-    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err) })).setMimeType(ContentService.MimeType.JSON);
-  }
-}`;
-      copyTextToClipboard(code, 'Google Apps Script 코드가 클립보드에 복사되었습니다.');
-    };
-
-    window.openGithubModal = async function () {
-      if (!hasLoadedCloud && initFirebasePromise) await initFirebasePromise;
-      const cfg = appState.githubConfig || {};
-      document.getElementById('gh-owner').value = cfg.owner || 'eclee7299';
-      document.getElementById('gh-repo').value = cfg.repo || 'coupang_Jworld';
-      document.getElementById('gh-path').value = cfg.path || 'index.html';
-      document.getElementById('gh-branch').value = cfg.branch || 'main';
-      document.getElementById('gh-token').value = cfg.token || '';
-      updateGithubStatusBadge();
-      openModal('modal-github');
-    };
-
-    window.openAdminModal = async function () {
-      if (!hasLoadedCloud && initFirebasePromise) await initFirebasePromise;
-      if (!ui.isAdmin) {
-        openLoginModal();
-        return;
-      }
-      document.getElementById('reset-confirm-box').classList.add('hidden');
-      const lbl = document.getElementById('admin-mode-label');
-      if (lbl) lbl.textContent = '현재: 관리자 편집 모드 (클릭 시 로그아웃)';
-      openModal('modal-admin');
-    };
-
-    window.openLoginModal = function () {
-      const pwInput = document.getElementById('admin-login-password');
-      const errEl = document.getElementById('admin-login-error');
-      if (pwInput) pwInput.value = '';
-      if (errEl) errEl.classList.add('hidden');
-      openModal('modal-login');
-      setTimeout(() => pwInput?.focus(), 60);
-    };
-
-    window.submitAdminLogin = async function (event) {
-      if (event) event.preventDefault();
-      if (!hasLoadedCloud && initFirebasePromise) await initFirebasePromise;
-      const pwInput = document.getElementById('admin-login-password');
-      const errEl = document.getElementById('admin-login-error');
-      const entered = String(pwInput?.value || '').trim();
-      const expected = String(appState.adminPassword || 'pupping7299').trim();
-
-      if (!entered || entered !== expected) {
-        if (errEl) errEl.classList.remove('hidden');
-        pwInput?.focus();
-        return;
-      }
-
-      ui.isAdmin = true;
-      setSessionAuthFlag(true);
-      closeModal('modal-login');
-      applyAdminState(true);
-      renderApp();
-      showToast('관리자(이커머스 이은채)로 로그인되었습니다.', 'success');
-    };
-
-    window.toggleAdminMode = function () {
-      if (ui.isAdmin) {
-        ui.isAdmin = false;
-        setSessionAuthFlag(false);
-        applyAdminState(false);
-        closeModal('modal-admin');
+        appState.centerAddressTable = addrRows;
+        refreshShipmentRowsFormat();
+        await saveSettingsState(`[주소] 시트에서 ${addrRows.length}개 물류센터가 등록·영구 저장되었습니다.`);
+        await saveCloudState(null, true);
+        ui.showAddressSheetPanel = true;
         renderApp();
-        showToast('로그아웃되었습니다. (읽기 전용 조회 모드)', 'info');
-      } else {
-        openLoginModal();
-      }
-    };
-
-    window.changeAdminPassword = async function () {
-      const input = document.getElementById('admin-new-password');
-      const nextPw = String(input?.value || '').trim();
-      if (nextPw.length < 4) {
-        showToast('비밀번호는 4자 이상으로 입력해 주세요.', 'error');
-        return;
-      }
-      appState.adminPassword = nextPw;
-      if (input) input.value = '';
-      await saveSettingsState('관리자 비밀번호가 변경되어 클라우드에 영구 저장되었습니다.');
-    };
-
-    window.resetAllPoRecords = async function () {
-      if (!ui.isAdmin) {
-        openLoginModal();
-        return;
-      }
-      appState.brands.pupping.poRecords = {};
-      appState.brands.alzip.poRecords = {};
-      appState.shipmentRows = [];
-      uploadedOriginalFiles = [];
-      ui.shipmentDateFilter = 'ALL';
-      closeModal('modal-admin');
-      await saveCloudState('기존 발주·입고 내역이 모두 초기화되었습니다. 새 발주서를 업로드해 주세요.');
-      renderApp();
-    };
-
-    window.executeBrandReset = async function () {
-      if (!ui.isAdmin) {
-        openLoginModal();
-        return;
-      }
-      appState.brands[ui.brand] = createEmptyBrandState();
-      if (ui.brand === 'pupping') {
-        appState.shipmentRows = [];
-        uploadedOriginalFiles = [];
-      }
-      document.getElementById('reset-confirm-box').classList.add('hidden');
-      closeModal('modal-admin');
-      await saveCloudState(`${ui.brand === 'pupping' ? '퍼핑' : '알집'} 브랜드 데이터가 초기화되었습니다.`);
-      renderApp();
-    };
-
-    function copyTextToClipboard(text, successMsg) {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      ta.style.position = 'fixed';
-      ta.style.opacity = '0';
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand('copy');
-        showToast(successMsg || '클립보드에 복사되었습니다.', 'success');
       } catch (err) {
-        showToast('복사에 실패했습니다.', 'error');
-      } finally {
-        ta.remove();
+        console.error('Import address sheet error:', err);
+        showToast(`[주소] 시트 읽기 오류: ${err?.message || err}`, 'error');
       }
-    }
-
-    window.copyViewLink = function () {
-      const url = new URL(window.location.href);
-      url.searchParams.set('view', '1');
-      copyTextToClipboard(url.toString(), '팀원 공유용 읽기 전용 조회 링크가 복사되었습니다.');
     };
 
-    function applyAdminState(isAdmin) {
-      document.querySelectorAll('.admin-only').forEach(el => {
-        if (isAdmin) el.classList.remove('hidden');
-        else el.classList.add('hidden');
-      });
-      const logoutLabel = document.getElementById('header-logout-label');
-      if (logoutLabel) logoutLabel.textContent = isAdmin ? '로그아웃' : '관리자 로그인';
-
-      const adminPill = document.getElementById('header-admin-pill');
-      if (adminPill) {
-        adminPill.textContent = isAdmin ? '[관리자 : 이커머스 이은채]' : '[읽기 전용 모드]';
-        adminPill.className = isAdmin
-          ? 'hidden lg:inline-flex items-center px-3.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold'
-          : 'hidden lg:inline-flex items-center px-3.5 py-1.5 rounded-xl bg-slate-200 text-slate-700 text-xs font-bold';
-      }
-
-      const roleBadge = document.getElementById('sidebar-role-badge');
-      if (roleBadge) {
-        roleBadge.textContent = isAdmin ? '관리자' : '조회전용';
-        roleBadge.className = isAdmin
-          ? 'px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold shrink-0'
-          : 'px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-bold shrink-0';
-      }
-    }
-
-    // =========================================================================
-    // 9. VIEW RENDERERS (CALENDAR + SIDEBAR ROUTES + SHIPMENT)
-    // =========================================================================
-    function renderProductCell(bData, code) {
-      const p = bData.productCatalog[code];
-      const title = p ? (p.name || p.origName || code) : code;
-      const orig = p?.origName && p.origName !== title ? `<span class="text-[11px] text-slate-400 ml-1.5">${escapeHtml(p.origName)}</span>` : '';
-      return `
-        <div class="font-bold text-slate-900 leading-snug">${escapeHtml(title)}${orig}</div>
-        <div class="text-[10px] font-mono text-slate-400 mt-0.5">${escapeHtml(code)}</div>
-      `;
-    }
-
-    window.openDayDetailModal = function (dateStr) {
-      const bData = appState.brands[ui.brand];
-      const title = document.getElementById('modal-detail-title');
-      const body = document.getElementById('modal-detail-body');
-      if (!title || !body) return;
-      title.textContent = `${formatKoreanDateLabel(dateStr)} 상품별 매출 · 광고 · 입고 상세`;
-
-      const poOnDate = Object.values(bData.poRecords).filter(
-        r => (r.receiveDate || r.dueDate) === dateStr && (r.receiveQty > 0 || r.receiveAmt > 0)
-      );
-      const codes = new Set([
-        ...Object.values(bData.salesRecords).filter(r => r.date === dateStr).map(r => r.code),
-        ...Object.values(bData.outboundRecords).filter(r => r.date === dateStr).map(r => r.code),
-        ...Object.values(bData.adRecords).filter(r => r.date === dateStr && r.code).map(r => r.code),
-        ...poOnDate.map(r => r.code)
-      ]);
-
-      if (!codes.size) {
-        body.innerHTML = `<div class="py-12 text-center text-xs text-slate-400">${dateStr} 일자의 집계 데이터가 없습니다.</div>`;
-      } else {
-        const rows = Array.from(codes).map(code => {
-          const sRec = bData.salesRecords[`${dateStr}_${code}`];
-          const oRec = bData.outboundRecords[`${dateStr}_${code}`];
-          const adArr = Object.values(bData.adRecords).filter(r => r.date === dateStr && r.code === code);
-          const pArr = poOnDate.filter(r => r.code === code);
-          const centers = Array.from(new Set(pArr.map(p => p.center).filter(Boolean))).join(', ');
-          return {
-            code,
-            centers,
-            sales: sRec ? sRec.sales : 0,
-            qty: oRec ? oRec.qty : 0,
-            adSales: adArr.reduce((a, b) => a + (b.convSales || 0), 0),
-            newCust: adArr.reduce((a, b) => a + (b.newCust || 0), 0),
-            inboundQty: pArr.reduce((a, b) => a + (b.receiveQty || b.orderQty || 0), 0),
-            inboundAmt: pArr.reduce((a, b) => a + (b.receiveAmt || b.orderAmt || 0), 0)
-          };
-        }).sort((a, b) => (b.sales + b.inboundAmt) - (a.sales + a.inboundAmt));
-
-        body.innerHTML = `
-          <div class="overflow-x-auto border border-slate-200 rounded-xl">
-            <table class="w-full text-xs">
-              <thead class="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
-                <tr>
-                  <th class="p-3 text-left">상품명</th>
-                  <th class="p-3 text-right">매출</th>
-                  <th class="p-3 text-right">출고수량</th>
-                  <th class="p-3 text-right">광고 발생매출</th>
-                  <th class="p-3 text-right">신규고객</th>
-                  <th class="p-3 text-right">납품가능수량</th>
-                  <th class="p-3 text-right">입고 확정금액</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-slate-100 tabular-nums">
-                ${rows.map(r => `
-                  <tr>
-                    <td class="p-3">
-                      ${renderProductCell(bData, r.code)}
-                      ${r.centers ? `<div class="text-[10px] text-rose-600 font-semibold mt-0.5">입고센터: ${escapeHtml(r.centers)}</div>` : ''}
-                    </td>
-                    <td class="p-3 text-right font-bold text-slate-900">${fmtWon(r.sales)}</td>
-                    <td class="p-3 text-right text-slate-700">${fmtQty(r.qty)}</td>
-                    <td class="p-3 text-right text-blue-600 font-semibold">${fmtWon(r.adSales)}</td>
-                    <td class="p-3 text-right text-emerald-600 font-semibold">${fmtPeople(r.newCust)}</td>
-                    <td class="p-3 text-right text-slate-700 font-semibold">${fmtQty(r.inboundQty)}</td>
-                    <td class="p-3 text-right text-rose-600 font-bold">${fmtWon(r.inboundAmt)}</td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-        `;
-      }
-      openModal('modal-detail');
-    };
-
-    function renderCalendarView(bData) {
-      const [year, month] = ui.month.split('-').map(Number);
-      const firstDay = new Date(year, month - 1, 1);
-      const lastDay = new Date(year, month, 0);
-      const startDow = firstDay.getDay();
-      const totalDays = lastDay.getDate();
-      const brandLabel = ui.brand === 'pupping' ? '퍼핑' : '알집';
-      const otherBrandKey = ui.brand === 'pupping' ? 'alzip' : 'pupping';
-      const otherBrandLabel = ui.brand === 'pupping' ? '알집' : '퍼핑';
-
-      const salesCodesWithRevenue = new Set(
-        Object.values(bData.salesRecords)
-          .filter(r => r.date?.startsWith(ui.month) && (r.sales || 0) > 0)
-          .map(r => r.code)
-      );
-
-      let monthSales = 0;
-      let monthAdSales = 0;
-      let monthNewCust = 0;
-      let monthInboundAmt = 0;
-      let salesDaysCount = 0;
-      let adDaysCount = 0;
-      let newCustDaysCount = 0;
-      let inboundDaysCount = 0;
-
-      const daily = {};
-      for (let d = 1; d <= totalDays; d++) {
-        const ds = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        daily[ds] = { sales: 0, adSales: 0, newCust: 0, inboundAmt: 0 };
-      }
-
-      Object.values(bData.salesRecords).forEach(r => {
-        if (r.date?.startsWith(ui.month) && daily[r.date]) {
-          daily[r.date].sales += r.sales || 0;
-          monthSales += r.sales || 0;
-        }
-      });
-
-      Object.values(bData.adRecords).forEach(r => {
-        if (!r.date?.startsWith(ui.month) || !daily[r.date]) return;
-        if (ui.adScope === 'with_sales' && r.code && !salesCodesWithRevenue.has(r.code)) return;
-        if (ui.adScope === 'with_new' && (r.newCust || 0) <= 0) return;
-        daily[r.date].adSales += r.convSales || 0;
-        daily[r.date].newCust += r.newCust || 0;
-        monthAdSales += r.convSales || 0;
-        monthNewCust += r.newCust || 0;
-      });
-
-      Object.values(bData.poRecords).forEach(r => {
-        const dKey = r.receiveDate || r.dueDate;
-        if (dKey?.startsWith(ui.month) && daily[dKey] && (r.receiveQty > 0 || r.receiveAmt > 0)) {
-          daily[dKey].inboundAmt += r.receiveAmt || 0;
-          monthInboundAmt += r.receiveAmt || 0;
-        }
-      });
-
-      const otherBrandMonthInbound = Object.values(appState.brands[otherBrandKey]?.poRecords || {})
-        .filter(r => (r.receiveDate || r.dueDate)?.startsWith(ui.month) && (r.receiveQty > 0 || r.receiveAmt > 0))
-        .reduce((acc, r) => acc + (r.receiveAmt || 0), 0);
-
-      for (let d = 1; d <= totalDays; d++) {
-        const ds = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        const info = daily[ds];
-        if (info.sales > 0) salesDaysCount++;
-        if (info.adSales > 0) adDaysCount++;
-        if (info.newCust > 0) newCustDaysCount++;
-        if (info.inboundAmt > 0) inboundDaysCount++;
-      }
-
-      const monthOptions = getAvailableMonthOptions(bData);
-      const hasAnyMonthData = monthSales > 0 || monthAdSales > 0 || monthNewCust > 0 || monthInboundAmt > 0;
-
-      const cells = [];
-      for (let i = 0; i < startDow; i++) {
-        cells.push(`<div class="min-h-[126px] bg-slate-50/40 border-b border-r border-slate-100"></div>`);
-      }
-
-      let runSales = 0;
-      let runAd = 0;
-      let runNew = 0;
-      let runInb = 0;
-
-      for (let d = 1; d <= totalDays; d++) {
-        const ds = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        const info = daily[ds];
-        runSales += info.sales;
-        runAd += info.adSales;
-        runNew += info.newCust;
-        runInb += info.inboundAmt;
-
-        const dispSales = ui.calendarMode === 'cumulative' ? runSales : info.sales;
-        const dispAd = ui.calendarMode === 'cumulative' ? runAd : info.adSales;
-        const dispNew = ui.calendarMode === 'cumulative' ? runNew : info.newCust;
-        const dispInb = ui.calendarMode === 'cumulative' ? runInb : info.inboundAmt;
-
-        const dow = (startDow + d - 1) % 7;
-        const dayColor = dow === 0 ? 'text-rose-600' : dow === 6 ? 'text-blue-600' : 'text-slate-900';
-
-        cells.push(`
-          <div onclick="openDayDetailModal('${ds}')" class="min-h-[126px] bg-white hover:bg-blue-50/30 transition-colors border-b border-r border-slate-100 p-3 flex flex-col justify-between cursor-pointer">
-            <div class="text-xs font-extrabold ${dayColor}">${d}</div>
-            <div class="space-y-1 text-[11px] tabular-nums mt-2">
-              <div class="flex items-center justify-between gap-1">
-                <span class="text-slate-400">매출</span>
-                <span class="${dispSales > 0 ? 'font-bold text-slate-900' : 'font-semibold text-slate-800'}">${fmtWonOrUnaggregated(dispSales)}</span>
-              </div>
-              <div class="flex items-center justify-between gap-1">
-                <span class="text-slate-400">광고</span>
-                <span class="font-semibold text-blue-600">${fmtWonOrUnaggregated(dispAd)}</span>
-              </div>
-              <div class="flex items-center justify-between gap-1">
-                <span class="text-slate-400">신규</span>
-                <span class="font-semibold text-emerald-600">${fmtPeopleOrUnaggregated(dispNew)}</span>
-              </div>
-              <div class="flex items-center justify-between gap-1">
-                <span class="text-slate-400">입고</span>
-                <span class="${dispInb > 0 ? 'font-bold text-rose-600' : 'font-semibold text-rose-500'}">${fmtWonOrUnaggregated(dispInb)}</span>
-              </div>
-            </div>
-          </div>
-        `);
-      }
-
-      const trailingEmpty = (7 - (cells.length % 7)) % 7;
-      for (let i = 0; i < trailingEmpty; i++) {
-        cells.push(`<div class="min-h-[126px] bg-slate-50/40 border-b border-r border-slate-100"></div>`);
-      }
-
-      return `
-        <div class="max-w-[1360px] mx-auto space-y-5">
-          <!-- Page Title & Top-Right Dropdown Filters -->
-          <div class="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">월간 캘린더</h1>
-              <p class="text-xs text-slate-500 mt-1">${brandLabel} 쿠팡 로켓배송 월간 핵심 지표(총매출 · 광고 발생매출 · 신규고객 수 · 입고 확정금액)</p>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2.5">
-              <div class="inline-flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-2xs text-xs">
-                <span class="text-slate-400 font-semibold">조회 월</span>
-                <select onchange="setSelectMonth(this.value)" class="font-extrabold text-slate-800 bg-transparent focus:outline-none cursor-pointer">
-                  ${monthOptions.map(ym => `<option value="${ym}" ${ym === ui.month ? 'selected' : ''}>${formatYearMonthKorean(ym)}</option>`).join('')}
-                </select>
-              </div>
-
-              <div class="inline-flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-slate-200 shadow-2xs text-xs">
-                <span class="text-slate-400 font-semibold">광고 범위</span>
-                <select onchange="setAdScope(this.value)" class="font-extrabold text-slate-800 bg-transparent focus:outline-none cursor-pointer">
-                  <option value="all" ${ui.adScope === 'all' ? 'selected' : ''}>광고 전체</option>
-                  <option value="with_sales" ${ui.adScope === 'with_sales' ? 'selected' : ''}>매출 발생 상품만</option>
-                  <option value="with_new" ${ui.adScope === 'with_new' ? 'selected' : ''}>신규고객 발생만</option>
-                </select>
-              </div>
-            </div>
-          </div>
-
-          <!-- Status Bar -->
-          <div class="bg-white px-4 py-3 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-2.5 text-xs">
-              ${ui.isAdmin ? `
-                <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">관리자 편집 모드</span>
-              ` : `
-                <button onclick="openLoginModal()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200 font-bold transition-colors">읽기 전용 조회 모드 (관리자 로그인)</button>
-              `}
-              <span class="text-slate-500 font-medium">
-                ${hasAnyMonthData
-                  ? `${brandLabel} ${formatYearMonthKorean(ui.month)} 실시간 집계 중 · 날짜 칸 클릭 시 상세 내역 조회`
-                  : '현재 등록된 데이터가 없습니다 (빈 상태 · 미집계)'}
-                ${otherBrandMonthInbound > 0
-                  ? ` <span class="text-blue-600 font-bold ml-1">(참고: ${otherBrandLabel} 입고 ${otherBrandMonthInbound.toLocaleString()}원)</span>`
-                  : ''}
-              </span>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2">
-              <button onclick="copyViewLink()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-bold">
-                조회 링크 복사
-              </button>
-              <button onclick="resetAllPoRecords()" class="admin-only px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold">
-                발주 내역 초기화
-              </button>
-              <button onclick="triggerCategoryUpload('auto')" class="admin-only px-3 py-1.5 rounded-xl text-blue-600 hover:bg-blue-50 text-xs font-extrabold">
-                파일 업로드
-              </button>
-            </div>
-          </div>
-
-          <!-- Cumulative Summary Section -->
-          <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
-            <div class="text-sm font-extrabold text-slate-900">${formatYearMonthKorean(ui.month)} 누적 실적</div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 tabular-nums">
-              <div class="p-4 rounded-2xl border border-slate-200 bg-white">
-                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-600">
-                  <span class="w-1.5 h-1.5 rounded-full bg-slate-900"></span>
-                  <span>총매출</span>
-                </div>
-                <div class="text-2xl font-extrabold text-slate-900 mt-2.5">${fmtWonOrUnaggregated(monthSales)}</div>
-                <div class="text-[11px] text-slate-400 mt-1.5">${salesDaysCount > 0 ? `${salesDaysCount}일 집계` : `${totalDays}일 집계`}</div>
-              </div>
-
-              <div class="p-4 rounded-2xl border border-slate-200 bg-white">
-                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-600">
-                  <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
-                  <span>광고 발생매출</span>
-                </div>
-                <div class="text-2xl font-extrabold text-slate-900 mt-2.5">${fmtWonOrUnaggregated(monthAdSales)}</div>
-                <div class="text-[11px] text-slate-400 mt-1.5">${adDaysCount > 0 ? `${adDaysCount}일 집계` : `${totalDays}일 집계`}</div>
-              </div>
-
-              <div class="p-4 rounded-2xl border border-slate-200 bg-white">
-                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-600">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                  <span>신규고객 수</span>
-                </div>
-                <div class="text-2xl font-extrabold text-slate-900 mt-2.5">${fmtPeopleOrUnaggregated(monthNewCust)}</div>
-                <div class="text-[11px] text-slate-400 mt-1.5">${newCustDaysCount > 0 ? `${newCustDaysCount}일 집계` : `${totalDays}일 집계`}</div>
-              </div>
-
-              <div class="p-4 rounded-2xl border border-slate-200 bg-white">
-                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-600">
-                  <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
-                  <span>입고 확정금액</span>
-                </div>
-                <div class="text-2xl font-extrabold text-slate-900 mt-2.5">${fmtWonOrUnaggregated(monthInboundAmt)}</div>
-                <div class="text-[11px] text-slate-400 mt-1.5">${inboundDaysCount > 0 ? `${inboundDaysCount}일 입고 기록` : `${totalDays}일 입고 기록`}</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Monthly Calendar Grid Section -->
-          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
-              <div class="text-sm font-extrabold text-slate-900">${formatYearMonthKorean(ui.month)}</div>
-              <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
-                <button onclick="setCalendarMode('daily')" class="px-3 py-1 rounded-lg font-extrabold transition-all ${ui.calendarMode === 'daily' ? 'bg-white text-blue-600 shadow-2xs' : 'text-slate-500 hover:text-slate-800'}">일별</button>
-                <button onclick="setCalendarMode('cumulative')" class="px-3 py-1 rounded-lg font-extrabold transition-all ${ui.calendarMode === 'cumulative' ? 'bg-white text-blue-600 shadow-2xs' : 'text-slate-500 hover:text-slate-800'}">월 누적</button>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-7 border-b border-slate-200 text-center py-2.5 text-xs font-bold bg-white">
-              <div class="text-rose-600">일</div>
-              <div class="text-slate-600">월</div>
-              <div class="text-slate-600">화</div>
-              <div class="text-slate-600">수</div>
-              <div class="text-slate-600">목</div>
-              <div class="text-slate-600">금</div>
-              <div class="text-blue-600">토</div>
-            </div>
-
-            <div class="grid grid-cols-7">
-              ${cells.join('')}
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-    // =========================================================================
-    // SIDEBAR SUB-VIEWS (매출 · 광고 · 프로모션 · 리베이트 · 상품관리)
-    // =========================================================================
-    function renderMonthHeaderBar(bData, title, subtitle) {
-      const monthOptions = getAvailableMonthOptions(bData);
-      return `
-        <div class="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">${escapeHtml(title)}</h1>
-            <p class="text-xs text-slate-500 mt-1">${escapeHtml(subtitle)}</p>
-          </div>
-          <div class="inline-flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-slate-200 text-xs">
-            <span class="text-slate-400 font-semibold">조회 월</span>
-            <select onchange="setSelectMonth(this.value)" class="font-extrabold text-slate-800 bg-transparent focus:outline-none cursor-pointer">
-              ${monthOptions.map(ym => `<option value="${ym}" ${ym === ui.month ? 'selected' : ''}>${formatYearMonthKorean(ym)}</option>`).join('')}
-            </select>
-          </div>
-        </div>
-      `;
-    }
-
-    function renderSalesDailyView(bData) {
-      const [year, month] = ui.month.split('-').map(Number);
-      const totalDays = new Date(year, month, 0).getDate();
-      const rows = [];
-      for (let d = 1; d <= totalDays; d++) {
-        const ds = `${year}-${String(month).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-        const sales = Object.values(bData.salesRecords).filter(r => r.date === ds).reduce((a, b) => a + (b.sales || 0), 0);
-        const orders = Object.values(bData.salesRecords).filter(r => r.date === ds).reduce((a, b) => a + (b.orders || 0), 0);
-        const outbound = Object.values(bData.outboundRecords).filter(r => r.date === ds).reduce((a, b) => a + (b.qty || 0), 0);
-        const adSpend = Object.values(bData.adRecords).filter(r => r.date === ds).reduce((a, b) => a + (b.spend || 0), 0);
-        const adSales = Object.values(bData.adRecords).filter(r => r.date === ds).reduce((a, b) => a + (b.convSales || 0), 0);
-        const newCust = Object.values(bData.adRecords).filter(r => r.date === ds).reduce((a, b) => a + (b.newCust || 0), 0);
-        const inboundAmt = Object.values(bData.poRecords).filter(r => (r.receiveDate || r.dueDate) === ds).reduce((a, b) => a + (b.receiveAmt || 0), 0);
-        rows.push({ ds, sales, orders, outbound, adSpend, adSales, newCust, inboundAmt });
-      }
-
-      return `
-        <div class="max-w-[1360px] mx-auto space-y-5">
-          ${renderMonthHeaderBar(bData, '일자별 매출 · 광고 · 입고 현황', `${formatYearMonthKorean(ui.month)} 일자별 세부 실적 테이블`)}
-          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <div class="overflow-x-auto">
-              <table class="w-full text-xs">
-                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
-                  <tr>
-                    <th class="p-3.5 text-left">일자</th>
-                    <th class="p-3.5 text-right">총매출</th>
-                    <th class="p-3.5 text-right">주문수</th>
-                    <th class="p-3.5 text-right">출고수량</th>
-                    <th class="p-3.5 text-right">광고비</th>
-                    <th class="p-3.5 text-right">광고 발생매출</th>
-                    <th class="p-3.5 text-right">신규고객</th>
-                    <th class="p-3.5 text-right">입고 확정금액</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 tabular-nums">
-                  ${rows.map(r => `
-                    <tr onclick="openDayDetailModal('${r.ds}')" class="hover:bg-blue-50/30 cursor-pointer">
-                      <td class="p-3.5 font-bold text-slate-800">${r.ds}</td>
-                      <td class="p-3.5 text-right font-bold text-slate-900">${fmtWonOrUnaggregated(r.sales)}</td>
-                      <td class="p-3.5 text-right text-slate-600">${r.orders > 0 ? `${r.orders.toLocaleString()}건` : '-'}</td>
-                      <td class="p-3.5 text-right text-slate-600">${fmtQty(r.outbound)}</td>
-                      <td class="p-3.5 text-right text-indigo-600 font-semibold">${fmtWonOrUnaggregated(r.adSpend)}</td>
-                      <td class="p-3.5 text-right text-blue-600 font-semibold">${fmtWonOrUnaggregated(r.adSales)}</td>
-                      <td class="p-3.5 text-right text-emerald-600 font-semibold">${fmtPeopleOrUnaggregated(r.newCust)}</td>
-                      <td class="p-3.5 text-right text-rose-600 font-bold">${fmtWonOrUnaggregated(r.inboundAmt)}</td>
-                    </tr>
-                  `).join('')}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      `;
-    }
-
-    window.toggleWatchProduct = async function (code) {
-      const item = appState.brands[ui.brand].productCatalog[code];
-      if (!item) return;
-      item.starred = !item.starred;
-      await saveCloudState(item.starred ? '관심품목에 등록되었습니다.' : '관심품목에서 해제되었습니다.');
-      renderApp();
-    };
-
-    function renderSalesProductView(bData, watchOnly = false) {
-      const codes = new Set([
-        ...Object.keys(bData.productCatalog),
-        ...Object.values(bData.salesRecords).map(r => r.code),
-        ...Object.values(bData.poRecords).map(r => r.code)
-      ]);
-
-      const rows = Array.from(codes).map(code => {
-        const prod = bData.productCatalog[code];
-        const sales = Object.values(bData.salesRecords).filter(r => r.code === code && r.date?.startsWith(ui.month)).reduce((a, b) => a + (b.sales || 0), 0);
-        const outbound = Object.values(bData.outboundRecords).filter(r => r.code === code && r.date?.startsWith(ui.month)).reduce((a, b) => a + (b.qty || 0), 0);
-        const adSpend = Object.values(bData.adRecords).filter(r => r.code === code && r.date?.startsWith(ui.month)).reduce((a, b) => a + (b.spend || 0), 0);
-        const adSales = Object.values(bData.adRecords).filter(r => r.code === code && r.date?.startsWith(ui.month)).reduce((a, b) => a + (b.convSales || 0), 0);
-        const newCust = Object.values(bData.adRecords).filter(r => r.code === code && r.date?.startsWith(ui.month)).reduce((a, b) => a + (b.newCust || 0), 0);
-        const inboundAmt = Object.values(bData.poRecords).filter(r => r.code === code && (r.receiveDate || r.dueDate)?.startsWith(ui.month)).reduce((a, b) => a + (b.receiveAmt || 0), 0);
-        return { code, starred: !!prod?.starred, sales, outbound, adSpend, adSales, newCust, inboundAmt };
-      }).filter(r => !watchOnly || r.starred)
-        .sort((a, b) => (b.sales + b.inboundAmt) - (a.sales + a.inboundAmt));
-
-      return `
-        <div class="max-w-[1360px] mx-auto space-y-5">
-          ${renderMonthHeaderBar(
-            bData,
-            watchOnly ? '관심품목 집중 모니터링' : '상품별 매출 · 광고 · 입고 현황',
-            watchOnly ? '별표(★) 지정한 핵심 주력 품목의 월간 성과' : `${formatYearMonthKorean(ui.month)} 상품별 통합 실적`
-          )}
-          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            ${rows.length === 0 ? `
-              <div class="py-16 text-center text-xs text-slate-400">
-                ${watchOnly ? '등록된 관심품목이 없습니다. [매출 → 상품별] 메뉴에서 별표(☆)를 눌러 관심품목을 지정하세요.' : '집계된 상품 데이터가 없습니다.'}
-              </div>
-            ` : `
-              <div class="overflow-x-auto">
-                <table class="w-full text-xs">
-                  <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
-                    <tr>
-                      <th class="p-3.5 text-center w-12">관심</th>
-                      <th class="p-3.5 text-left">상품명</th>
-                      <th class="p-3.5 text-right">총매출</th>
-                      <th class="p-3.5 text-right">출고수량</th>
-                      <th class="p-3.5 text-right">광고비</th>
-                      <th class="p-3.5 text-right">광고 발생매출</th>
-                      <th class="p-3.5 text-right">신규고객</th>
-                      <th class="p-3.5 text-right">입고 확정금액</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-slate-100 tabular-nums">
-                    ${rows.map(r => `
-                      <tr class="hover:bg-slate-50/70">
-                        <td class="p-3.5 text-center">
-                          <button onclick="toggleWatchProduct(decodeURIComponent('${encodeURIComponent(r.code)}'))" class="text-base ${r.starred ? 'text-amber-400' : 'text-slate-300 hover:text-amber-400'}">★</button>
-                        </td>
-                        <td class="p-3.5">${renderProductCell(bData, r.code)}</td>
-                        <td class="p-3.5 text-right font-bold text-slate-900">${fmtWonOrUnaggregated(r.sales)}</td>
-                        <td class="p-3.5 text-right text-slate-600">${fmtQty(r.outbound)}</td>
-                        <td class="p-3.5 text-right text-indigo-600 font-semibold">${fmtWonOrUnaggregated(r.adSpend)}</td>
-                        <td class="p-3.5 text-right text-blue-600 font-semibold">${fmtWonOrUnaggregated(r.adSales)}</td>
-                        <td class="p-3.5 text-right text-emerald-600 font-semibold">${fmtPeopleOrUnaggregated(r.newCust)}</td>
-                        <td class="p-3.5 text-right text-rose-600 font-bold">${fmtWonOrUnaggregated(r.inboundAmt)}</td>
-                      </tr>
-                    `).join('')}
-                  </tbody>
-                </table>
-              </div>
-            `}
-          </div>
-        </div>
-      `;
-    }
-
-    function renderSalesComparisonView(bData, mode) {
-      const [y, m] = ui.month.split('-').map(Number);
-      const prevDt = new Date(y, m - 2, 1);
-      const prevYm = `${prevDt.getFullYear()}-${String(prevDt.getMonth() + 1).padStart(2, '0')}`;
-
-      const codes = new Set([
-        ...Object.keys(bData.productCatalog),
-        ...Object.values(bData.salesRecords).map(r => r.code)
-      ]);
-
-      const diffs = Array.from(codes).map(code => {
-        const cur = Object.values(bData.salesRecords).filter(r => r.code === code && r.date?.startsWith(ui.month)).reduce((a, b) => a + (b.sales || 0), 0);
-        const prev = Object.values(bData.salesRecords).filter(r => r.code === code && r.date?.startsWith(prevYm)).reduce((a, b) => a + (b.sales || 0), 0);
-        return { code, cur, prev, diff: cur - prev };
-      }).filter(r => r.cur > 0 || r.prev > 0)
-        .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
-
-      const sliceList = mode === 'top10' ? diffs.slice(0, 10) : diffs;
-
-      return `
-        <div class="max-w-[1360px] mx-auto space-y-5">
-          ${renderMonthHeaderBar(
-            bData,
-            mode === 'top10' ? '전월 대비 상승·하락 TOP 10' : '전월 동기간 매출 비교',
-            `${formatYearMonthKorean(prevYm)} 대비 ${formatYearMonthKorean(ui.month)} 증감 분석`
-          )}
-          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            ${sliceList.length === 0 ? `
-              <div class="py-16 text-center text-xs text-slate-400">비교할 매출 데이터가 없습니다.</div>
-            ` : `
-              <div class="overflow-x-auto">
-                <table class="w-full text-xs">
-                  <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
-                    <tr>
-                      <th class="p-3.5 text-left">상품명</th>
-                      <th class="p-3.5 text-right">전월 (${prevYm})</th>
-                      <th class="p-3.5 text-right">당월 (${ui.month})</th>
-                      <th class="p-3.5 text-right">증감액</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-slate-100 tabular-nums">
-                    ${sliceList.map(r => `
-                      <tr>
-                        <td class="p-3.5">${renderProductCell(bData, r.code)}</td>
-                        <td class="p-3.5 text-right text-slate-600">${fmtWonOrUnaggregated(r.prev)}</td>
-                        <td class="p-3.5 text-right font-bold text-slate-900">${fmtWonOrUnaggregated(r.cur)}</td>
-                        <td class="p-3.5 text-right font-extrabold ${r.diff >= 0 ? 'text-blue-600' : 'text-rose-600'}">
-                          ${r.diff >= 0 ? '+' : ''}${Math.round(r.diff).toLocaleString()}원
-                        </td>
-                      </tr>
-                    `).join('')}
-                  </tbody>
-                </table>
-              </div>
-            `}
-          </div>
-        </div>
-      `;
-    }
-
-    function renderSalesPoView(bData) {
-      const poList = Object.values(bData.poRecords)
-        .filter(r => (r.receiveDate || r.dueDate)?.startsWith(ui.month) && (r.receiveQty > 0 || r.receiveAmt > 0))
-        .sort((a, b) => String(b.receiveDate || b.dueDate).localeCompare(String(a.receiveDate || a.dueDate)));
-
-      const totalQty = poList.reduce((a, b) => a + (b.receiveQty || 0), 0);
-      const totalAmt = poList.reduce((a, b) => a + (b.receiveAmt || 0), 0);
-
-      return `
-        <div class="max-w-[1360px] mx-auto space-y-5">
-          ${renderMonthHeaderBar(
-            bData,
-            '발주 · 입고 확정 내역',
-            `${formatYearMonthKorean(ui.month)} 납품가능수량 기준 발주금액(매입가) 합계: ${totalAmt.toLocaleString()}원 (${totalQty.toLocaleString()}개)`
-          )}
-
-          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <div class="px-5 py-3.5 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-              <span class="text-xs font-extrabold text-slate-800">유효 발주 건수: ${poList.length}건 · 총 ${totalQty.toLocaleString()}개 · 입고 확정금액 ${totalAmt.toLocaleString()}원</span>
-              <div class="flex items-center gap-2">
-                <button onclick="resetAllPoRecords()" class="admin-only px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold">발주 내역 초기화</button>
-                <button onclick="triggerCategoryUpload('po')" class="admin-only px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">+ 발주서 업로드</button>
-              </div>
-            </div>
-
-            ${poList.length === 0 ? `
-              <div class="py-16 text-center text-xs text-slate-400">${formatYearMonthKorean(ui.month)}에 등록된 유효 발주 내역이 없습니다.</div>
-            ` : `
-              <div class="overflow-x-auto">
-                <table class="w-full text-xs">
-                  <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
-                    <tr>
-                      <th class="p-3.5 text-left">입고예정일</th>
-                      <th class="p-3.5 text-left">발주번호</th>
-                      <th class="p-3.5 text-left">물류센터</th>
-                      <th class="p-3.5 text-left">상품명</th>
-                      <th class="p-3.5 text-right">납품가능수량</th>
-                      <th class="p-3.5 text-right">입고 확정금액 (매입가)</th>
-                    </tr>
-                  </thead>
-                  <tbody class="divide-y divide-slate-100 tabular-nums">
-                    ${poList.map(r => `
-                      <tr class="hover:bg-slate-50/70">
-                        <td class="p-3.5 font-bold text-slate-800">${escapeHtml(r.receiveDate || r.dueDate)}</td>
-                        <td class="p-3.5 font-mono text-slate-500">${escapeHtml(r.poNo)}</td>
-                        <td class="p-3.5 font-semibold text-slate-700">${escapeHtml(r.center || '-')}</td>
-                        <td class="p-3.5">${renderProductCell(bData, r.code)}</td>
-                        <td class="p-3.5 text-right font-bold text-blue-700">${fmtQty(r.receiveQty)}</td>
-                        <td class="p-3.5 text-right font-extrabold text-rose-600">${fmtWon(r.receiveAmt)}</td>
-                      </tr>
-                    `).join('')}
-                  </tbody>
-                </table>
-              </div>
-            `}
-          </div>
-        </div>
-      `;
-    }
-
-    window.moveProductBrand = async function (code, targetBrand) {
-      const currentBrand = ui.brand;
-      if (currentBrand === targetBrand) return;
-      const item = appState.brands[currentBrand].productCatalog[code];
-      if (!item) return;
-      delete appState.brands[currentBrand].productCatalog[code];
-      appState.brands[targetBrand].productCatalog[code] = item;
-      await saveCloudState(`상품이 ${targetBrand === 'pupping' ? '퍼핑' : '알집'} 브랜드로 이동되었습니다.`);
-      renderApp();
-    };
-
-    window.updateProductName = async function (code, newName) {
-      const item = appState.brands[ui.brand].productCatalog[code];
-      if (!item) return;
-      item.name = newName.trim() || item.origName;
+    window.updateAddressSheetRow = async function (idx, field, val) {
+      if (!appState.centerAddressTable[idx]) return;
+      appState.centerAddressTable[idx][field] = String(val || '').trim();
       refreshShipmentRowsFormat();
-      await saveCloudState('상품명이 업데이트되었습니다.');
+      await saveSettingsState(null, true);
+      await saveCloudState(null, true);
+      renderApp();
+    };
+
+    window.addAddressSheetRow = async function (prefillCenter = '') {
+      const cEl = document.getElementById('addr-sheet-new-center');
+      const pEl = document.getElementById('addr-sheet-new-phone');
+      const aEl = document.getElementById('addr-sheet-new-addr');
+      const center = (prefillCenter || cEl?.value || '').trim();
+      const phone = (pEl?.value || '').trim();
+      const addr = (aEl?.value || '').trim();
+      if (!center) {
+        showToast('A열(물류센터명)을 입력해 주세요.', 'error');
+        return;
+      }
+      const existingIdx = appState.centerAddressTable.findIndex(e => normalizeCenterKey(e.center) === normalizeCenterKey(center));
+      if (existingIdx >= 0) {
+        appState.centerAddressTable[existingIdx] = { center, phone, addr };
+      } else {
+        appState.centerAddressTable.unshift({ center, phone, addr });
+      }
+      if (cEl) cEl.value = '';
+      if (pEl) pEl.value = '';
+      if (aEl) aEl.value = '';
+      refreshShipmentRowsFormat();
+      await saveSettingsState(`[주소] 시트에 '${center}' 센터가 저장되었습니다.`);
+      await saveCloudState(null, true);
+      renderApp();
+    };
+
+    window.deleteAddressSheetRow = async function (idx) {
+      appState.centerAddressTable.splice(idx, 1);
+      refreshShipmentRowsFormat();
+      await saveSettingsState('[주소] 시트 항목이 삭제되었습니다.');
+      await saveCloudState(null, true);
+      renderApp();
     };
 
     window.addShipmentAlias = async function () {
@@ -3716,25 +2534,7 @@
       const orig = origEl?.value.trim();
       const shortName = shortEl?.value.trim();
       if (!orig || !shortName) {
-        showToast('원본 상품명(또는 코드)과 변환할 품목명 약칭을 모두 입력해 주세요.', 'error');
-        return;
-      }
-      appState.shipmentAliases[orig] = shortName;
-      origEl.value = '';
-      shortEl.value = '';
-      refreshShipmentRowsFormat();
-      await saveSettingsState('쉽먼트 품목명 약칭이 등록되어 발주 목록에 즉시 반영되었습니다.');
-      await saveCloudState(null, true);
-      renderApp();
-    };
-
-    window.addQuickShipmentAlias = async function () {
-      const origEl = document.getElementById('quick-alias-orig');
-      const shortEl = document.getElementById('quick-alias-short');
-      const orig = origEl?.value.trim();
-      const shortName = shortEl?.value.trim();
-      if (!orig || !shortName) {
-        showToast('원본 품목명과 변환할 약칭을 모두 입력해 주세요.', 'error');
+        showToast('원본 상품명(또는 옵션ID)과 출고용 약칭을 모두 입력해 주세요.', 'error');
         return;
       }
       appState.shipmentAliases[orig] = shortName;
@@ -3753,6 +2553,1078 @@
       await saveCloudState(null, true);
       renderApp();
     };
+
+    // =========================================================================
+    // 8. NAVIGATION, AUTH, MODALS & GITHUB AUTO-DEPLOY
+    // =========================================================================
+    function syncAvailableMonth() {
+      const bData = appState.brands[ui.brand];
+      if (!bData) return;
+      const months = new Set();
+      Object.values(bData.salesRecords || {}).forEach(r => { if (r.date) months.add(r.date.slice(0, 7)); });
+      Object.values(bData.adRecords || {}).forEach(r => { if (r.date) months.add(r.date.slice(0, 7)); });
+      Object.values(bData.poRecords || {}).forEach(r => {
+        const d = r.receiveDate || r.dueDate || r.orderDate;
+        if (d) months.add(d.slice(0, 7));
+      });
+      if (months.size > 0 && !months.has(ui.month)) {
+        ui.month = Array.from(months).sort().pop();
+      }
+    }
+
+    function applyAdminState(isAdmin) {
+      ui.isAdmin = Boolean(isAdmin);
+      document.querySelectorAll('.admin-only').forEach(el => {
+        el.style.display = ui.isAdmin ? '' : 'none';
+      });
+      const logoutLabel = document.getElementById('header-logout-label');
+      if (logoutLabel) logoutLabel.textContent = ui.isAdmin ? '로그아웃' : '관리자 로그인';
+
+      const adminPill = document.getElementById('header-admin-pill');
+      if (adminPill) {
+        adminPill.textContent = ui.isAdmin ? '[관리자 : 이커머스 이은채]' : '[읽기 전용 모드]';
+        adminPill.className = ui.isAdmin
+          ? 'hidden lg:inline-flex items-center px-3.5 py-1.5 rounded-xl bg-slate-900 text-white text-xs font-bold'
+          : 'hidden lg:inline-flex items-center px-3.5 py-1.5 rounded-xl bg-slate-100 text-slate-600 border border-slate-200 text-xs font-bold';
+      }
+
+      const sideBadge = document.getElementById('sidebar-role-badge');
+      if (sideBadge) {
+        sideBadge.textContent = ui.isAdmin ? '관리자' : '조회전용';
+        sideBadge.className = ui.isAdmin
+          ? 'px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold shrink-0'
+          : 'px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 border border-slate-200 text-[11px] font-bold shrink-0';
+      }
+
+      const modeLabel = document.getElementById('admin-mode-label');
+      if (modeLabel) {
+        modeLabel.textContent = ui.isAdmin ? '관리자 편집 모드 (로그아웃 전환)' : '읽기 전용 모드 (관리자 로그인)';
+      }
+    }
+
+    window.switchBrand = function (brand) {
+      ui.brand = brand === 'alzip' ? 'alzip' : 'pupping';
+      const btnAlzip = document.getElementById('btn-brand-alzip');
+      const dotAlzip = document.getElementById('dot-brand-alzip');
+      const btnPupping = document.getElementById('btn-brand-pupping');
+      const dotPupping = document.getElementById('dot-brand-pupping');
+      const avatar = document.getElementById('sidebar-brand-avatar');
+      const nameEl = document.getElementById('sidebar-brand-name');
+
+      if (ui.brand === 'pupping') {
+        btnPupping.className = 'inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-extrabold transition-all bg-blue-600 text-white shadow-xs';
+        dotPupping.className = 'w-1.5 h-1.5 rounded-full bg-white';
+        btnAlzip.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all text-slate-600 hover:text-slate-900';
+        dotAlzip.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+        if (avatar) {
+          avatar.textContent = '퍼';
+          avatar.className = 'w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-extrabold text-sm shrink-0 shadow-xs';
+        }
+        if (nameEl) nameEl.textContent = '퍼핑';
+      } else {
+        btnAlzip.className = 'inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-extrabold transition-all bg-emerald-600 text-white shadow-xs';
+        dotAlzip.className = 'w-1.5 h-1.5 rounded-full bg-white';
+        btnPupping.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold transition-all text-slate-600 hover:text-slate-900';
+        dotPupping.className = 'w-1.5 h-1.5 rounded-full bg-blue-500';
+        if (avatar) {
+          avatar.textContent = '알';
+          avatar.className = 'w-9 h-9 rounded-full bg-emerald-600 text-white flex items-center justify-center font-extrabold text-sm shrink-0 shadow-xs';
+        }
+        if (nameEl) nameEl.textContent = '알집';
+      }
+
+      syncAvailableMonth();
+      renderApp();
+    };
+
+    window.switchRoute = function (route) {
+      ui.route = route;
+      document.querySelectorAll('.side-nav-btn').forEach(btn => {
+        const isActive = btn.getAttribute('data-route') === route;
+        if (isActive) {
+          btn.classList.add('bg-blue-50', 'text-blue-600', 'font-bold');
+          btn.classList.remove('text-slate-600');
+        } else {
+          btn.classList.remove('bg-blue-50', 'text-blue-600', 'font-bold');
+          btn.classList.add('text-slate-600');
+        }
+      });
+      renderApp();
+    };
+
+    window.toggleSidebarGroup = function (grpId) {
+      const grp = document.getElementById(grpId);
+      const chev = document.getElementById(`chev-${grpId}`);
+      if (!grp) return;
+      grp.classList.toggle('hidden');
+      if (chev) chev.classList.toggle('rotate-180');
+    };
+
+    window.closeModal = function (modalId) {
+      const el = document.getElementById(modalId);
+      if (el) {
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+    };
+
+    function openModal(modalId) {
+      const el = document.getElementById(modalId);
+      if (el) {
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      }
+    }
+
+    window.toggleAdminMode = function () {
+      if (ui.isAdmin) {
+        setSessionAuthFlag(false);
+        applyAdminState(false);
+        renderApp();
+        showToast('읽기 전용 조회 모드로 전환되었습니다.', 'info');
+      } else {
+        const pwInput = document.getElementById('admin-login-password');
+        const errEl = document.getElementById('admin-login-error');
+        if (pwInput) pwInput.value = '';
+        if (errEl) errEl.classList.add('hidden');
+        openModal('modal-login');
+        setTimeout(() => pwInput?.focus(), 60);
+      }
+    };
+
+    window.submitAdminLogin = function (event) {
+      event.preventDefault();
+      const pwInput = document.getElementById('admin-login-password');
+      const errEl = document.getElementById('admin-login-error');
+      const entered = String(pwInput?.value || '').trim();
+      const expected = String(appState.adminPassword || 'pupping7299').trim();
+      if (entered === expected) {
+        setSessionAuthFlag(true);
+        closeModal('modal-login');
+        applyAdminState(true);
+        renderApp();
+        showToast('관리자 권한으로 로그인되었습니다.', 'success');
+      } else if (errEl) {
+        errEl.classList.remove('hidden');
+      }
+    };
+
+    window.openAdminModal = function () {
+      if (!ui.isAdmin) {
+        toggleAdminMode();
+        return;
+      }
+      document.getElementById('reset-confirm-box')?.classList.add('hidden');
+      openModal('modal-admin');
+    };
+
+    window.changeAdminPassword = async function () {
+      const input = document.getElementById('admin-new-password');
+      const newPw = String(input?.value || '').trim();
+      if (newPw.length < 4) {
+        showToast('비밀번호는 4자 이상 입력해 주세요.', 'error');
+        return;
+      }
+      appState.adminPassword = newPw;
+      input.value = '';
+      await saveSettingsState('관리자 비밀번호가 변경되어 클라우드에 저장되었습니다.');
+    };
+
+    window.resetAllPoRecords = async function () {
+      appState.brands.pupping.poRecords = {};
+      appState.brands.alzip.poRecords = {};
+      appState.shipmentRows = [];
+      uploadedOriginalFiles = [];
+      await saveCloudState('발주 · 입고 및 쉽먼트 대기 내역이 초기화되었습니다.');
+      renderApp();
+    };
+
+    window.executeBrandReset = async function () {
+      appState.brands[ui.brand] = createEmptyBrandState();
+      document.getElementById('reset-confirm-box')?.classList.add('hidden');
+      closeModal('modal-admin');
+      await saveCloudState(`${ui.brand === 'pupping' ? '퍼핑' : '알집'} 브랜드 전체 데이터가 초기화되었습니다.`);
+      renderApp();
+    };
+
+    window.copyViewLink = function () {
+      const base = `${window.location.origin}${window.location.pathname}?view=1`;
+      navigator.clipboard?.writeText(base);
+      showToast('팀원 공유용 읽기 전용 조회 링크가 복사되었습니다.', 'success');
+    };
+
+    window.handleGlobalFileSelect = async function (event) {
+      const files = event.target?.files;
+      if (files && files.length) {
+        await processUploadedFiles(files, 'auto', true);
+      }
+      event.target.value = '';
+    };
+
+    // Mail Modal & Address Book
+    function renderAddressBookList() {
+      const container = document.getElementById('address-book-list');
+      if (!container) return;
+      const book = appState.mailSettings.addressBook || [];
+      container.innerHTML = book.map((entry, idx) => `
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs">
+          <div class="min-w-0">
+            <span class="font-extrabold text-slate-900">${escapeHtml(entry.name)}</span>
+            <span class="text-slate-500 ml-1.5">${escapeHtml(entry.email || '(이메일 미입력)')}</span>
+          </div>
+          <button onclick="removeAddressBookEntry(${idx})" class="text-slate-400 hover:text-rose-600 font-bold shrink-0">×</button>
+        </div>
+      `).join('');
+    }
+
+    window.updateRecipientPreview = function () {
+      const toRaw = document.getElementById('mail-to')?.value ?? appState.mailSettings.to;
+      const ccRaw = document.getElementById('mail-cc')?.value ?? appState.mailSettings.cc;
+      const toResolved = resolveRecipients(toRaw);
+      const ccResolved = resolveRecipients(ccRaw);
+      const toPrev = document.getElementById('mail-to-preview');
+      const ccPrev = document.getElementById('mail-cc-preview');
+      if (toPrev) toPrev.textContent = toResolved.length ? `치환됨: ${toResolved.join(', ')}` : '주소록에 이메일을 등록하거나 이메일 주소를 직접 입력하세요.';
+      if (ccPrev) ccPrev.textContent = ccResolved.length ? `치환됨: ${ccResolved.join(', ')}` : '';
+    };
+
+    function renderMailHistoryList() {
+      const titleEl = document.getElementById('mail-history-title');
+      const listEl = document.getElementById('mail-history-list');
+      const hist = appState.mailHistory || [];
+      if (titleEl) titleEl.textContent = `발송 이력 (${hist.length}건)`;
+      if (!listEl) return;
+      if (!hist.length) {
+        listEl.innerHTML = `<div class="text-xs text-slate-400 py-4 text-center">아직 발송된 메일 이력이 없습니다.</div>`;
+        return;
+      }
+      listEl.innerHTML = hist.map(h => `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-0.5">
+          <div class="flex items-center justify-between">
+            <span class="font-extrabold text-slate-900">${escapeHtml(h.subject)}</span>
+            <span class="text-[11px] text-slate-400">${escapeHtml(h.sentAt)}</span>
+          </div>
+          <div class="text-[11px] text-slate-600">수신: ${escapeHtml(h.to)} · 첨부: ${escapeHtml(h.attachmentNames)}</div>
+        </div>
+      `).join('');
+    }
+
+    window.openMailModal = function () {
+      const ms = appState.mailSettings;
+      document.getElementById('mail-gas-url').value = ms.gasUrl || DEFAULT_GAS_URL;
+      document.getElementById('mail-auto-send-upload').checked = Boolean(ms.autoSendOnUpload);
+      document.getElementById('mail-to').value = ms.to || '';
+      document.getElementById('mail-cc').value = ms.cc || '';
+      document.getElementById('mail-subject').value = ms.subjectTemplate || DEFAULT_MAIL_SETTINGS.subjectTemplate;
+      document.getElementById('mail-body').value = ms.bodyTemplate || DEFAULT_MAIL_SETTINGS.bodyTemplate;
+      renderAddressBookList();
+      updateRecipientPreview();
+      renderMailHistoryList();
+      openModal('modal-mail');
+    };
+
+    window.saveMailSettings = async function () {
+      appState.mailSettings.gasUrl = document.getElementById('mail-gas-url')?.value.trim() || DEFAULT_GAS_URL;
+      appState.mailSettings.autoSendOnUpload = Boolean(document.getElementById('mail-auto-send-upload')?.checked);
+      appState.mailSettings.to = document.getElementById('mail-to')?.value.trim() || '';
+      appState.mailSettings.cc = document.getElementById('mail-cc')?.value.trim() || '';
+      appState.mailSettings.subjectTemplate = document.getElementById('mail-subject')?.value || DEFAULT_MAIL_SETTINGS.subjectTemplate;
+      appState.mailSettings.bodyTemplate = document.getElementById('mail-body')?.value || DEFAULT_MAIL_SETTINGS.bodyTemplate;
+      await saveSettingsState('자동 메일 설정이 클라우드에 영구 저장되었습니다.');
+      closeModal('modal-mail');
+    };
+
+    window.addAddressBookEntry = async function () {
+      const nameEl = document.getElementById('new-contact-name');
+      const emailEl = document.getElementById('new-contact-email');
+      const name = nameEl?.value.trim();
+      const email = emailEl?.value.trim();
+      if (!name || !email) {
+        showToast('이름과 이메일을 모두 입력해 주세요.', 'error');
+        return;
+      }
+      const book = appState.mailSettings.addressBook || [];
+      const existIdx = book.findIndex(e => normText(e.name) === normText(name));
+      if (existIdx >= 0) book[existIdx].email = email;
+      else book.push({ name, email });
+      appState.mailSettings.addressBook = book;
+      nameEl.value = '';
+      emailEl.value = '';
+      renderAddressBookList();
+      updateRecipientPreview();
+      await saveSettingsState(`'${name}' 연락처가 주소록에 저장되었습니다.`);
+    };
+
+    window.removeAddressBookEntry = async function (idx) {
+      appState.mailSettings.addressBook.splice(idx, 1);
+      renderAddressBookList();
+      updateRecipientPreview();
+      await saveSettingsState('주소록 항목이 삭제되었습니다.');
+    };
+
+    window.clearMailHistory = async function () {
+      appState.mailHistory = [];
+      renderMailHistoryList();
+      await saveSettingsState('발송 이력이 비워졌습니다.');
+    };
+
+    window.copyAppsScriptCode = function () {
+      const code = `function doPost(e) {
+  try {
+    var payload = JSON.parse(e.postData.contents);
+    var blobs = [];
+    if (payload.attachments && payload.attachments.length) {
+      for (var i = 0; i < payload.attachments.length; i++) {
+        var att = payload.attachments[i];
+        var fName = att.name || att.fileName || att.filename || ('attachment_' + (i + 1));
+        var b64 = att.base64 || att.data || '';
+        var bytes = Utilities.base64Decode(b64);
+        blobs.push(Utilities.newBlob(bytes, att.mimeType || 'application/octet-stream', fName));
+      }
+    }
+    var options = { attachments: blobs };
+    if (payload.cc) options.cc = payload.cc;
+    GmailApp.sendEmail(payload.to, payload.subject, payload.body, options);
+    return ContentService.createTextOutput(JSON.stringify({ ok: true })).setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    return ContentService.createTextOutput(JSON.stringify({ ok: false, error: String(err) })).setMimeType(ContentService.MimeType.JSON);
+  }
+}`;
+      navigator.clipboard?.writeText(code);
+      showToast('Google Apps Script 다중 첨부 코드가 복사되었습니다.', 'success');
+    };
+
+    // GitHub One-Click Deploy Modal
+    window.openGithubModal = function () {
+      const cfg = appState.githubConfig || {};
+      document.getElementById('gh-owner').value = cfg.owner || 'eclee7299';
+      document.getElementById('gh-repo').value = cfg.repo || 'coupang_Jworld';
+      document.getElementById('gh-path').value = cfg.path || 'index.html';
+      document.getElementById('gh-branch').value = cfg.branch || 'main';
+      document.getElementById('gh-token').value = cfg.token || '';
+      const badge = document.getElementById('gh-status-badge');
+      if (badge) {
+        badge.textContent = cfg.token ? '연결 저장됨' : '초기 설정 필요';
+        badge.className = cfg.token
+          ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800'
+          : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800';
+      }
+      openModal('modal-github');
+    };
+
+    window.parseGithubRepoUrl = function (url) {
+      const m = String(url || '').match(/github\.com\/([^/\s]+)\/([^/\s#?]+)/i);
+      if (m) {
+        document.getElementById('gh-owner').value = m[1];
+        document.getElementById('gh-repo').value = m[2].replace(/\.git$/i, '');
+      }
+    };
+
+    window.saveAndVerifyGithub = async function () {
+      appState.githubConfig = {
+        owner: document.getElementById('gh-owner')?.value.trim() || 'eclee7299',
+        repo: document.getElementById('gh-repo')?.value.trim() || 'coupang_Jworld',
+        path: document.getElementById('gh-path')?.value.trim() || 'index.html',
+        branch: document.getElementById('gh-branch')?.value.trim() || 'main',
+        token: document.getElementById('gh-token')?.value.trim() || ''
+      };
+      await saveSettingsState('GitHub 저장소 및 토큰 설정이 저장되었습니다.');
+      openGithubModal();
+    };
+
+    window.loadHtmlFileForDeploy = function (event) {
+      const file = event.target?.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        document.getElementById('gh-html-source').value = String(reader.result || '');
+        showToast(`'${file.name}' 코드가 로드되었습니다.`, 'success');
+      };
+      reader.readAsText(file, 'utf-8');
+    };
+
+    window.deployToGithub = async function () {
+      const cfg = {
+        owner: document.getElementById('gh-owner')?.value.trim() || 'eclee7299',
+        repo: document.getElementById('gh-repo')?.value.trim() || 'coupang_Jworld',
+        path: document.getElementById('gh-path')?.value.trim() || 'index.html',
+        branch: document.getElementById('gh-branch')?.value.trim() || 'main',
+        token: document.getElementById('gh-token')?.value.trim() || ''
+      };
+      const htmlSource = document.getElementById('gh-html-source')?.value || '';
+      if (!cfg.token) {
+        showToast('GitHub Personal Access Token을 먼저 입력해 주세요.', 'error');
+        return;
+      }
+      if (!htmlSource.trim().includes('<html')) {
+        showToast('배포할 전체 HTML 코드를 입력해 주세요.', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btn-gh-deploy');
+      if (btn) btn.disabled = true;
+
+      try {
+        appState.githubConfig = cfg;
+        await saveSettingsState(null, true);
+
+        const apiUrl = `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/${cfg.path}`;
+        const headers = {
+          Authorization: `Bearer ${cfg.token}`,
+          Accept: 'application/vnd.github+json',
+          'Content-Type': 'application/json'
+        };
+
+        let sha = undefined;
+        const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(cfg.branch)}`, { headers });
+        if (getRes.ok) {
+          const existing = await getRes.json();
+          sha = existing.sha;
+        }
+
+        const utf8Bytes = new TextEncoder().encode(htmlSource);
+        let binary = '';
+        for (let i = 0; i < utf8Bytes.length; i++) binary += String.fromCharCode(utf8Bytes[i]);
+        const contentBase64 = btoa(binary);
+
+        const putRes = await fetch(apiUrl, {
+          method: 'PUT',
+          headers,
+          body: JSON.stringify({
+            message: `Update ${cfg.path} via Coupang Ops Dashboard`,
+            content: contentBase64,
+            branch: cfg.branch,
+            ...(sha ? { sha } : {})
+          })
+        });
+
+        if (!putRes.ok) {
+          const errJson = await putRes.json().catch(() => ({}));
+          throw new Error(errJson.message || `HTTP ${putRes.status}`);
+        }
+
+        closeModal('modal-github');
+        showToast('GitHub Pages에 새 버전이 성공적으로 배포되었습니다! (약 30초 후 반영)', 'success');
+      } catch (err) {
+        console.error('GitHub deploy error:', err);
+        showToast(`GitHub 배포 실패: ${err?.message || err}`, 'error');
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    };
+
+    // =========================================================================
+    // 9. VIEW RENDERERS (CALENDAR, SALES, AD, PRODUCTS, SHIPMENT)
+    // =========================================================================
+    window.setSelectedMonth = function (ym) {
+      ui.month = ym;
+      renderApp();
+    };
+
+    window.setAdScope = function (scope) {
+      ui.adScope = scope;
+      renderApp();
+    };
+
+    window.setCalendarMode = function (mode) {
+      ui.calendarMode = mode;
+      renderApp();
+    };
+
+    window.setSearchQuery = function (q) {
+      ui.searchQuery = q;
+      renderApp();
+    };
+
+    window.setSimDeltaPct = function (pct) {
+      ui.simDeltaPct = Number(pct) || 20;
+      renderApp();
+    };
+
+    window.toggleProductStar = async function (code) {
+      const item = appState.brands[ui.brand].productCatalog[code];
+      if (!item) return;
+      item.starred = !item.starred;
+      await saveCloudState(item.starred ? '관심품목에 등록되었습니다.' : '관심품목에서 해제되었습니다.');
+      renderApp();
+    };
+
+    window.updateProductName = async function (code, newName) {
+      const item = appState.brands[ui.brand].productCatalog[code];
+      if (!item) return;
+      item.name = String(newName || '').trim() || item.origName || code;
+      await saveCloudState('상품 표시명이 저장되었습니다.');
+      renderApp();
+    };
+
+    window.moveProductBrand = async function (code, targetBrand) {
+      const srcBrand = ui.brand;
+      const item = appState.brands[srcBrand].productCatalog[code];
+      if (!item) return;
+      appState.brands[targetBrand].productCatalog[code] = item;
+      delete appState.brands[srcBrand].productCatalog[code];
+      ['salesRecords', 'outboundRecords', 'adRecords', 'poRecords'].forEach(store => {
+        Object.entries(appState.brands[srcBrand][store] || {}).forEach(([k, v]) => {
+          if (v && v.code === code) {
+            appState.brands[targetBrand][store][k] = v;
+            delete appState.brands[srcBrand][store][k];
+          }
+        });
+      });
+      await saveCloudState(`'${item.name}' 상품이 ${targetBrand === 'pupping' ? '퍼핑' : '알집'}으로 이동되었습니다.`);
+      renderApp();
+    };
+
+    function getAvailableMonthsList(bData) {
+      const set = new Set([ui.month, new Date().toISOString().slice(0, 7)]);
+      Object.values(bData.salesRecords || {}).forEach(r => { if (r.date) set.add(r.date.slice(0, 7)); });
+      Object.values(bData.adRecords || {}).forEach(r => { if (r.date) set.add(r.date.slice(0, 7)); });
+      Object.values(bData.poRecords || {}).forEach(r => {
+        const d = r.receiveDate || r.dueDate || r.orderDate;
+        if (d) set.add(d.slice(0, 7));
+      });
+      return Array.from(set).sort().reverse();
+    }
+
+    function renderMonthHeaderBar(bData, title, desc = '') {
+      const months = getAvailableMonthsList(bData);
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 class="text-xl font-extrabold text-slate-900">${escapeHtml(title)}</h1>
+            ${desc ? `<p class="text-xs text-slate-500 mt-0.5">${escapeHtml(desc)}</p>` : ''}
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select onchange="setSelectedMonth(this.value)" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 shadow-2xs">
+              ${months.map(ym => `<option value="${ym}" ${ym === ui.month ? 'selected' : ''}>${formatYearMonthKorean(ym)}</option>`).join('')}
+            </select>
+            <select onchange="setAdScope(this.value)" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 shadow-2xs">
+              <option value="all" ${ui.adScope === 'all' ? 'selected' : ''}>광고 전체</option>
+              <option value="sales_only" ${ui.adScope === 'sales_only' ? 'selected' : ''}>매출 발생 상품만</option>
+              <option value="new_only" ${ui.adScope === 'new_only' ? 'selected' : ''}>신규고객 발생만</option>
+            </select>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderProductCell(bData, code) {
+      const item = bData.productCatalog[code];
+      const name = item ? item.name : code;
+      const starred = Boolean(item?.starred);
+      return `
+        <div class="flex items-center gap-2">
+          <button onclick="toggleProductStar(decodeURIComponent('${encodeURIComponent(code)}'))" class="text-sm ${starred ? 'text-amber-400' : 'text-slate-300 hover:text-amber-400'}" title="관심품목 즐겨찾기">★</button>
+          <div>
+            <div class="font-bold text-slate-900">${escapeHtml(name)}</div>
+            <div class="text-[10px] font-mono text-slate-400">${escapeHtml(code)}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function getFilteredAdItemsForMonth(bData, ym) {
+      const salesCodes = new Set(
+        Object.values(bData.salesRecords || {})
+          .filter(r => r.date?.startsWith(ym) && (r.sales || 0) > 0)
+          .map(r => r.code)
+      );
+      return Object.values(bData.adRecords || {}).filter(r => {
+        if (!r.date?.startsWith(ym)) return false;
+        if (ui.adScope === 'sales_only' && r.code && !salesCodes.has(r.code)) return false;
+        if (ui.adScope === 'new_only' && (r.newCust || 0) <= 0) return false;
+        return true;
+      });
+    }
+
+    window.openDayDetailModal = function (dateStr) {
+      const bData = appState.brands[ui.brand];
+      const titleEl = document.getElementById('modal-detail-title');
+      const bodyEl = document.getElementById('modal-detail-body');
+      if (titleEl) titleEl.textContent = `${formatDateWithWeekday(dateStr)} · ${ui.brand === 'pupping' ? '퍼핑' : '알집'} 상세 내역`;
+
+      const salesList = Object.values(bData.salesRecords || {}).filter(r => r.date === dateStr);
+      const poList = Object.values(bData.poRecords || {}).filter(r => (r.receiveDate || r.dueDate) === dateStr && (r.receiveQty > 0 || r.receiveAmt > 0));
+      const adList = Object.values(bData.adRecords || {}).filter(r => r.date === dateStr);
+
+      const salesSum = salesList.reduce((a, b) => a + (b.sales || 0), 0);
+      const poSum = poList.reduce((a, b) => a + (b.receiveAmt || 0), 0);
+      const adSum = adList.reduce((a, b) => a + (b.convSales || 0), 0);
+
+      if (bodyEl) {
+        bodyEl.innerHTML = `
+          <div class="space-y-5">
+            <div class="grid grid-cols-3 gap-3 tabular-nums">
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-[11px] font-bold text-slate-500">일 매출</div>
+                <div class="text-base font-extrabold text-slate-900 mt-1">${fmtWonOrUnaggregated(salesSum)}</div>
+              </div>
+              <div class="p-3.5 rounded-xl bg-blue-50/50 border border-blue-200">
+                <div class="text-[11px] font-bold text-blue-700">광고 발생매출</div>
+                <div class="text-base font-extrabold text-blue-700 mt-1">${fmtWonOrUnaggregated(adSum)}</div>
+              </div>
+              <div class="p-3.5 rounded-xl bg-rose-50/50 border border-rose-200">
+                <div class="text-[11px] font-bold text-rose-700">입고 확정금액</div>
+                <div class="text-base font-extrabold text-rose-700 mt-1">${fmtWonOrUnaggregated(poSum)}</div>
+              </div>
+            </div>
+
+            <div>
+              <h4 class="text-xs font-extrabold text-slate-800 mb-2">입고 예정 발주 상세 (${poList.length}건)</h4>
+              ${poList.length === 0 ? `<div class="p-6 text-center text-xs text-slate-400 border border-slate-200 rounded-xl">해당 일자의 입고 확정 발주 내역이 없습니다.</div>` : `
+                <div class="overflow-x-auto border border-slate-200 rounded-xl">
+                  <table class="w-full text-xs">
+                    <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                      <tr>
+                        <th class="p-2.5 text-left">발주번호</th>
+                        <th class="p-2.5 text-left">센터</th>
+                        <th class="p-2.5 text-left">상품</th>
+                        <th class="p-2.5 text-right">납품가능수량</th>
+                        <th class="p-2.5 text-right">입고 확정금액(매입가)</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 tabular-nums">
+                      ${poList.map(p => `
+                        <tr>
+                          <td class="p-2.5 font-mono text-[11px] text-slate-500">${escapeHtml(p.poNo)}</td>
+                          <td class="p-2.5 font-bold">${escapeHtml(p.center || '-')}</td>
+                          <td class="p-2.5">${renderProductCell(bData, p.code)}</td>
+                          <td class="p-2.5 text-right font-bold">${(p.receiveQty || 0).toLocaleString()}개</td>
+                          <td class="p-2.5 text-right font-extrabold text-rose-600">${fmtWonOrUnaggregated(p.receiveAmt)}</td>
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              `}
+            </div>
+          </div>
+        `;
+      }
+      openModal('modal-detail');
+    };
+
+    function renderCalendarView(bData) {
+      const ym = ui.month || new Date().toISOString().slice(0, 7);
+      const [yearNum, monthNum] = ym.split('-').map(Number);
+      const daysInMonth = new Date(yearNum, monthNum, 0).getDate();
+      const firstDayOfWeek = new Date(yearNum, monthNum - 1, 1).getDay();
+
+      const salesByDay = {};
+      const adByDay = {};
+      const newByDay = {};
+      const inbByDay = {};
+
+      Object.values(bData.salesRecords || {}).forEach(r => {
+        if (r.date?.startsWith(ym)) {
+          salesByDay[r.date] = (salesByDay[r.date] || 0) + (r.sales || 0);
+        }
+      });
+
+      getFilteredAdItemsForMonth(bData, ym).forEach(r => {
+        adByDay[r.date] = (adByDay[r.date] || 0) + (r.convSales || 0);
+        newByDay[r.date] = (newByDay[r.date] || 0) + (r.newCust || 0);
+      });
+
+      Object.values(bData.poRecords || {}).forEach(r => {
+        const d = r.receiveDate || r.dueDate;
+        if (d?.startsWith(ym) && (r.receiveQty > 0 || r.receiveAmt > 0)) {
+          inbByDay[d] = (inbByDay[d] || 0) + (r.receiveAmt || 0);
+        }
+      });
+
+      const totalSales = Object.values(salesByDay).reduce((a, b) => a + b, 0);
+      const totalAd = Object.values(adByDay).reduce((a, b) => a + b, 0);
+      const totalNew = Object.values(newByDay).reduce((a, b) => a + b, 0);
+      const totalInb = Object.values(inbByDay).reduce((a, b) => a + b, 0);
+
+      const salesDaysCount = Object.values(salesByDay).filter(v => v > 0).length;
+      const inbDaysCount = Object.values(inbByDay).filter(v => v > 0).length;
+      const hasAnyMonthData = totalSales > 0 || totalAd > 0 || totalNew > 0 || totalInb > 0;
+
+      const otherBrandKey = ui.brand === 'pupping' ? 'alzip' : 'pupping';
+      const otherBrandLabel = otherBrandKey === 'pupping' ? '퍼핑' : '알집';
+      const otherInbTotal = Object.values(appState.brands[otherBrandKey]?.poRecords || {})
+        .filter(r => (r.receiveDate || r.dueDate)?.startsWith(ym) && (r.receiveQty > 0 || r.receiveAmt > 0))
+        .reduce((a, b) => a + (b.receiveAmt || 0), 0);
+
+      let cumSales = 0;
+      let cumAd = 0;
+      let cumNew = 0;
+      let cumInb = 0;
+
+      const cells = [];
+      for (let i = 0; i < firstDayOfWeek; i++) {
+        cells.push(`<div class="min-h-[124px] bg-slate-50/40 border-b border-r border-slate-100"></div>`);
+      }
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = `${ym}-${String(day).padStart(2, '0')}`;
+        const dow = (firstDayOfWeek + day - 1) % 7;
+        const sVal = salesByDay[dateStr] || 0;
+        const aVal = adByDay[dateStr] || 0;
+        const nVal = newByDay[dateStr] || 0;
+        const iVal = inbByDay[dateStr] || 0;
+
+        cumSales += sVal;
+        cumAd += aVal;
+        cumNew += nVal;
+        cumInb += iVal;
+
+        const dispS = ui.calendarMode === 'cum' ? cumSales : sVal;
+        const dispA = ui.calendarMode === 'cum' ? cumAd : aVal;
+        const dispN = ui.calendarMode === 'cum' ? cumNew : nVal;
+        const dispI = ui.calendarMode === 'cum' ? cumInb : iVal;
+
+        const dayColor = dow === 0 ? 'text-rose-600' : dow === 6 ? 'text-blue-600' : 'text-slate-900';
+
+        cells.push(`
+          <div onclick="openDayDetailModal('${dateStr}')" class="min-h-[124px] p-2.5 border-b border-r border-slate-100 hover:bg-blue-50/30 cursor-pointer transition-colors flex flex-col justify-between">
+            <div class="text-xs font-extrabold ${dayColor}">${day}</div>
+            <div class="space-y-1 text-[11px] tabular-nums mt-2">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-slate-400">매출</span>
+                <span class="${dispS > 0 ? 'font-bold text-slate-900' : 'text-slate-300'}">${dispS > 0 ? `${Math.round(dispS).toLocaleString()}원` : '미집계'}</span>
+              </div>
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-slate-400">광고</span>
+                <span class="${dispA > 0 ? 'font-bold text-blue-600' : 'text-blue-300'}">${dispA > 0 ? `${Math.round(dispA).toLocaleString()}원` : '미집계'}</span>
+              </div>
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-slate-400">신규</span>
+                <span class="${dispN > 0 ? 'font-bold text-emerald-600' : 'text-emerald-300'}">${dispN > 0 ? `${Math.round(dispN).toLocaleString()}명` : '미집계'}</span>
+              </div>
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-slate-400">입고</span>
+                <span class="${dispI > 0 ? 'font-extrabold text-rose-600' : 'text-rose-300'}">${dispI > 0 ? `${Math.round(dispI).toLocaleString()}원` : '미집계'}</span>
+              </div>
+            </div>
+          </div>
+        `);
+      }
+
+      const trailingCells = (7 - (cells.length % 7)) % 7;
+      for (let i = 0; i < trailingCells; i++) {
+        cells.push(`<div class="min-h-[124px] bg-slate-50/40 border-b border-r border-slate-100"></div>`);
+      }
+
+      return `
+        <div class="max-w-[1360px] mx-auto space-y-5">
+          ${renderMonthHeaderBar(bData, '월간 캘린더')}
+
+          <!-- Status Bar -->
+          <div class="px-4 py-2.5 rounded-2xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <div class="flex flex-wrap items-center gap-2.5">
+              ${ui.isAdmin
+                ? `<span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">관리자 편집 모드</span>`
+                : `<button onclick="toggleAdminMode()" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold">읽기 전용 조회 모드 (관리자 로그인)</button>`}
+              <span class="text-slate-500">
+                ${hasAnyMonthData
+                  ? `${formatYearMonthKorean(ym)} 실시간 집계 반영 중`
+                  : '현재 등록된 데이터가 없습니다 (빈 상태 · 미집계)'}
+              </span>
+              ${otherInbTotal > 0 ? `
+                <button onclick="switchBrand('${otherBrandKey}')" class="text-blue-600 hover:underline font-bold">
+                  (참고: ${otherBrandLabel} 입고 ${otherInbTotal.toLocaleString()}원)
+                </button>
+              ` : ''}
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="copyViewLink()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-bold">조회 링크 복사</button>
+              <button onclick="resetAllPoRecords()" class="admin-only px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold">발주 내역 초기화</button>
+              <label class="admin-only cursor-pointer px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 text-blue-600 border border-slate-200 font-bold">
+                파일 업로드
+                <input type="file" multiple accept=".xlsx,.xls,.csv,.zip" class="hidden" onchange="handleGlobalFileSelect(event)" />
+              </label>
+            </div>
+          </div>
+
+          <!-- Monthly Cumulative KPI Summary -->
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+            <div class="text-xs font-extrabold text-slate-900">${formatYearMonthKorean(ym)} 누적 실적</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 tabular-nums">
+              <div class="p-4 rounded-xl border border-slate-200/90 bg-white">
+                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-500">
+                  <span class="w-1.5 h-1.5 rounded-full bg-slate-900"></span>
+                  <span>총매출</span>
+                </div>
+                <div class="text-2xl font-extrabold text-slate-900 mt-2">${fmtWonOrUnaggregated(totalSales)}</div>
+                <div class="text-[11px] text-slate-400 mt-1">${salesDaysCount}일 집계</div>
+              </div>
+
+              <div class="p-4 rounded-xl border border-slate-200/90 bg-white">
+                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-500">
+                  <span class="w-1.5 h-1.5 rounded-full bg-blue-600"></span>
+                  <span>광고 발생매출</span>
+                </div>
+                <div class="text-2xl font-extrabold text-slate-900 mt-2">${fmtWonOrUnaggregated(totalAd)}</div>
+                <div class="text-[11px] text-slate-400 mt-1">${daysInMonth}일 집계</div>
+              </div>
+
+              <div class="p-4 rounded-xl border border-slate-200/90 bg-white">
+                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-500">
+                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  <span>신규고객 수</span>
+                </div>
+                <div class="text-2xl font-extrabold text-slate-900 mt-2">${fmtPeopleOrUnaggregated(totalNew)}</div>
+                <div class="text-[11px] text-slate-400 mt-1">${daysInMonth}일 집계</div>
+              </div>
+
+              <div class="p-4 rounded-xl border border-slate-200/90 bg-white">
+                <div class="flex items-center gap-1.5 text-xs font-bold text-slate-500">
+                  <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
+                  <span>입고 확정금액</span>
+                </div>
+                <div class="text-2xl font-extrabold text-slate-900 mt-2">${fmtWonOrUnaggregated(totalInb)}</div>
+                <div class="text-[11px] text-slate-400 mt-1">${inbDaysCount}일 입고 기록</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Calendar Grid -->
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+              <div class="text-sm font-extrabold text-slate-900">${formatYearMonthKorean(ym)}</div>
+              <div class="inline-flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200 text-xs">
+                <button onclick="setCalendarMode('daily')" class="px-3 py-1 rounded-lg font-bold transition-all ${ui.calendarMode === 'daily' ? 'bg-white text-blue-600 shadow-2xs' : 'text-slate-500'}">일별</button>
+                <button onclick="setCalendarMode('cum')" class="px-3 py-1 rounded-lg font-bold transition-all ${ui.calendarMode === 'cum' ? 'bg-white text-blue-600 shadow-2xs' : 'text-slate-500'}">월 누적</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-7 border-b border-slate-200 bg-slate-50/60 text-center text-xs font-bold py-2.5">
+              <div class="text-rose-600">일</div>
+              <div class="text-slate-600">월</div>
+              <div class="text-slate-600">화</div>
+              <div class="text-slate-600">수</div>
+              <div class="text-slate-600">목</div>
+              <div class="text-slate-600">금</div>
+              <div class="text-blue-600">토</div>
+            </div>
+
+            <div class="grid grid-cols-7">
+              ${cells.join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSalesDailyView(bData) {
+      const ym = ui.month;
+      const [y, m] = ym.split('-').map(Number);
+      const days = new Date(y, m, 0).getDate();
+      const rows = [];
+      for (let d = 1; d <= days; d++) {
+        const dateStr = `${ym}-${String(d).padStart(2, '0')}`;
+        const s = Object.values(bData.salesRecords || {}).filter(r => r.date === dateStr).reduce((a, b) => a + (b.sales || 0), 0);
+        const q = Object.values(bData.outboundRecords || {}).filter(r => r.date === dateStr).reduce((a, b) => a + (b.qty || 0), 0);
+        const ad = Object.values(bData.adRecords || {}).filter(r => r.date === dateStr).reduce((a, b) => a + (b.convSales || 0), 0);
+        const inb = Object.values(bData.poRecords || {}).filter(r => (r.receiveDate || r.dueDate) === dateStr).reduce((a, b) => a + (b.receiveAmt || 0), 0);
+        if (s > 0 || q > 0 || ad > 0 || inb > 0) {
+          rows.push({ dateStr, s, q, ad, inb });
+        }
+      }
+
+      return `
+        <div class="max-w-[1360px] mx-auto space-y-5">
+          ${renderMonthHeaderBar(bData, '일자별 매출 · 입고 현황', '월간 일자별 순매출, 출고수량, 광고 전환매출 및 입고 확정금액')}
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            ${rows.length === 0 ? `<div class="py-16 text-center text-xs text-slate-400">해당 월의 일자별 집계 데이터가 없습니다.</div>` : `
+              <table class="w-full text-xs">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                  <tr>
+                    <th class="p-3.5 text-left">일자</th>
+                    <th class="p-3.5 text-right">매출액</th>
+                    <th class="p-3.5 text-right">출고수량</th>
+                    <th class="p-3.5 text-right">광고 발생매출</th>
+                    <th class="p-3.5 text-right">입고 확정금액</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 tabular-nums">
+                  ${rows.map(r => `
+                    <tr onclick="openDayDetailModal('${r.dateStr}')" class="hover:bg-blue-50/30 cursor-pointer">
+                      <td class="p-3.5 font-bold text-slate-800">${formatDateWithWeekday(r.dateStr)}</td>
+                      <td class="p-3.5 text-right font-extrabold text-slate-900">${fmtWonOrUnaggregated(r.s)}</td>
+                      <td class="p-3.5 text-right text-slate-600">${fmtQty(r.q)}</td>
+                      <td class="p-3.5 text-right text-blue-600 font-semibold">${fmtWonOrUnaggregated(r.ad)}</td>
+                      <td class="p-3.5 text-right text-rose-600 font-bold">${fmtWonOrUnaggregated(r.inb)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSalesProductView(bData, watchOnly = false) {
+      const ym = ui.month;
+      const map = new Map();
+      Object.values(bData.productCatalog || {}).forEach(p => {
+        if (watchOnly && !p.starred) return;
+        map.set(p.code, { code: p.code, sales: 0, qty: 0, inbAmt: 0, inbQty: 0 });
+      });
+
+      Object.values(bData.salesRecords || {}).filter(r => r.date?.startsWith(ym)).forEach(r => {
+        if (!map.has(r.code)) {
+          if (watchOnly) return;
+          map.set(r.code, { code: r.code, sales: 0, qty: 0, inbAmt: 0, inbQty: 0 });
+        }
+        map.get(r.code).sales += r.sales || 0;
+      });
+
+      Object.values(bData.poRecords || {}).filter(r => (r.receiveDate || r.dueDate)?.startsWith(ym)).forEach(r => {
+        if (!map.has(r.code)) {
+          if (watchOnly) return;
+          map.set(r.code, { code: r.code, sales: 0, qty: 0, inbAmt: 0, inbQty: 0 });
+        }
+        const item = map.get(r.code);
+        item.inbAmt += r.receiveAmt || 0;
+        item.inbQty += r.receiveQty || 0;
+      });
+
+      const list = Array.from(map.values()).sort((a, b) => (b.sales + b.inbAmt) - (a.sales + a.inbAmt));
+
+      return `
+        <div class="max-w-[1360px] mx-auto space-y-5">
+          ${renderMonthHeaderBar(bData, watchOnly ? '관심품목 실적 현황' : '상품별 매출 · 발주 현황')}
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            ${list.length === 0 ? `<div class="py-16 text-center text-xs text-slate-400">${watchOnly ? '즐겨찾기(★) 등록된 관심품목이 없습니다.' : '등록된 상품 데이터가 없습니다.'}</div>` : `
+              <table class="w-full text-xs">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                  <tr>
+                    <th class="p-3.5 text-left">상품명</th>
+                    <th class="p-3.5 text-right">월 매출액</th>
+                    <th class="p-3.5 text-right">입고 수량</th>
+                    <th class="p-3.5 text-right">입고 확정금액</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 tabular-nums">
+                  ${list.map(r => `
+                    <tr>
+                      <td class="p-3.5">${renderProductCell(bData, r.code)}</td>
+                      <td class="p-3.5 text-right font-extrabold text-slate-900">${fmtWonOrUnaggregated(r.sales)}</td>
+                      <td class="p-3.5 text-right text-slate-600">${fmtQty(r.inbQty)}</td>
+                      <td class="p-3.5 text-right font-bold text-rose-600">${fmtWonOrUnaggregated(r.inbAmt)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSalesComparisonView(bData, mode) {
+      const ym = ui.month;
+      const [y, m] = ym.split('-').map(Number);
+      const prevYm = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
+
+      const codes = new Set(Object.keys(bData.productCatalog || {}));
+      const items = Array.from(codes).map(code => {
+        const cur = Object.values(bData.salesRecords || {}).filter(r => r.date?.startsWith(ym) && r.code === code).reduce((a, b) => a + (b.sales || 0), 0);
+        const prev = Object.values(bData.salesRecords || {}).filter(r => r.date?.startsWith(prevYm) && r.code === code).reduce((a, b) => a + (b.sales || 0), 0);
+        return { code, cur, prev, diff: cur - prev };
+      }).filter(x => x.cur > 0 || x.prev > 0);
+
+      items.sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+      const shown = mode === 'top10' ? items.slice(0, 10) : items;
+
+      return `
+        <div class="max-w-[1360px] mx-auto space-y-5">
+          ${renderMonthHeaderBar(bData, mode === 'top10' ? '전월 대비 상승·하락 TOP10' : '전월 동기간 매출 비교', `${formatYearMonthKorean(prevYm)} 대비 ${formatYearMonthKorean(ym)} 비교`)}
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            ${shown.length === 0 ? `<div class="py-16 text-center text-xs text-slate-400">비교할 매출 기록이 없습니다.</div>` : `
+              <table class="w-full text-xs">
+                <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                  <tr>
+                    <th class="p-3.5 text-left">상품명</th>
+                    <th class="p-3.5 text-right">전월 (${formatYearMonthKorean(prevYm)})</th>
+                    <th class="p-3.5 text-right">당월 (${formatYearMonthKorean(ym)})</th>
+                    <th class="p-3.5 text-right">증감액</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 tabular-nums">
+                  ${shown.map(r => `
+                    <tr>
+                      <td class="p-3.5">${renderProductCell(bData, r.code)}</td>
+                      <td class="p-3.5 text-right text-slate-500">${fmtWonOrUnaggregated(r.prev)}</td>
+                      <td class="p-3.5 text-right font-bold text-slate-900">${fmtWonOrUnaggregated(r.cur)}</td>
+                      <td class="p-3.5 text-right font-extrabold ${r.diff >= 0 ? 'text-rose-600' : 'text-blue-600'}">
+                        ${r.diff >= 0 ? `+${r.diff.toLocaleString()}원` : `${r.diff.toLocaleString()}원`}
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderSalesPoView(bData) {
+      const ym = ui.month;
+      const poItems = Object.values(bData.poRecords || {})
+        .filter(r => (r.receiveDate || r.dueDate)?.startsWith(ym) && (r.receiveQty > 0 || r.receiveAmt > 0))
+        .sort((a, b) => String(b.receiveDate || b.dueDate).localeCompare(String(a.receiveDate || a.dueDate)));
+
+      const totalQty = poItems.reduce((a, b) => a + (b.receiveQty || 0), 0);
+      const totalAmt = poItems.reduce((a, b) => a + (b.receiveAmt || 0), 0);
+
+      return `
+        <div class="max-w-[1360px] mx-auto space-y-5">
+          ${renderMonthHeaderBar(bData, '쿠팡 로켓배송 발주 · 입고 확정 내역', '업체납품가능수량이 있는 건의 발주금액(매입가) 기준')}
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 tabular-nums">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200">
+              <div class="text-xs font-bold text-slate-500">당월 발주 품목 건수</div>
+              <div class="text-xl font-extrabold text-slate-900 mt-1.5">${poItems.length.toLocaleString()}건</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200">
+              <div class="text-xs font-bold text-slate-500">납품가능 수량 합계</div>
+              <div class="text-xl font-extrabold text-blue-600 mt-1.5">${totalQty.toLocaleString()}개</div>
+            </div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200">
+              <div class="text-xs font-bold text-slate-500">입고 확정금액 (매입가)</div>
+              <div class="text-xl font-extrabold text-rose-600 mt-1.5">${fmtWonOrUnaggregated(totalAmt)}</div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            ${poItems.length === 0 ? `<div class="py-16 text-center text-xs text-slate-400">해당 월의 발주·입고 내역이 없습니다.</div>` : `
+              <div class="overflow-x-auto">
+                <table class="w-full text-xs">
+                  <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 font-bold">
+                    <tr>
+                      <th class="p-3.5 text-left">입고예정일</th>
+                      <th class="p-3.5 text-left">발주번호</th>
+                      <th class="p-3.5 text-left">물류센터</th>
+                      <th class="p-3.5 text-left">상품명</th>
+                      <th class="p-3.5 text-right">납품가능수량</th>
+                      <th class="p-3.5 text-right">입고 확정금액</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 tabular-nums">
+                    ${poItems.map(p => `
+                      <tr>
+                        <td class="p-3.5 font-bold text-slate-800">${escapeHtml(p.receiveDate || p.dueDate)}</td>
+                        <td class="p-3.5 font-mono text-[11px] text-slate-500">${escapeHtml(p.poNo)}</td>
+                        <td class="p-3.5 font-bold">${escapeHtml(p.center || '-')}</td>
+                        <td class="p-3.5">${renderProductCell(bData, p.code)}</td>
+                        <td class="p-3.5 text-right font-bold">${(p.receiveQty || 0).toLocaleString()}개</td>
+                        <td class="p-3.5 text-right font-extrabold text-rose-600">${fmtWonOrUnaggregated(p.receiveAmt)}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
 
     function renderProductsView(bData) {
       const products = Object.values(bData.productCatalog).filter(p => {
@@ -3794,7 +3666,7 @@
             <div class="px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 class="text-sm font-extrabold text-slate-900">${ui.brand === 'pupping' ? '퍼핑 (PUPPING)' : '알집 (ALZIP)'} 상품 마스터 (${products.length}개)</h3>
-                <p class="text-[11px] text-slate-500">상품명에 '퍼핑'이 포함되면 퍼핑, 포함되지 않으면 알집 브랜드로 자동 분류됩니다.</p>
+                <p class="text-[11px] text-slate-500">상품명에 '퍼핑'이 포함되면 퍼핑, 알집 키워드가 포함되면 알집 브랜드로 자동 분류됩니다.</p>
               </div>
               <input
                 type="text"
@@ -4154,12 +4026,12 @@
       const targetRow = getFilteredShipmentRows()[rowIdx];
       if (!targetRow) return;
       if (colName === '성명') {
-        const cInfo = lookupCenterInfo(value);
-        targetRow['성명'] = cInfo ? cInfo.shortName : toShortCenterName(value);
-        if (cInfo) {
-          targetRow['전화번호'] = cInfo.phone;
-          targetRow['주소'] = cInfo.addr;
-        }
+        const matched = lookupCenterFromAddressSheet(value);
+        const resolvedCenter = matched ? matched.center : toShortCenterName(value);
+        targetRow['성명'] = resolvedCenter;
+        targetRow._rawCenter = resolvedCenter;
+        targetRow['전화번호'] = matched ? matched.phone : '';
+        targetRow['주소'] = matched ? matched.addr : '';
         saveCloudState(null, true);
         renderApp();
         return;
@@ -4211,13 +4083,17 @@
       const activeReqDates = Array.from(new Set(activeDueDates.map(d => calcShipmentRequestDate(d)).filter(Boolean))).sort();
       const totalBoxes = rows.reduce((acc, r) => acc + parseNumber(r._qty || r['박스수량']), 0);
       const previewExcelName = `발주양식_${(activeDueDates[0] || uniqueDates[0] || new Date().toISOString().slice(0, 10)).replace(/-/g, '')} 입고.xlsx`;
+      const addrTable = appState.centerAddressTable || [];
+      const missingAddressCenters = Array.from(new Set(
+        rows.filter(r => r['성명'] && (!r['전화번호'] || !r['주소'])).map(r => r['성명'])
+      ));
 
       return `
         <div class="max-w-[1360px] mx-auto space-y-4">
           <div class="bg-white px-5 py-4 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 class="text-xl font-extrabold text-slate-900">퍼핑 쿠팡 쉽먼트 발주서 변환 · 자동 발송</h1>
-              <p class="text-xs text-slate-500 mt-0.5">퍼핑 발주 양식(거래처·성명·전화번호·주소·택배사·품목명) 6개 필수 칸만 자동 입력 · 주문번호·박스수량 포함 나머지 빈칸 유지</p>
+              <p class="text-xs text-slate-500 mt-0.5">발주서에서 [물류센터]만 추출 → [주소] 시트 A열 대조 후 B열(전화번호)·C열(주소) 자동 입력</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button onclick="openMailModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-bold">
@@ -4247,16 +4123,33 @@
               </div>
               <div>
                 <div class="text-xs sm:text-sm font-extrabold text-slate-900">쿠팡 발주서리스트 ZIP 또는 엑셀 파일 업로드 (다중 파일 동시 지원)</div>
-                <div class="text-[11px] text-slate-500 mt-0.5">ZIP 여러 개를 한꺼번에 끌어다 놓으셔도 자동 해제·합산되며, 원본 파일도 메일 첨부 대기열에 자동 등록됩니다.</div>
+                <div class="text-[11px] text-slate-500 mt-0.5">발주서의 [물류센터]만 추출해 [주소] 시트(A·B·C열) 기준으로 자동 변환합니다. (발주양식 .xls 파일도 드롭 시 [주소] 시트 자동 갱신)</div>
               </div>
             </div>
-            <label class="cursor-pointer px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0">
-              발주서 파일 선택
-              <input type="file" multiple accept=".zip,.xlsx,.xls,.csv" class="hidden" onchange="processShipmentFiles(this.files); this.value='';" />
-            </label>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-bold">
+                [주소] 시트 엑셀(.xls/.xlsx) 불러오기
+                <input type="file" accept=".xls,.xlsx" class="hidden" onchange="importAddressSheetFile(this.files); this.value='';" />
+              </label>
+              <label class="cursor-pointer px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">
+                발주서 파일 선택
+                <input type="file" multiple accept=".zip,.xlsx,.xls,.csv" class="hidden" onchange="processShipmentFiles(this.files); this.value='';" />
+              </label>
+            </div>
           </div>
 
-          <!-- Order Date & Shipment Request Date Info Bar -->
+          ${missingAddressCenters.length > 0 ? `
+            <div class="px-4 py-3 rounded-2xl bg-rose-50 border border-rose-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="font-bold text-rose-800">
+                ⚠️ [주소] 시트 A열에 미등록된 물류센터: <span class="underline">${escapeHtml(missingAddressCenters.join(', '))}</span> — 아래 [주소] 시트 관리에서 B열(전화번호)·C열(주소)을 등록하거나 발주양식 파일을 불러와 주세요.
+              </div>
+              <button onclick="ui.showAddressSheetPanel = true; renderApp();" class="px-3 py-1 rounded-lg bg-rose-600 text-white font-bold">
+                미등록 센터 바로 추가
+              </button>
+            </div>
+          ` : ''}
+
+          <!-- Order Date, Shipment Request Date & [주소] Sheet Toggle Bar -->
           <div class="px-4 py-3 rounded-2xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-3">
               <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs">
@@ -4273,10 +4166,55 @@
                 ${activeReqDates.length > 0 ? `<span class="text-[10px] font-semibold text-amber-700">(입고 2일 전 · 주말 시 금요일 보정)</span>` : ''}
               </div>
             </div>
-            <button onclick="switchRoute('products')" class="text-[11px] font-bold text-slate-500 hover:text-blue-600">
-              상품·약칭 관리 (${Object.keys(appState.shipmentAliases || {}).length}건) →
-            </button>
+            <div class="flex items-center gap-3">
+              <button onclick="toggleAddressSheetPanel()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold">
+                <span>[주소] 시트 마스터 (${addrTable.length}개 센터)</span>
+                <span>${ui.showAddressSheetPanel ? '▲ 닫기' : '▼ 보기/수정'}</span>
+              </button>
+              <button onclick="switchRoute('products')" class="text-[11px] font-bold text-slate-500 hover:text-blue-600">
+                상품·약칭 관리 (${Object.keys(appState.shipmentAliases || {}).length}건) →
+              </button>
+            </div>
           </div>
+
+          ${ui.showAddressSheetPanel ? `
+            <div class="p-4 rounded-2xl bg-white border border-slate-200 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 class="text-sm font-extrabold text-slate-900">발주 양식 [주소] 시트 대조 테이블 (A열: 물류센터 → B열: 전화번호 · C열: 주소)</h3>
+                  <p class="text-[11px] text-slate-500">수정하거나 새로 추가한 내용은 클라우드에 영구 보관되며, 발주서 변환 및 다운로드 파일의 [주소] 시트에 동일 반영됩니다.</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <input id="addr-sheet-new-center" type="text" value="${escapeHtml(missingAddressCenters[0] || '')}" placeholder="A열: 물류센터 (예: 인천36)" class="w-36 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
+                  <input id="addr-sheet-new-phone" type="text" placeholder="B열: 전화번호 (예: 032-720-7000)" class="w-40 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
+                  <input id="addr-sheet-new-addr" type="text" placeholder="C열: 물류센터 도로명 주소" class="w-64 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs" />
+                  <button onclick="addAddressSheetRow()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">+ 추가/덮어쓰기</button>
+                </div>
+              </div>
+              <div class="overflow-x-auto max-h-64 border border-slate-200 rounded-xl">
+                <table class="w-full text-xs">
+                  <thead class="sticky top-0 bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                    <tr>
+                      <th class="p-2.5 text-left w-32">A열 (물류센터)</th>
+                      <th class="p-2.5 text-left w-40">B열 (전화번호)</th>
+                      <th class="p-2.5 text-left">C열 (주소)</th>
+                      <th class="p-2.5 text-center w-14">삭제</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${addrTable.map((entry, idx) => `
+                      <tr>
+                        <td class="p-1.5"><input type="text" value="${escapeHtml(entry.center)}" onchange="updateAddressSheetRow(${idx}, 'center', this.value)" class="w-full px-2 py-1 rounded border border-transparent hover:border-slate-300 focus:border-blue-500 font-bold" /></td>
+                        <td class="p-1.5"><input type="text" value="${escapeHtml(entry.phone)}" onchange="updateAddressSheetRow(${idx}, 'phone', this.value)" class="w-full px-2 py-1 rounded border border-transparent hover:border-slate-300 focus:border-blue-500" /></td>
+                        <td class="p-1.5"><input type="text" value="${escapeHtml(entry.addr)}" onchange="updateAddressSheetRow(${idx}, 'addr', this.value)" class="w-full px-2 py-1 rounded border border-transparent hover:border-slate-300 focus:border-blue-500" /></td>
+                        <td class="p-1.5 text-center"><button onclick="deleteAddressSheetRow(${idx})" class="text-slate-400 hover:text-rose-600 font-bold">×</button></td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ` : ''}
 
           <div class="px-4 py-3 rounded-2xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <div class="flex flex-wrap items-center gap-2">
@@ -4337,7 +4275,7 @@
                               type="text"
                               value="${escapeHtml(r[col] ?? '')}"
                               onchange="updateShipmentCell(${rIdx}, '${col}', this.value)"
-                              class="px-2 py-1 rounded border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white bg-transparent text-xs ${col === '품목명' ? 'w-64 font-bold text-slate-900' : col === '주소' || col === '보내는분주소' ? 'w-64' : col === '박스수량' || col === '수량' ? 'w-16 text-right font-bold text-blue-700' : 'w-28'}"
+                              class="px-2 py-1 rounded border border-transparent hover:border-slate-300 focus:border-blue-500 focus:bg-white bg-transparent text-xs ${col === '품목명' ? 'w-64 font-bold text-slate-900' : col === '주소' || col === '보내는분주소' ? 'w-80' : col === '박스수량' || col === '수량' ? 'w-16 text-right font-bold text-blue-700' : 'w-28'}"
                             />
                           </td>
                         `).join('')}
