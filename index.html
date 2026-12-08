@@ -1010,11 +1010,19 @@
         if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
       }
       const s = String(raw).trim();
+      if (/^\d{5}(?:\.\d+)?$/.test(s)) {
+        const serial = Number(s);
+        if (serial > 25000 && serial < 80000) {
+          const utcDays = Math.floor(serial - 25569);
+          const d = new Date(utcDays * 86400 * 1000);
+          if (!isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+        }
+      }
       const m = s.match(/(20\d{2})[-./년\s]*(\d{1,2})[-./월\s]*(\d{1,2})/);
       if (m) {
         return `${m[1]}-${m[2].padStart(2, '0')}-${m[3].padStart(2, '0')}`;
       }
-      const shortY = s.match(/^(\d{2})[-./](\d{1,2})[-./](\d{1,2})/);
+      const shortY = s.match(/^(\d{2})[-./]\s*(\d{1,2})[-./]\s*(\d{1,2})/);
       if (shortY) {
         return `20${shortY[1]}-${shortY[2].padStart(2, '0')}-${shortY[3].padStart(2, '0')}`;
       }
@@ -1249,33 +1257,62 @@
         '입고예정일자',
         '납품예정일시',
         '납품예정일',
+        '입고일시',
+        '입고일',
+        '납기일',
         '입고예정'
       ]);
       const parsedCol = normalizeDate(colVal);
       if (parsedCol) return parsedCol;
-      if (row && row._metaDueDate) return normalizeDate(row._metaDueDate);
+      if (row && row._metaDueDate) {
+        const metaDue = normalizeDate(row._metaDueDate);
+        if (metaDue) return metaDue;
+      }
+      const fallbackOrderVal = findCol(row, ['발주일시', '발주일', '하차일시', '주문일']);
+      const parsedFallback = normalizeDate(fallbackOrderVal);
+      if (parsedFallback) return parsedFallback;
+      if (row && row._metaOrderDate) {
+        const metaOrd = normalizeDate(row._metaOrderDate);
+        if (metaOrd) return metaOrd;
+      }
       if (row && row._metaFileDate) return normalizeDate(row._metaFileDate);
       return '';
     }
 
-    function extractPoPurchaseAmount(row, qty = 0) {
+    function extractPoPurchaseAmount(row) {
       const keys = Object.keys(row || {});
-      const poAmountKey = keys.find(k => {
+      // 1순위: '발주금액' 그룹 하위의 '매입가' 열 값을 그대로 사용 (단가 × 수량 계산 안 함)
+      const poPurchaseKey = keys.find(k => {
         const nk = normText(k);
-        return nk.startsWith('발주금액') && (nk.endsWith('매입가') || nk.endsWith('매입금액'));
+        if (nk.includes('입고금액') || nk.includes('입고매입') || nk.includes('단가') || nk.includes('부가세') || nk.includes('총발주')) return false;
+        return (nk.includes('발주금액') || nk.includes('발주매입')) &&
+          (nk.includes('매입가') || nk.includes('매입금액'));
       });
-      if (poAmountKey) {
-        const val = parseNumber(row[poAmountKey]);
-        if (val > 0) return val;
+      if (poPurchaseKey) {
+        return parseNumber(row[poPurchaseKey]);
       }
-      const unitOrPurchaseVal = parseNumber(findCol(row, ['매입가']));
-      const supplyVal = parseNumber(findCol(row, ['공급가', '공급가액']));
-      if (unitOrPurchaseVal > 0 && supplyVal > 0 && qty > 0 && Math.abs(unitOrPurchaseVal * qty - supplyVal) <= 10) {
-        return supplyVal;
+
+      // 2순위: 단일 헤더 양식에서 '매입금액' 또는 '매입가' 열 (입고금액·단가 제외)
+      const directPurchaseKey = keys.find(k => {
+        const nk = normText(k);
+        if (nk.includes('입고금액') || nk.includes('입고매입') || nk.includes('단가') || nk.includes('부가세') || nk.includes('총발주') || nk.includes('총입고')) return false;
+        return nk === '매입가' || nk === '매입금액' || nk.startsWith('매입가(') || nk.startsWith('매입금액(');
+      });
+      if (directPurchaseKey) {
+        return parseNumber(row[directPurchaseKey]);
       }
-      if (unitOrPurchaseVal > 0) return unitOrPurchaseVal;
-      if (supplyVal > 0) return supplyVal;
-      return parseNumber(findCol(row, ['총발주매입금', '총발주 매입금', '발주금액']));
+
+      // 3순위: 매입가 열이 없는 경우 발주금액_공급가 / 공급가액
+      const supplyKey = keys.find(k => {
+        const nk = normText(k);
+        if (nk.includes('입고금액') || nk.includes('단가')) return false;
+        return nk.includes('공급가') || nk.includes('납품금액') || nk.includes('입고예정금액');
+      });
+      if (supplyKey) {
+        return parseNumber(row[supplyKey]);
+      }
+
+      return 0;
     }
 
     function extractPoNumberFromFileName(fileName) {
@@ -1431,50 +1468,66 @@
         for (let c = 0; c < row.length; c++) {
           const label = normText(row[c]);
           if (!label) continue;
-          const findNeighborVal = () => {
+          const findNeighborVal = (validator = null) => {
+            const isValid = (v) => {
+              if (v === '' || v === null || v === undefined || normText(v) === label) return false;
+              return validator ? validator(v) : true;
+            };
             for (let nc = c + 1; nc < row.length; nc++) {
-              if (row[nc] !== '' && row[nc] !== null && row[nc] !== undefined && normText(row[nc]) !== label) {
-                return row[nc];
-              }
+              if (isValid(row[nc])) return row[nc];
             }
             for (let nr = r + 1; nr <= Math.min(headerRowIdx - 1, r + 2); nr++) {
               for (let nc = Math.max(0, c - 2); nc <= Math.min((grid[nr]?.length || 1) - 1, c + 2); nc++) {
                 const v = grid[nr]?.[nc];
-                if (v !== '' && v !== null && v !== undefined && normText(v) !== label) return v;
+                if (isValid(v)) return v;
               }
             }
             return '';
           };
 
           if (label.includes('발주번호') && !metaPoNo) {
-            const v = String(findNeighborVal()).trim();
+            const v = String(findNeighborVal(val => /\d{5,}/.test(String(val)))).trim();
             if (v) metaPoNo = v;
           } else if ((label.includes('입고예정일') || label.includes('납품예정일')) && !metaDueDate) {
-            const d = normalizeDate(findNeighborVal());
+            const d = normalizeDate(findNeighborVal(val => Boolean(normalizeDate(val))));
             if (d) metaDueDate = d;
           } else if ((label.includes('발주일') || label.includes('주문일')) && !metaOrderDate) {
-            const d = normalizeDate(findNeighborVal());
+            const d = normalizeDate(findNeighborVal(val => Boolean(normalizeDate(val))));
             if (d) metaOrderDate = d;
           } else if ((label.includes('물류센터') || label.includes('입고센터') || label.includes('납품처')) && !metaCenter) {
-            const v = String(findNeighborVal()).trim();
+            const v = String(findNeighborVal(val => {
+              const nv = normText(val);
+              return nv.length >= 2 && !['주소', '입고예정일시', '물류센터', '회송담당자'].includes(nv);
+            })).trim();
             if (v) metaCenter = v;
           } else if ((label === '주소' || label.includes('센터주소') || label.includes('납품처주소')) && !metaCenterAddr) {
-            const v = String(findNeighborVal()).trim();
-            if (v && v.length >= 6) metaCenterAddr = v;
+            const v = String(findNeighborVal(val => String(val).trim().length >= 6)).trim();
+            if (v) metaCenterAddr = v;
           } else if ((label.includes('전화번호') || label.includes('연락처')) && !metaCenterPhone) {
-            const v = String(findNeighborVal()).trim();
-            if (v && v.replace(/\D/g, '').length >= 7) metaCenterPhone = v;
+            const v = String(findNeighborVal(val => String(val).replace(/\D/g, '').length >= 7)).trim();
+            if (v) metaCenterPhone = v;
           }
         }
       }
 
       const parentRow = headerRowIdx > 0 ? (grid[headerRowIdx - 1] || []) : [];
       const rawHeaderRow = grid[headerRowIdx] || [];
+      const subAmountHeaders = new Set(['매입가', '매입금액', '공급가', '공급가액', '부가세', '세액', '총발주매입금', '총입고매입금']);
+      let activeGroupParent = '';
       const colKeys = rawHeaderRow.map((cell, cIdx) => {
         const child = String(cell ?? '').trim();
-        const parent = String(parentRow[cIdx] ?? '').trim();
+        const rawParent = String(parentRow[cIdx] ?? '').trim();
+        const normChild = normText(child);
+        if (rawParent && normText(rawParent) !== normChild && !headerKeywords.includes(normText(rawParent))) {
+          activeGroupParent = rawParent;
+        } else if (!rawParent && subAmountHeaders.has(normChild) && activeGroupParent) {
+          // 병합이 풀린 엑셀에서도 발주금액/입고금액 하위 매입가·공급가 그룹명 유지
+        } else {
+          activeGroupParent = '';
+        }
+        const parent = rawParent || (subAmountHeaders.has(normChild) ? activeGroupParent : '');
         if (!child && !parent) return `__col_${cIdx}`;
-        if (parent && child && normText(parent) !== normText(child) && !headerKeywords.includes(normText(parent))) {
+        if (parent && child && normText(parent) !== normChild && !headerKeywords.includes(normText(parent))) {
           return `${parent}_${child}`;
         }
         return child || parent;
@@ -1680,7 +1733,7 @@
                 continue;
               }
 
-              const purchasePriceTotal = extractPoPurchaseAmount(r, effectiveQty);
+              const purchasePriceTotal = extractPoPurchaseAmount(r);
               const finalAmt = purchasePriceTotal;
 
               if (targetBrand === 'pupping') {
@@ -1889,7 +1942,7 @@
             const baseName = cleanCoupangItemBaseName(rawName, rawOption) || stripBrandPrefix(rawName);
             if (!baseName && !rawCode) continue;
 
-            const totalPoAmt = extractPoPurchaseAmount(r, qty);
+            const totalPoAmt = extractPoPurchaseAmount(r);
             const unitPrice = qty > 0 ? Math.round(totalPoAmt / qty) : 0;
 
             const rawExcelPhone = String(findCol(r, ['물류센터연락처', '입고센터연락처', '센터연락처', '센터전화번호', '전화번호', '연락처']) || r._metaCenterPhone || '').trim();
