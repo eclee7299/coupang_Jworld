@@ -1097,7 +1097,7 @@
     function stripUnitAndSpecNoise(str) {
       return stripBrandPrefix(str)
         .replace(/\s+폭\s*\d+(?:\.\d+)?cm\s*[x×*]\s*길이\s*\d+(?:\.\d+)?m/gi, '')
-        .replace(/\s+1(개|세트|팩|입|매|장|ea)\b/gi, '')
+        .replace(/\s+1(개|세트|팩|입|매|장|ea)(?=\s|$)/gi, '')
         .replace(/\s+/g, ' ')
         .trim();
     }
@@ -1669,11 +1669,9 @@
               const poKey = `${poNo}_${center || 'ALL'}_${effectiveCode}_${dueDate}`;
               const batchMapKey = `${targetBrand}::${poKey}`;
               if (poBatchMap.has(batchMapKey)) {
-                const acc = poBatchMap.get(batchMapKey);
-                acc.record.orderQty += effectiveQty;
-                acc.record.receiveQty += effectiveQty;
-                acc.record.orderAmt += purchasePriceTotal;
-                acc.record.receiveAmt += finalAmt;
+                // 동일 발주번호·동일 품목의 중복 시트/행은 합산하지 않고 건너뜀
+                skippedZeroPoRows++;
+                continue;
               } else {
                 poBatchMap.set(batchMapKey, {
                   targetBrand,
@@ -1857,10 +1855,9 @@
             const batchKey = `${mKey}::${poInstanceKey}`;
 
             if (batchPoMap.has(batchKey)) {
-              const prevBatch = batchPoMap.get(batchKey);
-              prevBatch.qty += qty;
-              prevBatch.totalPoAmt += totalPoAmt;
+              // 동일 발주번호(poInstanceKey) 내 중복 시트/행은 수량을 2배로 더하지 않고 무시
               mergedDupCount++;
+              continue;
             } else {
               batchPoMap.set(batchKey, {
                 mKey,
