@@ -549,9 +549,9 @@
       { shortName: '호법1', keys: ['호법1', '호법'], name: '쿠팡 호법1센터', phone: '031-645-7000', addr: '경기도 이천시 호법면 중부대로 797번길 170' },
       { shortName: '이천1', keys: ['이천1', '이천'], name: '쿠팡 이천1센터', phone: '031-639-7000', addr: '경기도 이천시 부발읍 경충대로 2092번길 39-47' },
       { shortName: '평택1', keys: ['평택1', '평택'], name: '쿠팡 평택1센터', phone: '031-8054-7000', addr: '경기도 평택시 청북읍 드림산단로 91' },
-      { shortName: '안성4', keys: ['안성4'], name: '쿠팡 안성4센터', phone: '031-8056-7000', addr: '경기도 안성시 일죽면 서동대로 7352-24' },
-      { shortName: '안성5', keys: ['안성5'], name: '쿠팡 안성5센터', phone: '031-8057-7000', addr: '경기도 안성시 원곡면 지문로 529' },
-      { shortName: '안성8', keys: ['안성8', '안성'], name: '쿠팡 안성8센터', phone: '031-8058-7000', addr: '경기도 안성시 죽산면 걸미로 331' },
+      { shortName: '안성4', keys: ['안성4'], name: '쿠팡 안성4센터', phone: '031-8056-7000', addr: '경기도 안성시 죽산면 녹배길 35' },
+      { shortName: '안성5', keys: ['안성5'], name: '쿠팡 안성5센터', phone: '031-8057-7000', addr: '경기도 안성시 원곡면 원곡물류단지1로 61' },
+      { shortName: '안성8', keys: ['안성8', '안성'], name: '쿠팡 안성8센터', phone: '031-8058-7000', addr: '경기도 안성시 일죽면 노성로 168-121' },
       { shortName: '곤지암1', keys: ['곤지암1', '곤지암'], name: '쿠팡 곤지암1센터', phone: '031-799-7000', addr: '경기도 광주시 곤지암읍 경충대로 731' },
       { shortName: '여주1', keys: ['여주1', '여주'], name: '쿠팡 여주1센터', phone: '031-887-7000', addr: '경기도 여주시 가남읍 여주남로 541' },
       { shortName: '시흥1', keys: ['시흥1', '시흥'], name: '쿠팡 시흥1센터', phone: '031-500-7000', addr: '경기도 시흥시 정왕동 2167-3' },
@@ -1212,8 +1212,14 @@
           const shortName = toShortCenterName(r['성명']);
           r['성명'] = shortName;
           const cInfo = lookupCenterInfo(shortName);
-          if (cInfo) {
+          if (r._sourcePhone) {
+            r['전화번호'] = r._sourcePhone;
+          } else if (cInfo) {
             r['전화번호'] = cInfo.phone;
+          }
+          if (r._sourceAddr) {
+            r['주소'] = r._sourceAddr;
+          } else if (cInfo) {
             r['주소'] = cInfo.addr;
           }
         }
@@ -1416,6 +1422,8 @@
       let metaDueDate = '';
       let metaOrderDate = '';
       let metaCenter = '';
+      let metaCenterAddr = '';
+      let metaCenterPhone = '';
       const metaFileDate = extractDateFromFileName(fileName);
 
       for (let r = 0; r < headerRowIdx; r++) {
@@ -1450,6 +1458,12 @@
           } else if ((label.includes('물류센터') || label.includes('입고센터') || label.includes('납품처')) && !metaCenter) {
             const v = String(findNeighborVal()).trim();
             if (v) metaCenter = v;
+          } else if ((label === '주소' || label.includes('센터주소') || label.includes('납품처주소')) && !metaCenterAddr) {
+            const v = String(findNeighborVal()).trim();
+            if (v && v.length >= 6) metaCenterAddr = v;
+          } else if ((label.includes('전화번호') || label.includes('연락처')) && !metaCenterPhone) {
+            const v = String(findNeighborVal()).trim();
+            if (v && v.replace(/\D/g, '').length >= 7) metaCenterPhone = v;
           }
         }
       }
@@ -1482,7 +1496,9 @@
         const obj = {
           _metaFileDate: metaFileDate,
           _metaDueDate: metaDueDate,
-          _metaOrderDate: metaOrderDate
+          _metaOrderDate: metaOrderDate,
+          _metaCenterAddr: metaCenterAddr,
+          _metaCenterPhone: metaCenterPhone
         };
 
         colKeys.forEach((key, cIdx) => {
@@ -1876,6 +1892,11 @@
             const totalPoAmt = extractPoPurchaseAmount(r, qty);
             const unitPrice = qty > 0 ? Math.round(totalPoAmt / qty) : 0;
 
+            const rawExcelPhone = String(findCol(r, ['물류센터연락처', '입고센터연락처', '센터연락처', '센터전화번호', '전화번호', '연락처']) || r._metaCenterPhone || '').trim();
+            const rawExcelAddr = String(findCol(r, ['물류센터주소', '입고센터주소', '납품처주소', '센터주소', '주소', '배송지']) || r._metaCenterAddr || '').trim();
+            const validExcelPhone = rawExcelPhone.replace(/\D/g, '').length >= 7 ? rawExcelPhone : '';
+            const validExcelAddr = rawExcelAddr.length >= 6 ? rawExcelAddr : '';
+
             const mKey = getMergeKey(centerShortName, dueDate, rawCode, baseName) || `${poInstanceKey}_${processedItemCount}`;
             const batchKey = `${mKey}::${poInstanceKey}`;
 
@@ -1891,8 +1912,10 @@
                 dueDate,
                 centerShortName,
                 centerFullName,
-                phone: cInfo ? cInfo.phone : String(findCol(r, ['전화번호', '연락처'])).trim(),
-                address: cInfo ? cInfo.addr : String(findCol(r, ['주소', '배송지'])).trim(),
+                sourcePhone: validExcelPhone,
+                sourceAddr: validExcelAddr,
+                phone: validExcelPhone || (cInfo ? cInfo.phone : ''),
+                address: validExcelAddr || (cInfo ? cInfo.addr : ''),
                 rawCode,
                 rawName,
                 rawOption,
@@ -1968,6 +1991,8 @@
             _rawName: entry.rawName,
             _rawCode: entry.rawCode,
             _qty: entry.qty,
+            _sourcePhone: entry.sourcePhone || '',
+            _sourceAddr: entry.sourceAddr || '',
             '거래처': '쿠팡',
             '성명': entry.centerShortName,
             '전화번호': entry.phone,
