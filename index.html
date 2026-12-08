@@ -585,9 +585,9 @@
       '품목명', '박스수량', '기본운임', '금액'
     ]);
 
-    // 퍼핑 발주 양식에서 값이 채워지는 7개 열 (박스수량 포함 나머지 열은 모두 빈칸 유지)
+    // 퍼핑 발주 양식에서 값이 채워지는 6개 열 (주문번호·박스수량 포함 나머지 열은 모두 빈칸 유지)
     const FILLED_SHIPMENT_COLUMNS = new Set([
-      '거래처', '성명', '전화번호', '주소', '택배사', '주문번호', '품목명'
+      '거래처', '성명', '전화번호', '주소', '택배사', '품목명'
     ]);
 
     const DEFAULT_MAIL_SETTINGS = {
@@ -706,10 +706,13 @@
 
     async function initFirebase() {
       try {
-        const fbConfig = typeof __firebase_config !== 'undefined'
-          ? JSON.parse(__firebase_config)
-          : EMBEDDED_FIREBASE_CONFIG;
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'pupping-ops-prod';
+        let fbConfig = EMBEDDED_FIREBASE_CONFIG;
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          fbConfig = typeof __firebase_config === 'string'
+            ? JSON.parse(__firebase_config)
+            : __firebase_config;
+        }
+        const appId = typeof __app_id !== 'undefined' && __app_id ? __app_id : 'pupping-ops-prod';
 
         const app = initializeApp(fbConfig);
         auth = getAuth(app);
@@ -907,7 +910,6 @@
           shipmentRows: appState.shipmentRows,
           updatedAt: new Date().toISOString()
         }));
-        // 전체 문서 덮어쓰기로 삭제·초기화한 항목이 클라우드에 다시 남지 않도록 보장
         await setDoc(stateDocRef, payload);
       } catch (err) {
         console.error('Cloud save error:', err);
@@ -1034,6 +1036,14 @@
       return `${Number(y)}년 ${Number(m)}월 ${Number(d)}일`;
     }
 
+    function formatDateWithWeekday(dateStr) {
+      if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return dateStr || '';
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      const days = ['일', '월', '화', '수', '목', '금', '토'];
+      return `${y}년 ${m}월 ${d}일 (${days[dt.getDay()]})`;
+    }
+
     function calcShipmentRequestDate(dueDateStr) {
       if (!dueDateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dueDateStr)) return '';
       const [y, m, d] = dueDateStr.split('-').map(Number);
@@ -1106,7 +1116,6 @@
       const fullStr = String(rawName || '').trim();
       const optStr = String(rawOption || '').trim();
 
-      // 쿠팡 SKU 이름 내부의 "[옵션명] 퍼핑 [등록상품명]" 중복 구문 분리 및 축약
       const midSplit = fullStr.split(/\s+(?:\[?퍼핑\]?|pupping)\s+/i);
       if (midSplit.length >= 2) {
         const leftClean = stripUnitAndSpecNoise(midSplit[0]);
@@ -1136,12 +1145,10 @@
       const entries = Object.entries(aliases).filter(([k, v]) => k && v);
       const candidates = [rawCode, baseName, rawName].map(v => String(v || '').trim()).filter(Boolean);
 
-      // 1. 약칭 매핑 정확 일치
       for (const cand of candidates) {
         if (aliases[cand]) return aliases[cand];
       }
 
-      // 2. 정규화 일치 (퍼핑 접두사·수량·1개/1세트 제거)
       const stripUnitForMatch = (s) => normText(stripUnitAndSpecNoise(s).replace(/\s*-\s*\d+\s*$/, ''));
       const candNorms = candidates.map(stripUnitForMatch).filter(Boolean);
       for (const [k, v] of entries) {
@@ -1150,7 +1157,6 @@
         if (candNorms.some(cn => cn === kNorm)) return v;
       }
 
-      // 3. 긴 약칭 키 우선 부분 일치
       const sortedEntries = [...entries].sort((a, b) => stripUnitForMatch(b[0]).length - stripUnitForMatch(a[0]).length);
       for (const [k, v] of sortedEntries) {
         const kNorm = stripUnitForMatch(k);
@@ -1158,7 +1164,6 @@
         if (candNorms.some(cn => cn.includes(kNorm))) return v;
       }
 
-      // 4. 상품·약칭 관리의 '표시 상품명' 사용자 수정명 확인
       if (rawCode) {
         const catItem = appState.brands.pupping.productCatalog[rawCode] || appState.brands.alzip.productCatalog[rawCode];
         if (catItem && catItem.name && catItem.name !== catItem.origName) {
@@ -1205,7 +1210,6 @@
         }
         if (r['입고예정일'] && !r._dueDate) r._dueDate = r['입고예정일'];
 
-        // 퍼핑 발주 양식에서 채워지는 7개 열 외 나머지 칸(박스수량 포함)은 모두 빈칸 유지
         SHIPMENT_COLUMNS.forEach(col => {
           if (!FILLED_SHIPMENT_COLUMNS.has(col)) {
             r[col] = '';
@@ -1669,7 +1673,6 @@
               const poKey = `${poNo}_${center || 'ALL'}_${effectiveCode}_${dueDate}`;
               const batchMapKey = `${targetBrand}::${poKey}`;
               if (poBatchMap.has(batchMapKey)) {
-                // 동일 발주번호·동일 품목의 중복 시트/행은 합산하지 않고 건너뜀
                 skippedZeroPoRows++;
                 continue;
               } else {
@@ -1855,7 +1858,6 @@
             const batchKey = `${mKey}::${poInstanceKey}`;
 
             if (batchPoMap.has(batchKey)) {
-              // 동일 발주번호(poInstanceKey) 내 중복 시트/행은 수량을 2배로 더하지 않고 무시
               mergedDupCount++;
               continue;
             } else {
@@ -1950,7 +1952,7 @@
             '주소': entry.address,
             '택배사': '경동택배',
             '운송장번호': '',
-            '주문번호': entry.orderNo,
+            '주문번호': '',
             '품목명': formattedItem,
             '박스수량': '',
             '기본운임': '',
@@ -3324,7 +3326,7 @@
                     ${rows.map(r => `
                       <tr class="hover:bg-slate-50/70">
                         <td class="p-3.5 text-center">
-                          <button onclick="toggleWatchProduct('${escapeHtml(r.code)}')" class="text-base ${r.starred ? 'text-amber-400' : 'text-slate-300 hover:text-amber-400'}">★</button>
+                          <button onclick="toggleWatchProduct(decodeURIComponent('${encodeURIComponent(r.code)}'))" class="text-base ${r.starred ? 'text-amber-400' : 'text-slate-300 hover:text-amber-400'}">★</button>
                         </td>
                         <td class="p-3.5">${renderProductCell(bData, r.code)}</td>
                         <td class="p-3.5 text-right font-bold text-slate-900">${fmtWonOrUnaggregated(r.sales)}</td>
@@ -3599,14 +3601,14 @@
                           <input
                             type="text"
                             value="${escapeHtml(p.name)}"
-                            onchange="updateProductName('${escapeHtml(p.code)}', this.value)"
+                            onchange="updateProductName(decodeURIComponent('${encodeURIComponent(p.code)}'), this.value)"
                             class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 focus:border-blue-500 text-xs font-bold"
                           />
                         </td>
                         <td class="p-3.5 text-slate-500">${escapeHtml(p.origName)}</td>
                         <td class="p-3.5 text-center">
                           <button
-                            onclick="moveProductBrand('${escapeHtml(p.code)}', '${ui.brand === 'pupping' ? 'alzip' : 'pupping'}')"
+                            onclick="moveProductBrand(decodeURIComponent('${encodeURIComponent(p.code)}'), '${ui.brand === 'pupping' ? 'alzip' : 'pupping'}')"
                             class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold"
                           >
                             ${ui.brand === 'pupping' ? '알집으로 이동' : '퍼핑으로 이동'}
@@ -3980,9 +3982,10 @@
       const allRows = appState.shipmentRows || [];
       const uniqueDates = Array.from(new Set(allRows.map(r => r._dueDate || r['입고예정일']).filter(Boolean))).sort();
       const rows = getFilteredShipmentRows();
+      const activeDueDates = Array.from(new Set(rows.map(r => r._dueDate || r['입고예정일']).filter(Boolean))).sort();
+      const activeReqDates = Array.from(new Set(activeDueDates.map(d => calcShipmentRequestDate(d)).filter(Boolean))).sort();
       const totalBoxes = rows.reduce((acc, r) => acc + parseNumber(r._qty || r['박스수량']), 0);
-      const previewExcelName = `발주양식_${(uniqueDates[0] || new Date().toISOString().slice(0, 10)).replace(/-/g, '')} 입고.xlsx`;
-      const itemCandidates = Array.from(new Set(allRows.map(r => r._baseName || r._rawName).filter(Boolean)));
+      const previewExcelName = `발주양식_${(activeDueDates[0] || uniqueDates[0] || new Date().toISOString().slice(0, 10)).replace(/-/g, '')} 입고.xlsx`;
 
       return `
         <div class="max-w-[1360px] mx-auto space-y-4">
@@ -4028,19 +4031,26 @@
             </label>
           </div>
 
-          <!-- Quick Inline Alias Mapping Bar -->
-          <div class="px-4 py-3 rounded-2xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-xs font-extrabold text-slate-800">빠른 품목명 약칭 등록:</span>
-              <input id="quick-alias-orig" list="shipment-item-candidates" type="text" placeholder="원본 품목명 선택 또는 키워드 입력" class="w-64 px-3 py-1.5 rounded-xl border border-slate-300 text-xs" />
-              <datalist id="shipment-item-candidates">
-                ${itemCandidates.map(name => `<option value="${escapeHtml(name)}"></option>`).join('')}
-              </datalist>
-              <span class="text-slate-400 text-xs">→</span>
-              <input id="quick-alias-short" type="text" placeholder="출고용 약칭 (예: 식기매트 세이지)" class="w-48 px-3 py-1.5 rounded-xl border border-slate-300 text-xs" />
-              <button onclick="addQuickShipmentAlias()" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">+ 약칭 즉시 적용</button>
+          <!-- Order Date & Shipment Request Date Info Bar -->
+          <div class="px-4 py-3 rounded-2xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-blue-50 border border-blue-200 text-xs">
+                <span class="font-bold text-blue-700">발주서 날짜 (입고예정일)</span>
+                <span class="font-extrabold text-slate-900">
+                  ${activeDueDates.length > 0 ? activeDueDates.map(formatDateWithWeekday).join(', ') : '발주서 업로드 시 자동 표기'}
+                </span>
+              </div>
+              <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs">
+                <span class="font-bold text-amber-800">출고 요청일</span>
+                <span class="font-extrabold text-slate-900">
+                  ${activeReqDates.length > 0 ? activeReqDates.map(formatDateWithWeekday).join(', ') : '입고예정일 기준 자동 산출'}
+                </span>
+                ${activeReqDates.length > 0 ? `<span class="text-[10px] font-semibold text-amber-700">(입고 2일 전 · 주말 시 금요일 보정)</span>` : ''}
+              </div>
             </div>
-            <button onclick="switchRoute('products')" class="text-[11px] font-bold text-slate-500 hover:text-blue-600">등록된 약칭 전체 관리 (${Object.keys(appState.shipmentAliases || {}).length}건) →</button>
+            <button onclick="switchRoute('products')" class="text-[11px] font-bold text-slate-500 hover:text-blue-600">
+              상품·약칭 관리 (${Object.keys(appState.shipmentAliases || {}).length}건) →
+            </button>
           </div>
 
           <div class="px-4 py-3 rounded-2xl bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-3">
@@ -4161,10 +4171,16 @@
       applyAdminState(ui.isAdmin);
     };
 
-    window.addEventListener('DOMContentLoaded', () => {
+    function bootstrapApp() {
       renderApp();
       initFirebasePromise = initFirebase();
-    });
+    }
+
+    if (document.readyState === 'loading') {
+      window.addEventListener('DOMContentLoaded', bootstrapApp);
+    } else {
+      bootstrapApp();
+    }
   </script>
 </body>
 </html>
