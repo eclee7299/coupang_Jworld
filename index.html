@@ -538,49 +538,49 @@
       appId: "1:725792620970:web:bbadc38de7a0380252ebd3",
       measurementId: "G-2ZYLVZ5ZG1"
     };
-
-    // [주소] 시트 기본 마스터 테이블 (A열: 물류센터, B열: 전화번호, C열: 주소)
-    // 발주양식_날짜 입고.xls 업로드 시 해당 파일의 [주소] 시트 A·B·C열로 자동 갱신·영구 저장됩니다.
+    // [주소] 및 [양식] 시트 기본 마스터 테이블 (A열: 물류센터, B열: 전화번호 결과값, C열: 주소 결과값)
+    // 발주양식_날짜 입고.xls 업로드 시 해당 파일의 [주소] 시트와 [양식] 시트 B·C열 결과값으로 자동 갱신·영구 저장됩니다.
     const DEFAULT_CENTER_ADDRESS_TABLE = [
-      { center: '고양1', phone: '031-990-7000', addr: '경기도 고양시 덕양구 권율대로 570 (원흥동)' },
-      { center: '고양2', phone: '031-990-7000', addr: '경기도 고양시 덕양구 권율대로 570' },
-      { center: '동탄1', phone: '031-8053-7000', addr: '경기도 화성시 동탄순환대로 830' },
-      { center: '동탄2', phone: '031-8053-7000', addr: '경기도 화성시 동탄순환대로 830' },
-      { center: '인천1', phone: '032-720-7000', addr: '인천광역시 서구 오류동 1540-2' },
-      { center: '인천2', phone: '032-720-7000', addr: '인천광역시 서구 오류동 1545-1' },
-      { center: '인천4', phone: '032-720-7000', addr: '인천광역시 서구 북항로 120번길 55' },
-      { center: '인천14', phone: '032-720-7000', addr: '인천광역시 중구 서해대로 179' },
-      { center: '인천26', phone: '032-720-7000', addr: '인천광역시 서구 북항로 120번길 55' },
-      { center: '인천36', phone: '032-720-7000', addr: '인천광역시 서구 북항로120번길 55 / 6층 7번 Dock' },
-      { center: '용인2', phone: '031-8092-7000', addr: '경기도 용인시 처인구 백암면 죽양대로 1168' },
-      { center: '용인3', phone: '031-8093-7000', addr: '경기도 용인시 처인구 남사읍 경기동로 629' },
-      { center: '덕평1', phone: '031-630-7000', addr: '경기도 이천시 마장면 덕평로 663번길 127' },
-      { center: '호법1', phone: '031-645-7000', addr: '경기도 이천시 호법면 중부대로 797번길 170' },
-      { center: '이천1', phone: '031-639-7000', addr: '경기도 이천시 부발읍 경충대로 2092번길 39-47' },
-      { center: '평택1', phone: '031-8054-7000', addr: '경기도 평택시 청북읍 드림산단로 91' },
-      { center: '안성4', phone: '031-8056-7000', addr: '경기도 안성시 죽산면 녹배길 35' },
-      { center: '안성5', phone: '031-8057-7000', addr: '경기도 안성시 원곡면 원곡물류단지1로 61' },
-      { center: '안성8', phone: '031-8058-7000', addr: '경기도 안성시 일죽면 노성로 168-121' },
-      { center: '곤지암1', phone: '031-799-7000', addr: '경기도 광주시 곤지암읍 경충대로 731' },
-      { center: '여주1', phone: '031-887-7000', addr: '경기도 여주시 가남읍 여주남로 541' },
-      { center: '시흥1', phone: '031-500-7000', addr: '경기도 시흥시 정왕동 2167-3' },
-      { center: '남양주1', phone: '031-590-7000', addr: '경기도 남양주시 진접읍 팔야산단로 12번길 55' },
-      { center: '파주1', phone: '031-950-7000', addr: '경기도 파주시 월롱면 엘지로 365' },
-      { center: '천안1', phone: '041-559-7000', addr: '충청남도 천안시 동남구 수신면 5산단1로 106' },
-      { center: '음성1', phone: '043-870-7000', addr: '충청북도 음성군 금왕읍 대금로 1515' },
-      { center: '진천1', phone: '043-530-7000', addr: '충청북도 진천군 이월면 진광로 928' },
-      { center: '대전1', phone: '042-939-7000', addr: '대전광역시 대덕구 문평서로 18번길 127' },
-      { center: '대구1', phone: '053-610-7000', addr: '대구광역시 달성군 구지면 국가산단대로 34길 40' },
-      { center: '대구2', phone: '053-610-7100', addr: '대구광역시 달성군 현풍읍 테크노중앙대로 123' },
-      { center: '대구3', phone: '053-610-7200', addr: '대구광역시 달성군 구지면 국가산단대로46길 113' },
-      { center: '대구7', phone: '053-610-7200', addr: '대구광역시 달성군 구지면 국가산단대로46길 113' },
-      { center: '대구8', phone: '053-610-7200', addr: '대구광역시 달성군 구지면 국가산단대로46길 113' },
-      { center: '양산1', phone: '055-370-7000', addr: '경상남도 양산시 어곡공단4길 42' },
-      { center: '김해1', phone: '055-340-7000', addr: '경상남도 김해시 상동면 상동로 678' },
-      { center: '창원1', phone: '055-230-7000', addr: '경상남도 창원시 진해구 두동 1672' },
-      { center: '광주1', phone: '062-970-7000', addr: '광주광역시 광산구 평동산단로 245' },
-      { center: '완주1', phone: '063-260-7000', addr: '전북특별자치도 완주군 봉동읍 완주산단5로 195' },
-      { center: '제주1', phone: '064-790-7000', addr: '제주특별자치도 제주시 애월읍 평화로 2715' }
+      { center: '안성8', phone: '070-5158-0095', addr: '경기도 안성시 일죽면 노성로 168-121' },
+      { center: '서울', phone: '070-5038-6954', addr: '' },
+      { center: '인천36', phone: '070-4779-6150', addr: '인천광역시 서구 북항로120번길 55 / 6층 7번 Dock' },
+      { center: '고양1', phone: '', addr: '경기도 고양시 덕양구 권율대로 570 (원흥동)' },
+      { center: '고양2', phone: '', addr: '경기도 고양시 덕양구 권율대로 570' },
+      { center: '동탄1', phone: '', addr: '경기도 화성시 동탄순환대로 830' },
+      { center: '동탄2', phone: '', addr: '경기도 화성시 동탄순환대로 830' },
+      { center: '인천1', phone: '', addr: '인천광역시 서구 오류동 1540-2' },
+      { center: '인천2', phone: '', addr: '인천광역시 서구 오류동 1545-1' },
+      { center: '인천4', phone: '', addr: '인천광역시 서구 북항로 120번길 55' },
+      { center: '인천14', phone: '', addr: '인천광역시 중구 서해대로 179' },
+      { center: '인천26', phone: '', addr: '인천광역시 서구 북항로 120번길 55' },
+      { center: '용인2', phone: '', addr: '경기도 용인시 처인구 백암면 죽양대로 1168' },
+      { center: '용인3', phone: '', addr: '경기도 용인시 처인구 남사읍 경기동로 629' },
+      { center: '덕평1', phone: '', addr: '경기도 이천시 마장면 덕평로 663번길 127' },
+      { center: '호법1', phone: '', addr: '경기도 이천시 호법면 중부대로 797번길 170' },
+      { center: '이천1', phone: '', addr: '경기도 이천시 부발읍 경충대로 2092번길 39-47' },
+      { center: '평택1', phone: '', addr: '경기도 평택시 청북읍 드림산단로 91' },
+      { center: '안성4', phone: '', addr: '경기도 안성시 죽산면 녹배길 35' },
+      { center: '안성5', phone: '', addr: '경기도 안성시 원곡면 원곡물류단지1로 61' },
+      { center: '곤지암1', phone: '', addr: '경기도 광주시 곤지암읍 경충대로 731' },
+      { center: '여주1', phone: '', addr: '경기도 여주시 가남읍 여주남로 541' },
+      { center: '시흥1', phone: '', addr: '경기도 시흥시 정왕동 2167-3' },
+      { center: '남양주1', phone: '', addr: '경기도 남양주시 진접읍 팔야산단로 12번길 55' },
+      { center: '파주1', phone: '', addr: '경기도 파주시 월롱면 엘지로 365' },
+      { center: '천안1', phone: '', addr: '충청남도 천안시 동남구 수신면 5산단1로 106' },
+      { center: '음성1', phone: '', addr: '충청북도 음성군 금왕읍 대금로 1515' },
+      { center: '진천1', phone: '', addr: '충청북도 진천군 이월면 진광로 928' },
+      { center: '대전1', phone: '', addr: '대전광역시 대덕구 문평서로 18번길 127' },
+      { center: '대구1', phone: '', addr: '대구광역시 달성군 구지면 국가산단대로 34길 40' },
+      { center: '대구2', phone: '', addr: '대구광역시 달성군 현풍읍 테크노중앙대로 123' },
+      { center: '대구3', phone: '', addr: '대구광역시 달성군 구지면 국가산단대로46길 113' },
+      { center: '대구7', phone: '', addr: '대구광역시 달성군 구지면 국가산단대로46길 113' },
+      { center: '대구8', phone: '', addr: '대구광역시 달성군 구지면 국가산단대로46길 113' },
+      { center: '양산1', phone: '', addr: '경상남도 양산시 어곡공단4길 42' },
+      { center: '김해1', phone: '', addr: '경상남도 김해시 상동면 상동로 678' },
+      { center: '창원1', phone: '', addr: '경상남도 창원시 진해구 두동 1672' },
+      { center: '광주1', phone: '', addr: '광주광역시 광산구 평동산단로 245' },
+      { center: '완주1', phone: '', addr: '전북특별자치도 완주군 봉동읍 완주산단5로 195' },
+      { center: '제주1', phone: '', addr: '제주특별자치도 제주시 애월읍 평화로 2715' }
     ];
 
     const SHIPMENT_COLUMNS = [
@@ -880,7 +880,21 @@
         appState.shipmentAliases = { ...appState.shipmentAliases, ...data.shipmentAliases };
       }
       if (Array.isArray(data.centerAddressTable) && data.centerAddressTable.length > 0) {
-        appState.centerAddressTable = data.centerAddressTable;
+        const defaultOverrideMap = new Map(
+          DEFAULT_CENTER_ADDRESS_TABLE.filter(d => d.phone).map(d => [normalizeCenterKey(d.center), d])
+        );
+        appState.centerAddressTable = data.centerAddressTable.map(entry => {
+          const isPlaceholderPhone = /^0\d{1,2}-\d{3,4}-7[012]00$/.test(String(entry.phone || '').trim());
+          const known = defaultOverrideMap.get(normalizeCenterKey(entry.center));
+          if (isPlaceholderPhone) {
+            return {
+              center: entry.center,
+              phone: known ? known.phone : '',
+              addr: entry.addr || (known ? known.addr : '')
+            };
+          }
+          return entry;
+        });
       }
       if (data.mailSettings) {
         const savedGasUrl = String(data.mailSettings.gasUrl || '').trim();
@@ -1137,71 +1151,137 @@
       return '';
     }
 
-    function normalizeCenterKey(rawText) {
-      return normText(rawText).replace(/^쿠팡/, '').replace(/(물류)?센터$/, '');
+    function toShortCenterName(raw) {
+      let s = String(raw ?? '').trim();
+      if (!s) return '';
+      s = s.replace(/^쿠팡\s*/g, '').replace(/물류센터$/g, '').replace(/센터$/g, '').trim();
+      return s;
     }
 
-    function toShortCenterName(rawText) {
-      return String(rawText || '')
-        .replace(/^쿠팡\s*/i, '')
-        .replace(/(물류)?센터$/i, '')
-        .replace(/\s+/g, '')
-        .trim();
+    function normalizeCenterKey(raw) {
+      return normText(toShortCenterName(raw));
     }
 
-    // 발주서에서 추출한 [물류센터] 값을 [주소] 시트 A열과 대조하여 B열(전화번호), C열(주소) 반환
     function lookupCenterFromAddressSheet(rawCenter) {
-      const rawNorm = normText(rawCenter);
-      const coreNorm = normalizeCenterKey(rawCenter);
-      if (!rawNorm && !coreNorm) return null;
+      const shortName = toShortCenterName(rawCenter);
+      const key = normText(shortName);
+      if (!key) return null;
+      const table = Array.isArray(appState.centerAddressTable) && appState.centerAddressTable.length > 0
+        ? appState.centerAddressTable
+        : DEFAULT_CENTER_ADDRESS_TABLE;
 
-      const table = Array.isArray(appState.centerAddressTable) ? appState.centerAddressTable : [];
-
+      // 1) A열(물류센터/성명) 정확 일치 최우선
       for (const entry of table) {
-        const aNorm = normText(entry.center);
-        if (aNorm && aNorm === rawNorm) {
-          return { center: entry.center, phone: String(entry.phone || '').trim(), addr: String(entry.addr || '').trim() };
+        const entryKey = normalizeCenterKey(entry.center);
+        if (entryKey && entryKey === key) {
+          return {
+            center: toShortCenterName(entry.center) || shortName,
+            phone: String(entry.phone || '').trim(),
+            addr: String(entry.addr || '').trim()
+          };
         }
       }
 
-      for (const entry of table) {
-        const aCore = normalizeCenterKey(entry.center);
-        if (aCore && coreNorm && aCore === coreNorm) {
-          return { center: entry.center, phone: String(entry.phone || '').trim(), addr: String(entry.addr || '').trim() };
+      // 2) 번호가 겹치지 않는 포함 일치 (예: 인천36이 인천3으로 오인되지 않도록 숫자 경계 확인)
+      const sorted = [...table].sort((a, b) => normalizeCenterKey(b.center).length - normalizeCenterKey(a.center).length);
+      for (const entry of sorted) {
+        const entryKey = normalizeCenterKey(entry.center);
+        if (entryKey.length < 2) continue;
+        const idx = key.indexOf(entryKey);
+        if (idx >= 0) {
+          const prevCh = idx > 0 ? key[idx - 1] : '';
+          const nextCh = idx + entryKey.length < key.length ? key[idx + entryKey.length] : '';
+          if (/\d/.test(entryKey.slice(-1)) && /\d/.test(nextCh)) continue;
+          if (/\d/.test(entryKey[0]) && /\d/.test(prevCh)) continue;
+          return {
+            center: toShortCenterName(entry.center) || shortName,
+            phone: String(entry.phone || '').trim(),
+            addr: String(entry.addr || '').trim()
+          };
         }
       }
-
-      for (const entry of table) {
-        const tokens = String(entry.center || '').split(/[,/·\n]+/).map(t => normalizeCenterKey(t)).filter(Boolean);
-        if (coreNorm && tokens.includes(coreNorm)) {
-          return { center: toShortCenterName(rawCenter) || entry.center, phone: String(entry.phone || '').trim(), addr: String(entry.addr || '').trim() };
-        }
-      }
-
       return null;
+    }
+
+    function getCellDisplayText(ws, r, c) {
+      if (!ws) return '';
+      const addr = XLSX.utils.encode_cell({ r, c });
+      const cell = ws[addr];
+      if (!cell) return '';
+      if (cell.w !== undefined && cell.w !== null && String(cell.w).trim() !== '') {
+        return String(cell.w).trim();
+      }
+      if (cell.v !== undefined && cell.v !== null) {
+        return String(cell.v).trim();
+      }
+      return '';
+    }
+
+    function isValidSheetText(val) {
+      const s = String(val || '').trim();
+      if (!s) return false;
+      if (/^#(N\/A|REF!|VALUE!|NAME\?|DIV\/0!|NUM!|NULL!)$/i.test(s)) return false;
+      if (s === '0') return false;
+      return true;
     }
 
     function parseAddressSheetFromWorkbook(wb) {
       if (!wb || !Array.isArray(wb.SheetNames)) return null;
       const addrSheetName = wb.SheetNames.find(s => s.trim() === '주소')
         || wb.SheetNames.find(s => s.trim().includes('주소'));
-      if (!addrSheetName) return null;
+      const formSheetName = wb.SheetNames.find(s => s.trim() === '양식')
+        || wb.SheetNames.find(s => s.trim().includes('양식'));
 
-      const ws = wb.Sheets[addrSheetName];
-      if (!ws || !ws['!ref']) return null;
-      const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: false });
+      if (!addrSheetName && !formSheetName) return null;
+
       const headerLabels = new Set(['센터', '물류센터', '센터명', '성명', '거래처', '입고센터', '납품처']);
-      const parsed = [];
+      const mapByCenter = new Map();
 
-      for (const row of aoa) {
-        const colA = String(row?.[0] ?? '').trim();
-        const colB = String(row?.[1] ?? '').trim();
-        const colC = String(row?.[2] ?? '').trim();
-        if (!colA) continue;
-        if (headerLabels.has(normText(colA))) continue;
-        if (!colB && !colC) continue;
-        parsed.push({ center: colA, phone: colB, addr: colC });
+      const extractRowsFromSheet = (sheetName, centerColIdx, phoneColIdx, addrColIdx) => {
+        if (!sheetName) return;
+        const ws = wb.Sheets[sheetName];
+        if (!ws || !ws['!ref']) return;
+        const range = XLSX.utils.decode_range(ws['!ref']);
+        for (let r = range.s.r; r <= range.e.r; r++) {
+          const rawCenter = getCellDisplayText(ws, r, centerColIdx);
+          const rawPhone = getCellDisplayText(ws, r, phoneColIdx);
+          const rawAddr = getCellDisplayText(ws, r, addrColIdx);
+          const colCenter = isValidSheetText(rawCenter) ? rawCenter : '';
+          const colPhone = isValidSheetText(rawPhone) ? rawPhone : '';
+          const colAddr = isValidSheetText(rawAddr) ? rawAddr : '';
+          if (!colCenter) continue;
+          if (headerLabels.has(normText(colCenter))) continue;
+          if (!colPhone && !colAddr) continue;
+          const key = normalizeCenterKey(colCenter);
+          if (!key) continue;
+          const prev = mapByCenter.get(key) || { center: colCenter, phone: '', addr: '' };
+          mapByCenter.set(key, {
+            center: colCenter,
+            phone: colPhone || prev.phone,
+            addr: colAddr || prev.addr
+          });
+        }
+      };
+
+      // 1) [주소] 시트 (A열: 물류센터, B열: 전화번호, C열: 주소) 전체 로드
+      extractRowsFromSheet(addrSheetName, 0, 1, 2);
+
+      // 2) [양식] 시트가 있으면 A열(성명) 기준 B열(전화번호 결과값)·C열(주소 결과값)을 최우선으로 그대로 반영
+      if (formSheetName) {
+        const wsForm = wb.Sheets[formSheetName];
+        if (wsForm && wsForm['!ref']) {
+          const r0 = XLSX.utils.decode_range(wsForm['!ref']).s.r;
+          const h0 = normText(getCellDisplayText(wsForm, r0, 0));
+          const h1 = normText(getCellDisplayText(wsForm, r0, 1));
+          if (h0 === '거래처' || h1 === '성명') {
+            extractRowsFromSheet(formSheetName, 1, 2, 3);
+          } else {
+            extractRowsFromSheet(formSheetName, 0, 1, 2);
+          }
+        }
       }
+
+      const parsed = Array.from(mapByCenter.values());
       return parsed.length > 0 ? parsed : null;
     }
 
@@ -2026,7 +2106,7 @@
                 appState.centerAddressTable = addrRows;
                 importedAddressCount = addrRows.length;
                 refreshShipmentRowsFormat();
-                await saveSettingsState(`[주소] 시트에서 ${addrRows.length}개 물류센터(A·B·C열)가 반영되어 영구 저장되었습니다.`);
+                await saveSettingsState(`발주양식([양식·주소] 시트)의 ${addrRows.length}개 센터 전화번호·주소가 그대로 반영되었습니다.`);
                 await saveCloudState(null, true);
                 renderApp();
                 continue;
@@ -2470,12 +2550,12 @@
         const wb = XLSX.read(buf, { type: 'array', cellDates: false });
         const addrRows = parseAddressSheetFromWorkbook(wb);
         if (!addrRows || !addrRows.length) {
-          showToast('선택한 파일에서 [주소] 시트(A열: 센터, B열: 전화번호, C열: 주소)를 찾지 못했습니다.', 'error');
+          showToast('선택한 파일에서 [양식] 또는 [주소] 시트(센터 · 전화번호 · 주소)를 찾지 못했습니다.', 'error');
           return;
         }
         appState.centerAddressTable = addrRows;
         refreshShipmentRowsFormat();
-        await saveSettingsState(`[주소] 시트에서 ${addrRows.length}개 물류센터가 등록·영구 저장되었습니다.`);
+        await saveSettingsState(`발주양식([양식·주소] 시트)의 ${addrRows.length}개 센터 전화번호·주소 결과값이 반영되었습니다.`);
         await saveCloudState(null, true);
         ui.showAddressSheetPanel = true;
         renderApp();
@@ -4128,7 +4208,7 @@
             </div>
             <div class="flex flex-wrap items-center gap-2 shrink-0">
               <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-bold">
-                [주소] 시트 엑셀(.xls/.xlsx) 불러오기
+                발주양식(.xls/.xlsx) 불러오기
                 <input type="file" accept=".xls,.xlsx" class="hidden" onchange="importAddressSheetFile(this.files); this.value='';" />
               </label>
               <label class="cursor-pointer px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold">
