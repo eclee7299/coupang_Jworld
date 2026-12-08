@@ -803,31 +803,55 @@
       }
     }
 
-    function reclassifyNonPuppingToAlzip() {
+    function reconcileBrandCatalogs() {
       const pup = appState.brands.pupping;
       const alz = appState.brands.alzip;
       if (!pup || !alz) return false;
 
       let changed = false;
-      const movedCodes = new Set();
+      const moveToAlzipCodes = new Set();
+      const moveToPuppingCodes = new Set();
 
       Object.entries(pup.productCatalog || {}).forEach(([code, prod]) => {
         const label = `${prod?.origName || ''} ${prod?.name || ''} ${prod?.option || ''}`.trim();
-        const hasRealName = label && label !== code && !/^\d+$/.test(label);
-        if (hasRealName && !isPuppingText(label)) {
+        if (label && hasExplicitAlzipBrand(label) && !hasExplicitPuppingBrand(label)) {
           alz.productCatalog[code] = prod;
           delete pup.productCatalog[code];
-          movedCodes.add(code);
+          moveToAlzipCodes.add(code);
           changed = true;
         }
       });
 
-      if (movedCodes.size > 0) {
+      Object.entries(alz.productCatalog || {}).forEach(([code, prod]) => {
+        const label = `${prod?.origName || ''} ${prod?.name || ''} ${prod?.option || ''}`.trim();
+        if (label && !hasExplicitAlzipBrand(label) && !isAlzipKeywordText(label) && (hasExplicitPuppingBrand(label) || isPuppingKeywordText(label))) {
+          pup.productCatalog[code] = prod;
+          delete alz.productCatalog[code];
+          moveToPuppingCodes.add(code);
+          changed = true;
+        }
+      });
+
+      if (moveToAlzipCodes.size > 0) {
         ['salesRecords', 'outboundRecords', 'adRecords', 'poRecords'].forEach(storeKey => {
           const src = pup[storeKey] || {};
           const dst = alz[storeKey] || {};
           Object.entries(src).forEach(([recKey, rec]) => {
-            if (rec && movedCodes.has(rec.code)) {
+            if (rec && moveToAlzipCodes.has(rec.code)) {
+              dst[recKey] = rec;
+              delete src[recKey];
+              changed = true;
+            }
+          });
+        });
+      }
+
+      if (moveToPuppingCodes.size > 0) {
+        ['salesRecords', 'outboundRecords', 'adRecords', 'poRecords'].forEach(storeKey => {
+          const src = alz[storeKey] || {};
+          const dst = pup[storeKey] || {};
+          Object.entries(src).forEach(([recKey, rec]) => {
+            if (rec && moveToPuppingCodes.has(rec.code)) {
               dst[recKey] = rec;
               delete src[recKey];
               changed = true;
@@ -871,12 +895,15 @@
       }
       if (data.unmatchedProducts) appState.unmatchedProducts = data.unmatchedProducts;
       if (Array.isArray(data.shipmentRows)) appState.shipmentRows = data.shipmentRows;
+      let shipChanged = false;
       if (!skipSettingsIfDedicated) {
         mergeRemoteSettings(data);
+        shipChanged = true;
       } else {
-        refreshShipmentRowsFormat();
+        shipChanged = refreshShipmentRowsFormat();
       }
-      return reclassifyNonPuppingToAlzip();
+      const catChanged = reconcileBrandCatalogs();
+      return catChanged || shipChanged;
     }
 
     async function saveSettingsState(toastMsg = null, silent = false) {
@@ -1113,6 +1140,22 @@
         .trim();
     }
 
+    function isValidKoreanCenterAddress(val) {
+      const s = String(val || '').trim();
+      if (s.length < 8) return false;
+      const blocked = ['입고예정일시', '입고예정일', '물류센터', '회송담당자', '발주번호', '발주일시', '사업자번호', '거래처명', '대표자', '전화번호', '연락처', '주소'];
+      if (blocked.some(b => normText(s).includes(normText(b)))) return false;
+      return /(특별시|광역시|특별자치|경기도|강원|충청|충북|충남|전라|전북|전남|경상|경북|경남|제주|시\s|군\s|구\s|로\s*\d|길\s*\d)/.test(s);
+    }
+
+    function isValidCenterPhone(val) {
+      const s = String(val || '').trim();
+      const digits = s.replace(/\D/g, '');
+      if (digits.length < 8 || digits.length > 12) return false;
+      if (digits === '15779887') return false; // 공급사(제이월드산업) 대표번호 제외
+      return /^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(s);
+    }
+
     function stripBrandPrefix(str) {
       return String(str || '')
         .replace(/^\[?퍼핑\]?\s*/i, '')
@@ -1204,8 +1247,13 @@
     }
 
     function refreshShipmentRowsFormat() {
-      if (!Array.isArray(appState.shipmentRows) || !appState.shipmentRows.length) return;
+      if (!Array.isArray(appState.shipmentRows) || !appState.shipmentRows.length) return false;
+      let changed = false;
       appState.shipmentRows.forEach(r => {
+        const prevPhone = r['전화번호'];
+        const prevAddr = r['주소'];
+        const prevItem = r['품목명'];
+
         const qtyMatch = String(r['품목명'] || '').match(/\s-\s*(\d+)\s*$/);
         const qty = parseNumber(r._qty || r['박스수량'] || r['수량'] || (qtyMatch ? qtyMatch[1] : 0));
         if (qty > 0) r._qty = qty;
@@ -1220,15 +1268,30 @@
           const shortName = toShortCenterName(r['성명']);
           r['성명'] = shortName;
           const cInfo = lookupCenterInfo(shortName);
+
+          if (!isValidCenterPhone(r._sourcePhone)) {
+            if (r._sourcePhone) changed = true;
+            r._sourcePhone = '';
+          }
+          if (!isValidKoreanCenterAddress(r._sourceAddr)) {
+            if (r._sourceAddr) changed = true;
+            r._sourceAddr = '';
+          }
+
           if (r._sourcePhone) {
             r['전화번호'] = r._sourcePhone;
           } else if (cInfo) {
             r['전화번호'] = cInfo.phone;
+          } else if (!isValidCenterPhone(r['전화번호'])) {
+            r['전화번호'] = '';
           }
+
           if (r._sourceAddr) {
             r['주소'] = r._sourceAddr;
           } else if (cInfo) {
             r['주소'] = cInfo.addr;
+          } else if (!isValidKoreanCenterAddress(r['주소'])) {
+            r['주소'] = '';
           }
         }
         if (r['입고예정일'] && !r._dueDate) r._dueDate = r['입고예정일'];
@@ -1238,7 +1301,12 @@
             r[col] = '';
           }
         });
+
+        if (r['전화번호'] !== prevPhone || r['주소'] !== prevAddr || r['품목명'] !== prevItem) {
+          changed = true;
+        }
       });
+      return changed;
     }
 
     function getSupplierAvailableQty(row) {
@@ -1324,19 +1392,53 @@
     // =========================================================================
     // 5. BRAND CLASSIFICATION & MULTI-FORMAT EXCEL / ZIP PARSER
     // =========================================================================
-    function isPuppingText(str) {
+    function hasExplicitPuppingBrand(str) {
       const s = String(str || '').toLowerCase();
       return s.includes('퍼핑') || s.includes('pupping');
     }
 
-    function guessBrand(rawBrand, rawName, rawOption, rawSku, fileName = '') {
-      const itemCombined = `${rawBrand || ''} ${rawName || ''} ${rawOption || ''} ${rawSku || ''}`.trim();
-      if (itemCombined) {
-        return isPuppingText(itemCombined) ? 'pupping' : 'alzip';
+    function hasExplicitAlzipBrand(str) {
+      const s = String(str || '').toLowerCase();
+      return s.includes('알집') || s.includes('alzip');
+    }
+
+    function isPuppingKeywordText(str) {
+      const s = String(str || '').toLowerCase();
+      return /퍼핑|pupping|펫|pet|강아지|반려견|애견|고양이|반려묘|노즈워크|배변|하네스|리드줄|식기|빈백|앞가방|드라이룸/.test(s);
+    }
+
+    function isAlzipKeywordText(str) {
+      const s = String(str || '').toLowerCase();
+      return /알집|alzip|제로매트|에코실리온|더블제로|범퍼침대|아기|유아|베이비|키즈|놀이방/.test(s);
+    }
+
+    function detectBrandFromText(str) {
+      if (!str) return null;
+      if (hasExplicitPuppingBrand(str)) return 'pupping';
+      if (hasExplicitAlzipBrand(str)) return 'alzip';
+      const pHit = isPuppingKeywordText(str);
+      const aHit = isAlzipKeywordText(str);
+      if (pHit && !aHit) return 'pupping';
+      if (aHit && !pHit) return 'alzip';
+      return null;
+    }
+
+    function guessBrand(rawBrand, rawName, rawOption, rawSku, fileName = '', code = '') {
+      const explicitBrand = detectBrandFromText(rawBrand);
+      if (explicitBrand) return explicitBrand;
+
+      const itemCombined = `${rawName || ''} ${rawOption || ''} ${rawSku || ''}`.trim();
+      const itemBrand = detectBrandFromText(itemCombined);
+      if (itemBrand) return itemBrand;
+
+      const fileBrand = detectBrandFromText(fileName);
+      if (fileBrand) return fileBrand;
+
+      if (code) {
+        if (appState.brands.pupping.productCatalog[code]) return 'pupping';
+        if (appState.brands.alzip.productCatalog[code]) return 'alzip';
       }
-      if (isPuppingText(fileName)) return 'pupping';
-      const fnLower = String(fileName || '').toLowerCase();
-      if (fnLower.includes('알집') || fnLower.includes('alzip')) return 'alzip';
+
       return ui.brand || 'pupping';
     }
 
@@ -1344,8 +1446,9 @@
       if (!code) return brandGuess || ui.brand || 'pupping';
       const label = `${name || ''} ${option || ''} ${sku || ''}`.trim();
       const hasRealName = label && label !== code && !/^\d+$/.test(label);
+      const detectedFromLabel = hasRealName ? detectBrandFromText(label) : null;
 
-      let targetBrand = brandGuess || (hasRealName ? (isPuppingText(label) ? 'pupping' : 'alzip') : null);
+      let targetBrand = detectedFromLabel || brandGuess;
       if (!targetBrand) {
         if (appState.brands.pupping.productCatalog[code]) targetBrand = 'pupping';
         else if (appState.brands.alzip.productCatalog[code]) targetBrand = 'alzip';
@@ -1353,7 +1456,7 @@
       }
 
       const otherBrand = targetBrand === 'pupping' ? 'alzip' : 'pupping';
-      if (hasRealName && appState.brands[otherBrand].productCatalog[code]) {
+      if (detectedFromLabel && appState.brands[otherBrand].productCatalog[code]) {
         const moved = appState.brands[otherBrand].productCatalog[code];
         delete appState.brands[otherBrand].productCatalog[code];
         appState.brands[targetBrand].productCatalog[code] = moved;
@@ -1463,18 +1566,29 @@
       let metaCenterPhone = '';
       const metaFileDate = extractDateFromFileName(fileName);
 
+      // '1. 거래처정보'(공급사 제이월드산업 주소·전화번호 1577-9887)는 제외하고 '2. 발주정보' 이후만 센터 주소/전화번호로 파싱
+      let inPoInfoSection = false;
       for (let r = 0; r < headerRowIdx; r++) {
         const row = grid[r] || [];
+        const rowJoined = row.map(v => normText(v)).join(' ');
+        if (rowJoined.includes('발주정보') || rowJoined.includes('발주번호') || rowJoined.includes('물류센터') || rowJoined.includes('입고예정일')) {
+          inPoInfoSection = true;
+        }
+        const isHorizontalHeaderBand = ['물류센터', '주소', '입고예정일시', '발주일시', '회송담당자']
+          .filter(k => row.some(cell => normText(cell) === k)).length >= 2;
+
         for (let c = 0; c < row.length; c++) {
           const label = normText(row[c]);
           if (!label) continue;
-          const findNeighborVal = (validator = null) => {
+          const findNeighborVal = (validator = null, preferBelow = false) => {
             const isValid = (v) => {
               if (v === '' || v === null || v === undefined || normText(v) === label) return false;
               return validator ? validator(v) : true;
             };
-            for (let nc = c + 1; nc < row.length; nc++) {
-              if (isValid(row[nc])) return row[nc];
+            if (!preferBelow) {
+              for (let nc = c + 1; nc < row.length; nc++) {
+                if (isValid(row[nc])) return row[nc];
+              }
             }
             for (let nr = r + 1; nr <= Math.min(headerRowIdx - 1, r + 2); nr++) {
               for (let nc = Math.max(0, c - 2); nc <= Math.min((grid[nr]?.length || 1) - 1, c + 2); nc++) {
@@ -1489,22 +1603,22 @@
             const v = String(findNeighborVal(val => /\d{5,}/.test(String(val)))).trim();
             if (v) metaPoNo = v;
           } else if ((label.includes('입고예정일') || label.includes('납품예정일')) && !metaDueDate) {
-            const d = normalizeDate(findNeighborVal(val => Boolean(normalizeDate(val))));
+            const d = normalizeDate(findNeighborVal(val => Boolean(normalizeDate(val)), isHorizontalHeaderBand));
             if (d) metaDueDate = d;
           } else if ((label.includes('발주일') || label.includes('주문일')) && !metaOrderDate) {
-            const d = normalizeDate(findNeighborVal(val => Boolean(normalizeDate(val))));
+            const d = normalizeDate(findNeighborVal(val => Boolean(normalizeDate(val)), isHorizontalHeaderBand));
             if (d) metaOrderDate = d;
           } else if ((label.includes('물류센터') || label.includes('입고센터') || label.includes('납품처')) && !metaCenter) {
             const v = String(findNeighborVal(val => {
               const nv = normText(val);
               return nv.length >= 2 && !['주소', '입고예정일시', '물류센터', '회송담당자'].includes(nv);
-            })).trim();
+            }, isHorizontalHeaderBand)).trim();
             if (v) metaCenter = v;
-          } else if ((label === '주소' || label.includes('센터주소') || label.includes('납품처주소')) && !metaCenterAddr) {
-            const v = String(findNeighborVal(val => String(val).trim().length >= 6)).trim();
+          } else if (inPoInfoSection && (label === '주소' || label.includes('센터주소') || label.includes('납품처주소')) && !metaCenterAddr) {
+            const v = String(findNeighborVal(val => isValidKoreanCenterAddress(val), isHorizontalHeaderBand)).trim();
             if (v) metaCenterAddr = v;
-          } else if ((label.includes('전화번호') || label.includes('연락처')) && !metaCenterPhone) {
-            const v = String(findNeighborVal(val => String(val).replace(/\D/g, '').length >= 7)).trim();
+          } else if (inPoInfoSection && (label.includes('전화번호') || label.includes('연락처')) && !metaCenterPhone) {
+            const v = String(findNeighborVal(val => isValidCenterPhone(val), isHorizontalHeaderBand)).trim();
             if (v) metaCenterPhone = v;
           }
         }
@@ -1663,7 +1777,7 @@
             const rawBrand = String(findCol(r, ['브랜드', 'Brand'])).trim();
             const dateVal = normalizeDate(findCol(r, ['날짜', '일자', '매출일', '출고일', '발주일', '집계일', '주문일', 'Date']) || r._metaFileDate);
 
-            const bGuess = guessBrand(rawBrand, rawName, rawOption, rawSku, fileName);
+            const bGuess = guessBrand(rawBrand, rawName, rawOption, rawSku, fileName, rawCode);
 
             if (fileType === 'sales') {
               if (!dateVal || !rawCode) continue;
@@ -1717,9 +1831,10 @@
               const dueDate = extractPoDueDate(r);
               if (!dueDate) continue;
 
+              const poBrandGuess = guessBrand(rawBrand, rawName, rawOption, rawSku, fileName, effectiveCode);
               const targetBrand = ensureProductOrQueueUnmatched({
-                code: effectiveCode, name: rawName || effectiveCode, option: rawOption, sku: rawSku, brandGuess: bGuess, autoRegister: autoRegisterNew
-              }) || bGuess;
+                code: effectiveCode, name: rawName || effectiveCode, option: rawOption, sku: rawSku, brandGuess: poBrandGuess, autoRegister: autoRegisterNew
+              }) || poBrandGuess;
 
               const orderDate = normalizeDate(r._metaOrderDate || findCol(r, ['발주일', '발주일시'])) || dueDate;
               const receiveDate = dueDate;
@@ -1947,8 +2062,8 @@
 
             const rawExcelPhone = String(findCol(r, ['물류센터연락처', '입고센터연락처', '센터연락처', '센터전화번호', '전화번호', '연락처']) || r._metaCenterPhone || '').trim();
             const rawExcelAddr = String(findCol(r, ['물류센터주소', '입고센터주소', '납품처주소', '센터주소', '주소', '배송지']) || r._metaCenterAddr || '').trim();
-            const validExcelPhone = rawExcelPhone.replace(/\D/g, '').length >= 7 ? rawExcelPhone : '';
-            const validExcelAddr = rawExcelAddr.length >= 6 ? rawExcelAddr : '';
+            const validExcelPhone = isValidCenterPhone(rawExcelPhone) ? rawExcelPhone : '';
+            const validExcelAddr = isValidKoreanCenterAddress(rawExcelAddr) ? rawExcelAddr : '';
 
             const mKey = getMergeKey(centerShortName, dueDate, rawCode, baseName) || `${poInstanceKey}_${processedItemCount}`;
             const batchKey = `${mKey}::${poInstanceKey}`;
