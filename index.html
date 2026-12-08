@@ -627,16 +627,100 @@
       return stripped;
     }
 
+    function mergeDuplicateShipmentRows(rows) {
+      if (!Array.isArray(rows) || rows.length === 0) return [];
+      const mergedMap = new Map();
+
+      for (const r of rows) {
+        if (!r) continue;
+        const info = lookupCenterFromAddressSheet(r.center);
+        const centerClean = info.center || toShortCenterName(r.center);
+        const phoneClean = info.matched ? info.phone : (String(r.phone ?? '').trim() || info.phone);
+        const addrClean = info.matched ? info.addr : (String(r.addr ?? '').trim() || info.addr);
+
+        const rawName = String(r.rawProductName || r.itemName || '').replace(/\s+-\s+\d+\s*$/, '').trim();
+        const aliasName = applyProductAlias(rawName);
+        const qtyVal = Number(r.qty) || (() => {
+          const m = String(r.itemName || '').match(/\s+-\s+(\d+)\s*$/);
+          return m ? Number(m[1]) : 1;
+        })();
+        const expectedDate = String(r.expectedDate || '').trim();
+        const shipReqDate = r.shipReqDate || computeShipRequestDate(expectedDate);
+
+        // 동일 물류센터 + 동일 입고예정일 + 동일 품목(약칭 기준)을 하나의 행으로 통합
+        const groupKey = `${normalizeCenterKey(centerClean)}__${expectedDate}__${normText(aliasName)}`;
+
+        if (mergedMap.has(groupKey)) {
+          const prev = mergedMap.get(groupKey);
+          prev.qty += qtyVal;
+          prev.itemName = `${aliasName} - ${prev.qty}`;
+          if (r.poNo && !prev.poNos.includes(r.poNo)) prev.poNos.push(r.poNo);
+          prev.poNo = prev.poNos.join(', ');
+          if (!prev.phone && phoneClean) prev.phone = phoneClean;
+          if (!prev.addr && addrClean) prev.addr = addrClean;
+        } else {
+          const poNos = r.poNo ? String(r.poNo).split(',').map(s => s.trim()).filter(Boolean) : [];
+          mergedMap.set(groupKey, {
+            id: groupKey,
+            poNo: poNos.join(', '),
+            poNos,
+            center: centerClean,
+            phone: phoneClean,
+            addr: addrClean,
+            rawProductName: rawName,
+            itemName: `${aliasName} - ${qtyVal}`,
+            qty: qtyVal,
+            boxQty: Number(r.boxQty) || 1,
+            expectedDate,
+            shipReqDate
+          });
+        }
+      }
+
+      return Array.from(mergedMap.values()).sort((a, b) =>
+        (a.center || '').localeCompare(b.center || '', 'ko') ||
+        (a.itemName || '').localeCompare(b.itemName || '', 'ko')
+      );
+    }
+
+    function rebuildShipmentRowsFromPoRecords(brandName) {
+      const bData = appState.brands[brandName];
+      if (!bData) return;
+      const existingBoxMap = new Map(
+        (bData.shipmentRows || []).map(s => [s.id, Number(s.boxQty) || 1])
+      );
+      const rawRows = (bData.poRecords || []).map(it => {
+        const addrInfo = lookupCenterFromAddressSheet(it.center);
+        const aliasItem = applyProductAlias(it.productName);
+        return {
+          id: it.uid,
+          poNo: it.poNo,
+          center: addrInfo.center || it.center,
+          phone: addrInfo.phone,
+          addr: addrInfo.addr,
+          rawProductName: it.productName,
+          itemName: `${aliasItem} - ${it.qty}`,
+          qty: Number(it.qty) || 0,
+          boxQty: 1,
+          expectedDate: it.expectedDate,
+          shipReqDate: computeShipRequestDate(it.expectedDate)
+        };
+      });
+      const merged = mergeDuplicateShipmentRows(rawRows);
+      for (const m of merged) {
+        if (existingBoxMap.has(m.id)) m.boxQty = existingBoxMap.get(m.id);
+      }
+      bData.shipmentRows = merged;
+    }
+
     function refreshAllShipmentCenterMappings() {
       for (const bName of ['퍼핑', '알집']) {
-        const rows = appState.brands[bName]?.shipmentRows || [];
-        for (const r of rows) {
-          const info = lookupCenterFromAddressSheet(r.center);
-          r.center = info.center || r.center;
-          r.phone = info.phone;
-          r.addr = info.addr;
-          const aliasName = applyProductAlias(r.rawProductName || r.itemName);
-          if (r.qty) r.itemName = `${aliasName} - ${r.qty}`;
+        const bData = appState.brands[bName];
+        if (!bData) continue;
+        if ((bData.poRecords || []).length > 0) {
+          rebuildShipmentRowsFromPoRecords(bName);
+        } else {
+          bData.shipmentRows = mergeDuplicateShipmentRows(bData.shipmentRows || []);
         }
       }
     }
@@ -1246,34 +1330,15 @@
         if (brandItems.length === 0) continue;
         const bData = appState.brands[bName];
         const existingMap = new Map(bData.poRecords.map(r => [r.uid, r]));
-        const shipMap = new Map(bData.shipmentRows.map(s => [s.id, s]));
 
         for (const it of brandItems) {
           existingMap.set(it.uid, it);
           if (it.expectedDate && it.expectedDate.slice(0, 7) > latestMonth) latestMonth = it.expectedDate.slice(0, 7);
-
-          const addrInfo = lookupCenterFromAddressSheet(it.center);
-          const aliasItem = applyProductAlias(it.productName);
-          const shipReqDate = computeShipRequestDate(it.expectedDate);
-
-          shipMap.set(it.uid, {
-            id: it.uid,
-            poNo: it.poNo,
-            center: addrInfo.center || it.center,
-            phone: addrInfo.phone,
-            addr: addrInfo.addr,
-            rawProductName: it.productName,
-            itemName: `${aliasItem} - ${it.qty}`,
-            qty: it.qty,
-            boxQty: 1,
-            expectedDate: it.expectedDate,
-            shipReqDate
-          });
           if (bName === '퍼핑') puppingAdded++;
           else alzipAdded++;
         }
         bData.poRecords = deduplicatePoRecords(Array.from(existingMap.values()));
-        bData.shipmentRows = Array.from(shipMap.values());
+        rebuildShipmentRowsFromPoRecords(bName);
       }
 
       if (latestMonth) appState.selectedMonth = latestMonth;
@@ -2638,7 +2703,7 @@
     function deleteSinglePoRecord(uid) {
       const bData = appState.brands[appState.activeBrand];
       bData.poRecords = (bData.poRecords || []).filter(r => r.uid !== uid);
-      bData.shipmentRows = (bData.shipmentRows || []).filter(s => s.id !== uid);
+      rebuildShipmentRowsFromPoRecords(appState.activeBrand);
       scheduleSaveState();
       renderApp();
     }
@@ -2988,7 +3053,7 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 class="text-xl font-extrabold text-slate-900">쉽먼트 발주 변환 (${appState.activeBrand})</h1>
-            <p class="text-xs text-slate-500 mt-0.5">발주서 [물류센터] 추출 → [주소] 시트 A열 대조 → B열(전화번호)·C열(주소) 자동 매핑 및 주말 보정 출고요청일 산출</p>
+            <p class="text-xs text-slate-500 mt-0.5">동일 물류센터·동일 품목 자동 1행 합산(총수량 표기) · [주소] 시트 전화번호/주소 매핑 · 주말 보정 출고요청일 산출</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             ${appState.isAdmin ? `
@@ -3172,7 +3237,8 @@
     }
 
     function updateShipmentRowField(idx, field, val) {
-      const rows = appState.brands[appState.activeBrand].shipmentRows || [];
+      const bData = appState.brands[appState.activeBrand];
+      const rows = bData.shipmentRows || [];
       if (!rows[idx]) return;
       rows[idx][field] = val;
       if (field === 'center') {
@@ -3182,6 +3248,7 @@
           rows[idx].phone = info.phone;
           rows[idx].addr = info.addr;
         }
+        bData.shipmentRows = mergeDuplicateShipmentRows(rows);
       }
       scheduleSaveState();
       renderApp();
