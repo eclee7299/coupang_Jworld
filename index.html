@@ -53,7 +53,7 @@
   <div id="toast-container" class="fixed bottom-5 right-5 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
 
   <!-- ===================================================================== -->
-  <!-- TOP GLOBAL HEADER (MATCHING image_595e33.png)                           -->
+  <!-- TOP GLOBAL HEADER                                                     -->
   <!-- ===================================================================== -->
   <header class="sticky top-0 z-40 bg-white border-b border-slate-200 h-14 flex items-center justify-between px-4 lg:px-6 gap-3">
     <!-- Left: Brand Pill Toggle + Sub-label Pill -->
@@ -111,7 +111,7 @@
   <!-- BODY SHELL: LEFT SIDEBAR + RIGHT WORKSPACE                            -->
   <!-- ===================================================================== -->
   <div class="flex-1 flex min-h-[calc(100vh-3.5rem)]">
-    <!-- Left Sidebar (w-60 fixed width on desktop, collapsible on mobile) -->
+    <!-- Left Sidebar -->
     <aside id="left-sidebar" class="w-60 shrink-0 bg-white border-r border-slate-200 flex flex-col justify-between overflow-y-auto select-none">
       <div class="p-3.5 space-y-4">
         <!-- Brand Profile Card -->
@@ -574,12 +574,6 @@
       { shortName: '제주1', keys: ['제주1', '제주'], name: '쿠팡 제주1센터', phone: '064-790-7000', addr: '제주특별자치도 제주시 애월읍 평화로 2715' }
     ];
 
-    const PUPPING_SENDER = {
-      name: '주식회사 제이월드산업(퍼핑)',
-      phone: '031-766-1925',
-      addr: '경기도 광주시 곤지암읍 경충대로 567'
-    };
-
     const SHIPMENT_COLUMNS = [
       '거래처', '성명', '전화번호', '주소', '택배사', '운송장번호', '주문번호',
       '품목명', '박스수량', '기본운임', '금액', '운임구분', '배송메세지',
@@ -591,9 +585,9 @@
       '품목명', '박스수량', '기본운임', '금액'
     ]);
 
-    // 퍼핑 발주 양식(발주양식_YYYYMMDD 입고.xls)에서 실제 값이 채워지는 8개 필수 열
+    // 퍼핑 발주 양식에서 값이 채워지는 7개 열 (박스수량 포함 나머지 열은 모두 빈칸 유지)
     const FILLED_SHIPMENT_COLUMNS = new Set([
-      '거래처', '성명', '전화번호', '주소', '택배사', '주문번호', '품목명', '박스수량'
+      '거래처', '성명', '전화번호', '주소', '택배사', '주문번호', '품목명'
     ]);
 
     const DEFAULT_MAIL_SETTINGS = {
@@ -674,8 +668,8 @@
       brand: 'pupping',
       route: 'calendar',
       month: new Date().toISOString().slice(0, 7),
-      adScope: 'all',        // 'all' | 'with_sales' | 'with_new'
-      calendarMode: 'daily', // 'daily' | 'cumulative'
+      adScope: 'all',
+      calendarMode: 'daily',
       isAdmin: hasSavedAdminSession,
       searchQuery: '',
       shipmentDateFilter: 'ALL',
@@ -886,7 +880,7 @@
           githubConfig: appState.githubConfig,
           updatedAt: new Date().toISOString()
         }));
-        await setDoc(settingsDocRef, settingsPayload, { merge: true });
+        await setDoc(settingsDocRef, settingsPayload);
       } catch (err) {
         console.error('Settings cloud save error:', err);
         if (!silent) showToast('설정 클라우드 저장 중 일시적인 오류가 발생했습니다.', 'error');
@@ -898,7 +892,6 @@
       if (toastMsg && !silent) showToast(toastMsg, 'success');
       if (!db || !currentUser || !stateDocRef || !hasLoadedCloud) return;
       try {
-        // Firestore 1MB 문서 한도 초과 방지: 키워드 기록이 과다할 경우 상위 1,500건 유지
         ['pupping', 'alzip'].forEach(bKey => {
           const kwMap = appState.brands[bKey]?.keywordRecords;
           if (kwMap && Object.keys(kwMap).length > 1500) {
@@ -914,7 +907,8 @@
           shipmentRows: appState.shipmentRows,
           updatedAt: new Date().toISOString()
         }));
-        await setDoc(stateDocRef, payload, { merge: true });
+        // 전체 문서 덮어쓰기로 삭제·초기화한 항목이 클라우드에 다시 남지 않도록 보장
+        await setDoc(stateDocRef, payload);
       } catch (err) {
         console.error('Cloud save error:', err);
         if (!silent) showToast('클라우드 저장 중 일시적인 오류가 발생했습니다.', 'error');
@@ -948,7 +942,8 @@
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     function normText(str) {
@@ -1099,9 +1094,34 @@
         .trim();
     }
 
+    function stripUnitAndSpecNoise(str) {
+      return stripBrandPrefix(str)
+        .replace(/\s+폭\s*\d+(?:\.\d+)?cm\s*[x×*]\s*길이\s*\d+(?:\.\d+)?m/gi, '')
+        .replace(/\s+1(개|세트|팩|입|매|장|ea)\b/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
     function cleanCoupangItemBaseName(rawName, rawOption) {
-      const n1 = stripBrandPrefix(rawName);
-      const n2 = stripBrandPrefix(rawOption);
+      const fullStr = String(rawName || '').trim();
+      const optStr = String(rawOption || '').trim();
+
+      // 쿠팡 SKU 이름 내부의 "[옵션명] 퍼핑 [등록상품명]" 중복 구문 분리 및 축약
+      const midSplit = fullStr.split(/\s+(?:\[?퍼핑\]?|pupping)\s+/i);
+      if (midSplit.length >= 2) {
+        const leftClean = stripUnitAndSpecNoise(midSplit[0]);
+        const rightClean = stripUnitAndSpecNoise(midSplit.slice(1).join(' '));
+        if (!leftClean) return rightClean;
+        if (!rightClean) return leftClean;
+        const kl = normText(leftClean);
+        const kr = normText(rightClean);
+        if (kl === kr || kl.includes(kr)) return leftClean;
+        if (kr.includes(kl)) return rightClean;
+        return `${rightClean} ${leftClean}`.trim();
+      }
+
+      const n1 = stripUnitAndSpecNoise(fullStr);
+      const n2 = stripUnitAndSpecNoise(optStr);
       if (!n1) return n2;
       if (!n2) return n1;
       const k1 = normText(n1);
@@ -1116,13 +1136,13 @@
       const entries = Object.entries(aliases).filter(([k, v]) => k && v);
       const candidates = [rawCode, baseName, rawName].map(v => String(v || '').trim()).filter(Boolean);
 
-      // 1. 정확 일치
+      // 1. 약칭 매핑 정확 일치
       for (const cand of candidates) {
         if (aliases[cand]) return aliases[cand];
       }
 
-      // 2. 브랜드 접두사/단위(1개)/공백 제거 후 정규화 일치
-      const stripUnitForMatch = (s) => normText(stripBrandPrefix(s).replace(/\s*-\s*\d+\s*$/, '').replace(/\s+1(개|팩|세트|ea)$/i, ''));
+      // 2. 정규화 일치 (퍼핑 접두사·수량·1개/1세트 제거)
+      const stripUnitForMatch = (s) => normText(stripUnitAndSpecNoise(s).replace(/\s*-\s*\d+\s*$/, ''));
       const candNorms = candidates.map(stripUnitForMatch).filter(Boolean);
       for (const [k, v] of entries) {
         const kNorm = stripUnitForMatch(k);
@@ -1130,7 +1150,7 @@
         if (candNorms.some(cn => cn === kNorm)) return v;
       }
 
-      // 3. 긴 약칭 키 우선 부분 일치 (예: '실리콘 테이프 무광' 등록 시 '실리콘 테이프 무광 2개 폭 4cm...' 자동 매칭)
+      // 3. 긴 약칭 키 우선 부분 일치
       const sortedEntries = [...entries].sort((a, b) => stripUnitForMatch(b[0]).length - stripUnitForMatch(a[0]).length);
       for (const [k, v] of sortedEntries) {
         const kNorm = stripUnitForMatch(k);
@@ -1138,8 +1158,15 @@
         if (candNorms.some(cn => cn.includes(kNorm))) return v;
       }
 
-      // 약칭 미등록 시 불필요한 '1개' 꼬리표만 정리
-      return stripBrandPrefix(baseName).replace(/\s+1개$/i, '').trim();
+      // 4. 상품·약칭 관리의 '표시 상품명' 사용자 수정명 확인
+      if (rawCode) {
+        const catItem = appState.brands.pupping.productCatalog[rawCode] || appState.brands.alzip.productCatalog[rawCode];
+        if (catItem && catItem.name && catItem.name !== catItem.origName) {
+          return stripUnitAndSpecNoise(catItem.name);
+        }
+      }
+
+      return stripUnitAndSpecNoise(baseName);
     }
 
     function formatShipmentProductWithQty(baseName, rawCode, qty, rawName = '') {
@@ -1157,7 +1184,10 @@
     function refreshShipmentRowsFormat() {
       if (!Array.isArray(appState.shipmentRows) || !appState.shipmentRows.length) return;
       appState.shipmentRows.forEach(r => {
-        const qty = parseNumber(r['박스수량'] || r['수량']);
+        const qtyMatch = String(r['품목명'] || '').match(/\s-\s*(\d+)\s*$/);
+        const qty = parseNumber(r._qty || r['박스수량'] || r['수량'] || (qtyMatch ? qtyMatch[1] : 0));
+        if (qty > 0) r._qty = qty;
+
         const rawOrig = r._rawName || r._baseName || String(r['품목명'] || '').replace(/\s*-\s*\d+\s*$/, '');
         const cleanBase = cleanCoupangItemBaseName(rawOrig, '');
         r._baseName = cleanBase;
@@ -1165,10 +1195,17 @@
           r['품목명'] = formatShipmentProductWithQty(cleanBase, r._rawCode || '', qty, rawOrig);
         }
         if (r['성명']) {
-          r['성명'] = toShortCenterName(r['성명']);
+          const shortName = toShortCenterName(r['성명']);
+          r['성명'] = shortName;
+          const cInfo = lookupCenterInfo(shortName);
+          if (cInfo) {
+            r['전화번호'] = cInfo.phone;
+            r['주소'] = cInfo.addr;
+          }
         }
         if (r['입고예정일'] && !r._dueDate) r._dueDate = r['입고예정일'];
-        // 퍼핑 발주 양식에서 채워지는 8개 열 외 나머지 칸(운송장번호·기본운임·금액·검은색 헤더 열)은 빈칸 유지
+
+        // 퍼핑 발주 양식에서 채워지는 7개 열 외 나머지 칸(박스수량 포함)은 모두 빈칸 유지
         SHIPMENT_COLUMNS.forEach(col => {
           if (!FILLED_SHIPMENT_COLUMNS.has(col)) {
             r[col] = '';
@@ -1183,7 +1220,6 @@
       return parseNumber(raw);
     }
 
-    // 발주서 날짜는 반드시 '입고예정일시'의 날짜(YYYY-MM-DD)만 추출
     function extractPoDueDate(row) {
       const colVal = findCol(row, [
         '입고예정일시',
@@ -1203,8 +1239,6 @@
       return '';
     }
 
-    // 발주서 금액은 반드시 '발주금액' 하위 '매입가'만 추출
-    // (개별 발주서 PO_xxx.xlsx처럼 2단 병합 헤더가 없고 '매입가'=개당단가, '공급가'=매입가*수량 구조인 경우 '공급가' 사용)
     function extractPoPurchaseAmount(row, qty = 0) {
       const keys = Object.keys(row || {});
       const poAmountKey = keys.find(k => {
@@ -1227,7 +1261,6 @@
 
     function extractPoNumberFromFileName(fileName) {
       const matches = String(fileName || '').match(/\d{6,}/g) || [];
-      // 2025xxxx / 2026xxxx 등 날짜 8자리는 발주번호로 오인식하지 않도록 제외
       const nonDate = matches.find(m => !(m.length === 8 && /^20\d{6}$/.test(m)));
       return nonDate || '';
     }
@@ -1273,7 +1306,7 @@
       const catalog = appState.brands[targetBrand].productCatalog;
       if (!catalog[code]) {
         if (!autoRegister) return null;
-        const cleanDisplay = stripBrandPrefix(name || option || code) || name || code;
+        const cleanDisplay = cleanCoupangItemBaseName(name || option || code, '') || name || code;
         catalog[code] = {
           code,
           name: cleanDisplay,
@@ -1284,7 +1317,7 @@
         };
       } else if (hasRealName && (!catalog[code].origName || catalog[code].origName === code || /^\d+$/.test(catalog[code].origName))) {
         catalog[code].origName = name || option || code;
-        catalog[code].name = stripBrandPrefix(name || option || code) || name || code;
+        catalog[code].name = cleanCoupangItemBaseName(name || option || code, '') || name || code;
       }
 
       return targetBrand;
@@ -1327,7 +1360,6 @@
       const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
       if (!aoa || aoa.length < 2) return [];
 
-      // 병합 셀 값 채우기 (2단 헤더 및 세로 병합 발주정보 인식용)
       const merges = ws['!merges'] || [];
       const grid = aoa.map(row => [...row]);
       for (const mg of merges) {
@@ -1367,7 +1399,6 @@
       }
       if (headerRowIdx < 0 || bestScore < 2) return [];
 
-      // 개별 인쇄형 발주서(PO_xxx.xlsx) 상단 메타데이터 추출
       let metaPoNo = '';
       let metaDueDate = '';
       let metaOrderDate = '';
@@ -1410,7 +1441,6 @@
         }
       }
 
-      // 2단 병합 헤더 결합 (예: 상위행 '발주금액' + 하위행 '매입가' -> '발주금액_매입가')
       const parentRow = headerRowIdx > 0 ? (grid[headerRowIdx - 1] || []) : [];
       const rawHeaderRow = grid[headerRowIdx] || [];
       const colKeys = rawHeaderRow.map((cell, cIdx) => {
@@ -1434,7 +1464,6 @@
         const nonEmpty = row.filter(v => v !== '' && v !== null && v !== undefined);
         if (!nonEmpty.length) continue;
 
-        // 합계 / 총계 / 소계 행 제외
         if (row.some(v => ['합계', '총계', '소계', 'total'].includes(normText(v)))) continue;
 
         const obj = {
@@ -1557,7 +1586,7 @@
             if (fileType === 'sales') {
               if (!dateVal || !rawCode) continue;
               const targetBrand = ensureProductOrQueueUnmatched({
-                code: rawCode, name: rawName, option: rawOption, sku: rawSku, brandGuess: bGuess, sourceType: '매출', autoRegister: autoRegisterNew
+                code: rawCode, name: rawName, option: rawOption, sku: rawSku, brandGuess: bGuess, autoRegister: autoRegisterNew
               });
               if (!targetBrand) continue;
               if (targetBrand === 'pupping') puppingHits++; else alzipHits++;
@@ -1573,7 +1602,7 @@
             } else if (fileType === 'outbound') {
               if (!dateVal || !rawCode) continue;
               const targetBrand = ensureProductOrQueueUnmatched({
-                code: rawCode, name: rawName, option: rawOption, sku: rawSku, brandGuess: bGuess, sourceType: '출고', autoRegister: autoRegisterNew
+                code: rawCode, name: rawName, option: rawOption, sku: rawSku, brandGuess: bGuess, autoRegister: autoRegisterNew
               });
               if (!targetBrand) continue;
               if (targetBrand === 'pupping') puppingHits++; else alzipHits++;
@@ -1590,14 +1619,12 @@
               const rawPoCol = String(findCol(r, ['발주번호', '발주ID', '발주번호(PO)', 'PO번호', 'PO', '주문번호'])).trim();
               const poNo = rawPoCol || poFromFile || `PO-${entryUid}-${rIdx}`;
 
-              // 발주취소 상태인 건 제외
               const poStatus = String(findCol(r, ['발주상태', '발주현황'])).trim();
               if (poStatus.includes('취소') || poStatus.includes('거절')) {
                 skippedZeroPoRows++;
                 continue;
               }
 
-              // 업체가능 납품 수량(업체납품가능수량)이 있을 시에만 반영, 없을 시에는 아예 생략
               const hasAvailCol = hasSupplierAvailableColumn(r);
               const supplierAvailQty = getSupplierAvailableQty(r);
               if (hasAvailCol && supplierAvailQty <= 0) {
@@ -1605,12 +1632,11 @@
                 continue;
               }
 
-              // 날짜는 '입고예정일시'의 날짜(YYYY-MM-DD)만 사용
               const dueDate = extractPoDueDate(r);
               if (!dueDate) continue;
 
               const targetBrand = ensureProductOrQueueUnmatched({
-                code: effectiveCode, name: rawName || effectiveCode, option: rawOption, sku: rawSku, brandGuess: bGuess, sourceType: '발주', autoRegister: autoRegisterNew
+                code: effectiveCode, name: rawName || effectiveCode, option: rawOption, sku: rawSku, brandGuess: bGuess, autoRegister: autoRegisterNew
               }) || bGuess;
 
               const orderDate = normalizeDate(r._metaOrderDate || findCol(r, ['발주일', '발주일시'])) || dueDate;
@@ -1625,7 +1651,6 @@
                 continue;
               }
 
-              // 금액은 '발주금액'의 '매입가'만 그대로 사용
               const purchasePriceTotal = extractPoPurchaseAmount(r, effectiveQty);
               const finalAmt = purchasePriceTotal;
 
@@ -1671,7 +1696,7 @@
             } else if (fileType === 'ad') {
               if (!dateVal) continue;
               const targetBrand = rawCode
-                ? (ensureProductOrQueueUnmatched({ code: rawCode, name: rawName, option: rawOption, sku: rawSku, brandGuess: bGuess, sourceType: '광고', autoRegister: autoRegisterNew }) || bGuess)
+                ? (ensureProductOrQueueUnmatched({ code: rawCode, name: rawName, option: rawOption, sku: rawSku, brandGuess: bGuess, autoRegister: autoRegisterNew }) || bGuess)
                 : bGuess;
               if (targetBrand === 'pupping') puppingHits++; else alzipHits++;
               latestDetectedMonth = dateVal.slice(0, 7);
@@ -1710,7 +1735,6 @@
           }
         }
 
-        // 동일 발주번호의 분할 파일(_1, _2) 업로드 시 다른 품목은 유지하고 동일 품목 키(poKey)만 갱신
         for (const item of poBatchMap.values()) {
           const otherBrand = item.targetBrand === 'pupping' ? 'alzip' : 'pupping';
           delete appState.brands[otherBrand].poRecords[item.poKey];
@@ -1893,7 +1917,6 @@
               option: entry.rawOption,
               sku: entry.rawCode || effectiveCode,
               brandGuess: guessBrand('', entry.rawName || entry.baseName, entry.rawOption, entry.rawCode),
-              sourceType: '쉽먼트발주',
               autoRegister: true
             }) || 'pupping';
             const poKey = `${entry.orderNo || 'SHIP'}_${entry.centerFullName || entry.centerShortName || 'ALL'}_${effectiveCode}_${entry.dueDate}`;
@@ -1923,6 +1946,7 @@
             _baseName: entry.baseName,
             _rawName: entry.rawName,
             _rawCode: entry.rawCode,
+            _qty: entry.qty,
             '거래처': '쿠팡',
             '성명': entry.centerShortName,
             '전화번호': entry.phone,
@@ -1931,7 +1955,7 @@
             '운송장번호': '',
             '주문번호': entry.orderNo,
             '품목명': formattedItem,
-            '박스수량': entry.qty,
+            '박스수량': '',
             '기본운임': '',
             '금액': '',
             '운임구분': '',
@@ -1980,10 +2004,7 @@
 
       rows.forEach(r => {
         wsData.push(SHIPMENT_COLUMNS.map(col => {
-          if (col === '박스수량') {
-            return parseNumber(r[col]);
-          }
-          if (col === '기본운임' || col === '금액' || col === '수량') {
+          if (col === '박스수량' || col === '기본운임' || col === '금액' || col === '수량') {
             const rawVal = r[col];
             return (rawVal !== '' && rawVal !== null && rawVal !== undefined) ? parseNumber(rawVal) : '';
           }
@@ -2054,7 +2075,7 @@
                 right: thinGray
               }
             };
-            if (isNum) {
+            if (isNum && wsData[rIdx][cIdx] !== '') {
               ws[cellRef].z = '#,##0';
             }
           }
@@ -2149,7 +2170,7 @@
       const centerSummary = centers.length > 3
         ? `${centers.slice(0, 3).join(', ')} 외 ${centers.length - 3}곳`
         : (centers.join(', ') || '쿠팡 물류센터');
-      const totalBoxes = rows.reduce((sum, r) => sum + parseNumber(r['박스수량']), 0);
+      const totalBoxes = rows.reduce((sum, r) => sum + parseNumber(r._qty || r['박스수량']), 0);
 
       const applyVars = (tpl) => String(tpl || '')
         .replace(/\{발주서날짜\}/g, dueDateLabel)
@@ -2503,6 +2524,7 @@
       el.classList.add('hidden');
       el.classList.remove('flex');
     };
+
     window.openMailModal = async function () {
       if (!hasLoadedCloud && initFirebasePromise) await initFirebasePromise;
       const ms = appState.mailSettings;
@@ -2535,8 +2557,8 @@
             />
           </div>
           <div class="flex items-center gap-1 shrink-0">
-            <button onclick="appendRecipientToken('mail-to', '${escapeHtml(entry.name)}')" class="px-2 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 text-[10px] font-bold">+ 수신</button>
-            <button onclick="appendRecipientToken('mail-cc', '${escapeHtml(entry.name)}')" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold">+ 참조</button>
+            <button onclick="appendRecipientToken('mail-to', decodeURIComponent('${encodeURIComponent(entry.name)}'))" class="px-2 py-1 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 text-[10px] font-bold">+ 수신</button>
+            <button onclick="appendRecipientToken('mail-cc', decodeURIComponent('${encodeURIComponent(entry.name)}'))" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[10px] font-bold">+ 참조</button>
             <button onclick="removeAddressBookEntry(${idx})" class="p-1 text-slate-400 hover:text-rose-600" title="삭제">×</button>
           </div>
         </div>
@@ -2826,7 +2848,7 @@
     }
 
     // =========================================================================
-    // 9. VIEW RENDERERS (ORIGINAL CALENDAR + SIDEBAR ROUTES + SHIPMENT)
+    // 9. VIEW RENDERERS (CALENDAR + SIDEBAR ROUTES + SHIPMENT)
     // =========================================================================
     function renderProductCell(bData, code) {
       const p = bData.productCatalog[code];
@@ -3460,6 +3482,7 @@
       const item = appState.brands[ui.brand].productCatalog[code];
       if (!item) return;
       item.name = newName.trim() || item.origName;
+      refreshShipmentRowsFormat();
       await saveCloudState('상품명이 업데이트되었습니다.');
     };
 
@@ -3536,7 +3559,7 @@
                     <span class="text-slate-600">${escapeHtml(orig)}</span>
                     <span class="text-slate-400">→</span>
                     <span class="font-extrabold text-blue-700">${escapeHtml(shortName)}</span>
-                    <button onclick="deleteShipmentAlias('${escapeHtml(orig)}')" class="text-slate-400 hover:text-rose-600 font-bold ml-1">×</button>
+                    <button onclick="deleteShipmentAlias(decodeURIComponent('${encodeURIComponent(orig)}'))" class="text-slate-400 hover:text-rose-600 font-bold ml-1">×</button>
                   </span>
                 `).join('')}
               </div>
@@ -3906,8 +3929,19 @@
     window.updateShipmentCell = function (rowIdx, colName, value) {
       const targetRow = getFilteredShipmentRows()[rowIdx];
       if (!targetRow) return;
+      if (colName === '성명') {
+        const cInfo = lookupCenterInfo(value);
+        targetRow['성명'] = cInfo ? cInfo.shortName : toShortCenterName(value);
+        if (cInfo) {
+          targetRow['전화번호'] = cInfo.phone;
+          targetRow['주소'] = cInfo.addr;
+        }
+        saveCloudState(null, true);
+        renderApp();
+        return;
+      }
       targetRow[colName] = (colName === '박스수량' || colName === '기본운임' || colName === '금액' || colName === '수량')
-        ? parseNumber(value)
+        ? (String(value).trim() === '' ? '' : parseNumber(value))
         : value;
       saveCloudState(null, true);
     };
@@ -3949,7 +3983,7 @@
       const allRows = appState.shipmentRows || [];
       const uniqueDates = Array.from(new Set(allRows.map(r => r._dueDate || r['입고예정일']).filter(Boolean))).sort();
       const rows = getFilteredShipmentRows();
-      const totalBoxes = rows.reduce((acc, r) => acc + parseNumber(r['박스수량']), 0);
+      const totalBoxes = rows.reduce((acc, r) => acc + parseNumber(r._qty || r['박스수량']), 0);
       const previewExcelName = `발주양식_${(uniqueDates[0] || new Date().toISOString().slice(0, 10)).replace(/-/g, '')} 입고.xlsx`;
       const itemCandidates = Array.from(new Set(allRows.map(r => r._baseName || r._rawName).filter(Boolean)));
 
@@ -3958,7 +3992,7 @@
           <div class="bg-white px-5 py-4 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 class="text-xl font-extrabold text-slate-900">퍼핑 쿠팡 쉽먼트 발주서 변환 · 자동 발송</h1>
-              <p class="text-xs text-slate-500 mt-0.5">퍼핑 발주 양식(거래처·성명·전화번호·주소·택배사·주문번호·품목명·박스수량) 8개 필수 칸만 자동 입력 · 나머지 빈칸 유지</p>
+              <p class="text-xs text-slate-500 mt-0.5">퍼핑 발주 양식(거래처·성명·전화번호·주소·택배사·주문번호·품목명) 7개 필수 칸만 자동 입력 · 박스수량 포함 나머지 빈칸 유지</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button onclick="openMailModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-bold">
