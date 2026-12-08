@@ -1232,6 +1232,292 @@
       return nonDate || '';
     }
 
+    // =========================================================================
+    // 5. BRAND CLASSIFICATION & MULTI-FORMAT EXCEL / ZIP PARSER
+    // =========================================================================
+    function isPuppingText(str) {
+      const s = String(str || '').toLowerCase();
+      return s.includes('퍼핑') || s.includes('pupping');
+    }
+
+    function guessBrand(rawBrand, rawName, rawOption, rawSku, fileName = '') {
+      const itemCombined = `${rawBrand || ''} ${rawName || ''} ${rawOption || ''} ${rawSku || ''}`.trim();
+      if (itemCombined) {
+        return isPuppingText(itemCombined) ? 'pupping' : 'alzip';
+      }
+      if (isPuppingText(fileName)) return 'pupping';
+      const fnLower = String(fileName || '').toLowerCase();
+      if (fnLower.includes('알집') || fnLower.includes('alzip')) return 'alzip';
+      return ui.brand || 'pupping';
+    }
+
+    function ensureProductOrQueueUnmatched({ code, name, option, sku, brandGuess, autoRegister = true }) {
+      if (!code) return brandGuess || ui.brand || 'pupping';
+      const label = `${name || ''} ${option || ''} ${sku || ''}`.trim();
+      const hasRealName = label && label !== code && !/^\d+$/.test(label);
+
+      let targetBrand = brandGuess || (hasRealName ? (isPuppingText(label) ? 'pupping' : 'alzip') : null);
+      if (!targetBrand) {
+        if (appState.brands.pupping.productCatalog[code]) targetBrand = 'pupping';
+        else if (appState.brands.alzip.productCatalog[code]) targetBrand = 'alzip';
+        else targetBrand = ui.brand || 'pupping';
+      }
+
+      const otherBrand = targetBrand === 'pupping' ? 'alzip' : 'pupping';
+      if (hasRealName && appState.brands[otherBrand].productCatalog[code]) {
+        const moved = appState.brands[otherBrand].productCatalog[code];
+        delete appState.brands[otherBrand].productCatalog[code];
+        appState.brands[targetBrand].productCatalog[code] = moved;
+      }
+
+      const catalog = appState.brands[targetBrand].productCatalog;
+      if (!catalog[code]) {
+        if (!autoRegister) return null;
+        const cleanDisplay = stripBrandPrefix(name || option || code) || name || code;
+        catalog[code] = {
+          code,
+          name: cleanDisplay,
+          origName: name || option || code,
+          option: option || '',
+          sku: sku || code,
+          starred: false
+        };
+      } else if (hasRealName && (!catalog[code].origName || catalog[code].origName === code || /^\d+$/.test(catalog[code].origName))) {
+        catalog[code].origName = name || option || code;
+        catalog[code].name = stripBrandPrefix(name || option || code) || name || code;
+      }
+
+      return targetBrand;
+    }
+
+    function hasSupplierAvailableColumn(row) {
+      if (!row) return false;
+      const cands = ['업체납품가능수량', '업체가능납품수량', '업체납품가능', '업체가능납품', '납품가능수량', '업체가능수량', '업체납품수량'];
+      return Object.keys(row).some(k => {
+        const nk = normText(k);
+        return cands.some(c => nk.includes(normText(c)));
+      });
+    }
+
+    function detectFileCategory(headers, forcedType = 'auto') {
+      if (forcedType && forcedType !== 'auto') return forcedType;
+      const nh = (headers || []).map(h => normText(h));
+      const hasAny = (list) => list.some(k => nh.some(h => h.includes(normText(k))));
+
+      if (hasAny(['키워드', '검색어', 'keyword'])) return 'keyword';
+      if (hasAny(['광고비', '집행광고비', '소진광고비', '총전환매출액', '전환매출액', '광고매출'])) return 'ad';
+      if (hasAny(['발주번호', '입고예정일시', '입고예정일', '업체납품가능수량', '업체가능납품수량', '발주수량', '발주금액'])) return 'po';
+      if (hasAny(['매출액', '순매출', '결제금액', '총매출액', '판매금액'])) return 'sales';
+      if (hasAny(['출고수량', '판매수량', '순판매수량'])) return 'outbound';
+      if (hasAny(['매입가', '공급가', '확정수량'])) return 'po';
+      return 'sales';
+    }
+
+    function extractDateFromFileName(fileName) {
+      const s = String(fileName || '');
+      const m1 = s.match(/(20\d{2})[-._](\d{2})[-._](\d{2})/);
+      if (m1) return `${m1[1]}-${m1[2]}-${m1[3]}`;
+      const m2 = s.match(/(20\d{2})(\d{2})(\d{2})/);
+      if (m2) return `${m2[1]}-${m2[2]}-${m2[3]}`;
+      return '';
+    }
+
+    function parseWorksheetToRecords(ws, fileName, entryUid) {
+      if (!ws || !ws['!ref']) return [];
+      const aoa = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '', raw: true });
+      if (!aoa || aoa.length < 2) return [];
+
+      // 병합 셀 값 채우기 (2단 헤더 및 세로 병합 발주정보 인식용)
+      const merges = ws['!merges'] || [];
+      const grid = aoa.map(row => [...row]);
+      for (const mg of merges) {
+        const topVal = grid[mg.s.r]?.[mg.s.c];
+        if (topVal !== '' && topVal !== null && topVal !== undefined) {
+          for (let r = mg.s.r; r <= mg.e.r; r++) {
+            if (!grid[r]) continue;
+            for (let c = mg.s.c; c <= mg.e.c; c++) {
+              if (grid[r][c] === '' || grid[r][c] === null || grid[r][c] === undefined) {
+                grid[r][c] = topVal;
+              }
+            }
+          }
+        }
+      }
+
+      const headerKeywords = [
+        '상품번호', '상품코드', '노출상품id', '옵션id', 'skuid', 'sku이름', 'sku명', '상품명', '품목명',
+        '발주번호', '입고예정일시', '입고예정일', '물류센터', '업체납품가능수량', '업체가능납품수량', '발주수량',
+        '매입가', '공급가', '매출액', '출고수량', '광고비', '전환매출액', '키워드', '날짜', '일자'
+      ];
+
+      let headerRowIdx = -1;
+      let bestScore = 0;
+      const scanLimit = Math.min(grid.length, 30);
+      for (let r = 0; r < scanLimit; r++) {
+        const rowVals = (grid[r] || []).map(v => normText(v)).filter(Boolean);
+        if (!rowVals.length) continue;
+        let score = 0;
+        for (const kw of headerKeywords) {
+          if (rowVals.some(v => v.includes(kw))) score++;
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          headerRowIdx = r;
+        }
+      }
+      if (headerRowIdx < 0 || bestScore < 2) return [];
+
+      // 개별 인쇄형 발주서(PO_xxx.xlsx) 상단 메타데이터 추출
+      let metaPoNo = '';
+      let metaDueDate = '';
+      let metaOrderDate = '';
+      let metaCenter = '';
+      const metaFileDate = extractDateFromFileName(fileName);
+
+      for (let r = 0; r < headerRowIdx; r++) {
+        const row = grid[r] || [];
+        for (let c = 0; c < row.length; c++) {
+          const label = normText(row[c]);
+          if (!label) continue;
+          const findNeighborVal = () => {
+            for (let nc = c + 1; nc < row.length; nc++) {
+              if (row[nc] !== '' && row[nc] !== null && row[nc] !== undefined && normText(row[nc]) !== label) {
+                return row[nc];
+              }
+            }
+            for (let nr = r + 1; nr <= Math.min(headerRowIdx - 1, r + 2); nr++) {
+              for (let nc = Math.max(0, c - 2); nc <= Math.min((grid[nr]?.length || 1) - 1, c + 2); nc++) {
+                const v = grid[nr]?.[nc];
+                if (v !== '' && v !== null && v !== undefined && normText(v) !== label) return v;
+              }
+            }
+            return '';
+          };
+
+          if (label.includes('발주번호') && !metaPoNo) {
+            const v = String(findNeighborVal()).trim();
+            if (v) metaPoNo = v;
+          } else if ((label.includes('입고예정일') || label.includes('납품예정일')) && !metaDueDate) {
+            const d = normalizeDate(findNeighborVal());
+            if (d) metaDueDate = d;
+          } else if ((label.includes('발주일') || label.includes('주문일')) && !metaOrderDate) {
+            const d = normalizeDate(findNeighborVal());
+            if (d) metaOrderDate = d;
+          } else if ((label.includes('물류센터') || label.includes('입고센터') || label.includes('납품처')) && !metaCenter) {
+            const v = String(findNeighborVal()).trim();
+            if (v) metaCenter = v;
+          }
+        }
+      }
+
+      // 2단 병합 헤더 결합 (예: 상위행 '발주금액' + 하위행 '매입가' -> '발주금액_매입가')
+      const parentRow = headerRowIdx > 0 ? (grid[headerRowIdx - 1] || []) : [];
+      const rawHeaderRow = grid[headerRowIdx] || [];
+      const colKeys = rawHeaderRow.map((cell, cIdx) => {
+        const child = String(cell ?? '').trim();
+        const parent = String(parentRow[cIdx] ?? '').trim();
+        if (!child && !parent) return `__col_${cIdx}`;
+        if (parent && child && normText(parent) !== normText(child) && !headerKeywords.includes(normText(parent))) {
+          return `${parent}_${child}`;
+        }
+        return child || parent;
+      });
+
+      const records = [];
+      let carryPoNo = metaPoNo;
+      let carryDueDate = metaDueDate;
+      let carryOrderDate = metaOrderDate;
+      let carryCenter = metaCenter;
+
+      for (let r = headerRowIdx + 1; r < grid.length; r++) {
+        const row = grid[r] || [];
+        const nonEmpty = row.filter(v => v !== '' && v !== null && v !== undefined);
+        if (!nonEmpty.length) continue;
+
+        // 합계 / 총계 / 소계 행 제외
+        if (row.some(v => ['합계', '총계', '소계', 'total'].includes(normText(v)))) continue;
+
+        const obj = {
+          _metaFileDate: metaFileDate,
+          _metaDueDate: metaDueDate,
+          _metaOrderDate: metaOrderDate
+        };
+
+        colKeys.forEach((key, cIdx) => {
+          const val = row[cIdx];
+          if (!(key in obj) || obj[key] === '' || obj[key] === null || obj[key] === undefined) {
+            obj[key] = val;
+          }
+          if (key.includes('_')) {
+            const subKey = key.split('_').slice(1).join('_');
+            if (subKey && !(subKey in obj)) {
+              obj[subKey] = val;
+            }
+          }
+        });
+
+        const rowPo = String(findCol(obj, ['발주번호', '발주ID', 'PO번호'])).trim();
+        const rowDue = normalizeDate(findCol(obj, ['입고예정일시', '입고예정일', '입고예정']));
+        const rowOrder = normalizeDate(findCol(obj, ['발주일시', '발주일']));
+        const rowCenter = String(findCol(obj, ['물류센터', '입고센터', '센터', '납품처'])).trim();
+
+        if (rowPo) carryPoNo = rowPo;
+        else if (carryPoNo) obj['발주번호'] = carryPoNo;
+
+        if (rowDue) carryDueDate = rowDue;
+        else if (carryDueDate) obj._metaDueDate = carryDueDate;
+
+        if (rowOrder) carryOrderDate = rowOrder;
+        else if (carryOrderDate) obj._metaOrderDate = carryOrderDate;
+
+        if (rowCenter) carryCenter = rowCenter;
+        else if (carryCenter) obj['물류센터'] = carryCenter;
+
+        records.push(obj);
+      }
+
+      return records;
+    }
+
+    async function expandSpreadsheetFiles(files) {
+      const results = [];
+      let uidCounter = 0;
+
+      async function walkBuffer(arrayBuffer, fileName) {
+        const lower = String(fileName || '').toLowerCase();
+        if (lower.endsWith('.zip')) {
+          if (typeof JSZip === 'undefined') return;
+          const zip = await JSZip.loadAsync(arrayBuffer);
+          const entries = Object.values(zip.files).filter(f => !f.dir && !f.name.startsWith('__MACOSX') && !f.name.split('/').pop().startsWith('~$'));
+          for (const entry of entries) {
+            const innerBuf = await entry.async('arraybuffer');
+            await walkBuffer(innerBuf, entry.name.split('/').pop());
+          }
+          return;
+        }
+
+        if (lower.endsWith('.xlsx') || lower.endsWith('.xls') || lower.endsWith('.csv')) {
+          const wb = XLSX.read(arrayBuffer, { type: 'array', cellDates: false });
+          for (const sheetName of wb.SheetNames) {
+            const ws = wb.Sheets[sheetName];
+            uidCounter++;
+            const entryUid = `${fileName}_${sheetName}_${uidCounter}`;
+            const rows = parseWorksheetToRecords(ws, fileName, entryUid);
+            if (rows.length) {
+              results.push({ entryUid, fileName, sheetName, rows });
+            }
+          }
+        }
+      }
+
+      for (const f of Array.from(files || [])) {
+        if (f.name.startsWith('~$')) continue;
+        const buf = await f.arrayBuffer();
+        await walkBuffer(buf, f.name);
+      }
+      return results;
+    }
+
     async function processUploadedFiles(files, forcedType = 'auto', autoRegisterNew = true) {
       if (!ui.isAdmin) return;
       try {
