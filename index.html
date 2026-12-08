@@ -523,9 +523,7 @@
     function fmtCompactWon(n) {
       const v = Math.round(Number(n) || 0);
       if (v === 0) return '-';
-      if (Math.abs(v) >= 100000000) return (v / 100000000).toFixed(1) + '억';
-      if (Math.abs(v) >= 10000) return Math.round(v / 10000) + '만';
-      return v.toLocaleString('ko-KR');
+      return v.toLocaleString('ko-KR') + '원';
     }
 
     function copyTextToClipboard(text) {
@@ -1934,22 +1932,22 @@
               <span class="text-xs font-extrabold ${isToday ? 'w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center' : dayColor}">${d}</span>
               ${poInfo.count > 0 ? `<span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold bg-indigo-50 text-indigo-700 border border-indigo-200/80">입고 ${poInfo.count}건</span>` : ''}
             </div>
-            <div class="space-y-0.5 mt-1.5 text-[11px]">
-              <div class="flex justify-between items-center">
-                <span class="text-slate-400">매출</span>
-                <span class="font-bold ${dispSales > 0 ? 'text-slate-800' : 'text-slate-300'}">${fmtCompactWon(dispSales)}</span>
+            <div class="space-y-0.5 mt-1.5 text-[10.5px] leading-tight">
+              <div class="flex justify-between items-center gap-1">
+                <span class="text-slate-400 shrink-0">매출</span>
+                <span class="font-bold tabular-nums tracking-tight whitespace-nowrap ${dispSales > 0 ? 'text-slate-800' : 'text-slate-300'}">${fmtCompactWon(dispSales)}</span>
               </div>
-              <div class="flex justify-between items-center">
-                <span class="text-slate-400">광고</span>
-                <span class="font-semibold ${dispAd > 0 ? 'text-blue-600' : 'text-slate-300'}">${fmtCompactWon(dispAd)}</span>
+              <div class="flex justify-between items-center gap-1">
+                <span class="text-slate-400 shrink-0">광고</span>
+                <span class="font-semibold tabular-nums tracking-tight whitespace-nowrap ${dispAd > 0 ? 'text-blue-600' : 'text-slate-300'}">${fmtCompactWon(dispAd)}</span>
               </div>
-              <div class="flex justify-between items-center">
-                <span class="text-slate-400">신규</span>
-                <span class="font-semibold ${dispNew > 0 ? 'text-emerald-600' : 'text-slate-300'}">${dispNew > 0 ? fmtNum(dispNew) + '명' : '-'}</span>
+              <div class="flex justify-between items-center gap-1">
+                <span class="text-slate-400 shrink-0">신규</span>
+                <span class="font-semibold tabular-nums tracking-tight whitespace-nowrap ${dispNew > 0 ? 'text-emerald-600' : 'text-slate-300'}">${dispNew > 0 ? fmtNum(dispNew) + '명' : '-'}</span>
               </div>
-              <div class="flex justify-between items-center pt-0.5 border-t border-slate-100">
-                <span class="text-indigo-500 font-semibold">입고</span>
-                <span class="font-extrabold ${dispInbound > 0 ? 'text-indigo-700' : 'text-slate-300'}">${fmtCompactWon(dispInbound)}</span>
+              <div class="flex justify-between items-center gap-1 pt-0.5 border-t border-slate-100">
+                <span class="text-indigo-500 font-semibold shrink-0">입고</span>
+                <span class="font-extrabold tabular-nums tracking-tight whitespace-nowrap ${dispInbound > 0 ? 'text-indigo-700' : 'text-slate-300'}">${fmtCompactWon(dispInbound)}</span>
               </div>
             </div>
           </div>
