@@ -590,8 +590,10 @@
       '거래처', '성명', '전화번호', '주소', '택배사', '품목명'
     ]);
 
+    const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzc19z_GrvYqwcUPant34E-qvPEYjBnOp4nxXlwu8Niqrf7Lyl7pwbBrByCjBPUarnt6A/exec';
+
     const DEFAULT_MAIL_SETTINGS = {
-      gasUrl: '',
+      gasUrl: DEFAULT_GAS_URL,
       autoSendOnUpload: false,
       to: '강태영, 안봄, 이병헌, 정현주',
       cc: '',
@@ -738,11 +740,16 @@
         ]);
 
         let needsMigrationSave = false;
+        let needsSettingsSave = !settingsSnap.exists();
         if (initialSnap.exists()) {
           needsMigrationSave = mergeRemoteState(initialSnap.data());
         }
         if (settingsSnap.exists()) {
-          mergeRemoteSettings(settingsSnap.data());
+          const sData = settingsSnap.data();
+          if (!sData?.mailSettings?.gasUrl || !String(sData.mailSettings.gasUrl).trim()) {
+            needsSettingsSave = true;
+          }
+          mergeRemoteSettings(sData);
         }
         hasLoadedCloud = true;
 
@@ -752,7 +759,7 @@
         if (!initialSnap.exists() || needsMigrationSave) {
           await saveCloudState(null, true);
         }
-        if (!settingsSnap.exists()) {
+        if (needsSettingsSave) {
           await saveSettingsState(null, true);
         }
 
@@ -838,9 +845,11 @@
         appState.shipmentAliases = { ...appState.shipmentAliases, ...data.shipmentAliases };
       }
       if (data.mailSettings) {
+        const savedGasUrl = String(data.mailSettings.gasUrl || '').trim();
         appState.mailSettings = {
           ...JSON.parse(JSON.stringify(DEFAULT_MAIL_SETTINGS)),
           ...data.mailSettings,
+          gasUrl: savedGasUrl || DEFAULT_GAS_URL,
           addressBook: Array.isArray(data.mailSettings.addressBook)
             ? data.mailSettings.addressBook
             : JSON.parse(JSON.stringify(DEFAULT_MAIL_SETTINGS.addressBook))
@@ -1758,24 +1767,38 @@
         const poInfoParts = [];
         if (puppingPoAmt > 0) poInfoParts.push(`퍼핑 입고 ${puppingPoAmt.toLocaleString()}원`);
         if (alzipPoAmt > 0) poInfoParts.push(`알집 입고 ${alzipPoAmt.toLocaleString()}원`);
-        const poInfoMsg = poInfoParts.length > 0 ? ` · ${poInfoParts.join(' / ')}` : '';
-        const skipMsg = skippedZeroPoRows > 0 ? ` · 납품가능수량 없음 ${skippedZeroPoRows}건 생략` : '';
-        await saveCloudState(`총 ${totalRows}행 처리 완료 (퍼핑 ${puppingHits}건 · 알집 ${alzipHits}건${poInfoMsg}${skipMsg})`);
+        const skipInfo = skippedZeroPoRows > 0 ? ` · 납품가능 0/중복 ${skippedZeroPoRows}행 제외` : '';
+        const summaryToast = poInfoParts.length > 0
+          ? `업로드 완료 (${poInfoParts.join(' / ')}${skipInfo})`
+          : `데이터 ${totalRows.toLocaleString()}행 반영 완료${skipInfo}`;
+
+        await saveCloudState(summaryToast);
       } catch (err) {
         console.error('Upload processing error:', err);
         showToast(`파일 처리 중 오류가 발생했습니다: ${err?.message || err}`, 'error');
       }
     }
 
-    async function fileToBase64(file) {
-      const buf = await file.arrayBuffer();
-      const bytes = new Uint8Array(buf);
-      let binary = '';
-      const chunk = 0x8000;
-      for (let i = 0; i < bytes.length; i += chunk) {
-        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
-      }
-      return btoa(binary);
+    function getNormalizedMimeType(fileName, rawType) {
+      const lower = String(fileName || '').toLowerCase();
+      if (lower.endsWith('.zip')) return 'application/zip';
+      if (lower.endsWith('.xlsx')) return 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+      if (lower.endsWith('.xls')) return 'application/vnd.ms-excel';
+      if (lower.endsWith('.csv')) return 'text/csv';
+      return rawType || 'application/octet-stream';
+    }
+
+    function fileToBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const result = String(reader.result || '');
+          const commaIdx = result.indexOf(',');
+          resolve(commaIdx >= 0 ? result.slice(commaIdx + 1) : result);
+        };
+        reader.onerror = () => reject(reader.error || new Error('파일 인코딩 실패'));
+        reader.readAsDataURL(file);
+      });
     }
 
     async function processShipmentFiles(files) {
@@ -1786,12 +1809,11 @@
         for (const f of fileArr) {
           try {
             const b64 = await fileToBase64(f);
+            const cleanFileName = String(f.name || 'attachment').trim();
             uploadedOriginalFiles.push({
               id: `orig_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-              name: f.name,
-              mimeType: f.type || (f.name.toLowerCase().endsWith('.zip')
-                ? 'application/zip'
-                : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'),
+              name: cleanFileName,
+              mimeType: getNormalizedMimeType(cleanFileName, f.type),
               base64: b64
             });
           } catch (err) {
@@ -2181,17 +2203,25 @@
       const body = applyVars(ms.bodyTemplate);
 
       const excelBase64 = XLSX.write(wb, { bookType: 'xlsx', type: 'base64' });
+      const safeExcelName = String(fileName || '발주양식.xlsx').trim();
       const attachments = [
         {
-          fileName,
+          name: safeExcelName,
+          fileName: safeExcelName,
+          filename: safeExcelName,
           mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           base64: excelBase64
         },
-        ...uploadedOriginalFiles.map(f => ({
-          fileName: f.name,
-          mimeType: f.mimeType,
-          base64: f.base64
-        }))
+        ...uploadedOriginalFiles.map(f => {
+          const origName = String(f.name || '첨부파일').trim();
+          return {
+            name: origName,
+            fileName: origName,
+            filename: origName,
+            mimeType: getNormalizedMimeType(origName, f.mimeType),
+            base64: f.base64
+          };
+        })
       ];
 
       showToast(isAutoTriggered ? '업로드 완료 — 자동 메일 발송 중...' : '메일 자동 발송 중...', 'info');
@@ -2645,7 +2675,8 @@
     }
 
     window.saveMailSettings = async function () {
-      appState.mailSettings.gasUrl = document.getElementById('mail-gas-url').value.trim();
+      const inputGasUrl = document.getElementById('mail-gas-url').value.trim();
+      appState.mailSettings.gasUrl = inputGasUrl || DEFAULT_GAS_URL;
       appState.mailSettings.autoSendOnUpload = document.getElementById('mail-auto-send-upload').checked;
       appState.mailSettings.to = document.getElementById('mail-to').value.trim();
       appState.mailSettings.cc = document.getElementById('mail-cc').value.trim();
@@ -2669,8 +2700,9 @@
     if (data.attachments && data.attachments.length) {
       for (var i = 0; i < data.attachments.length; i++) {
         var att = data.attachments[i];
+        var attName = att.name || att.fileName || att.filename || ('attachment_' + (i + 1));
         var bytes = Utilities.base64Decode(att.base64);
-        blobs.push(Utilities.newBlob(bytes, att.mimeType || 'application/octet-stream', att.fileName));
+        blobs.push(Utilities.newBlob(bytes, att.mimeType || 'application/octet-stream', attName));
       }
     }
     var options = {
@@ -3992,7 +4024,7 @@
           <div class="bg-white px-5 py-4 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 class="text-xl font-extrabold text-slate-900">퍼핑 쿠팡 쉽먼트 발주서 변환 · 자동 발송</h1>
-              <p class="text-xs text-slate-500 mt-0.5">퍼핑 발주 양식(거래처·성명·전화번호·주소·택배사·주문번호·품목명) 7개 필수 칸만 자동 입력 · 박스수량 포함 나머지 빈칸 유지</p>
+              <p class="text-xs text-slate-500 mt-0.5">퍼핑 발주 양식(거래처·성명·전화번호·주소·택배사·품목명) 6개 필수 칸만 자동 입력 · 주문번호·박스수량 포함 나머지 빈칸 유지</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button onclick="openMailModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-800 border border-slate-300 text-xs font-bold">
