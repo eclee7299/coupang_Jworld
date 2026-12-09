@@ -32,6 +32,7 @@
   <input type="file" id="shipmentFileInput" class="hidden" multiple accept=".xlsx,.xls,.csv,.zip" />
   <input type="file" id="addressTemplateInput" class="hidden" accept=".xlsx,.xls" />
   <input type="file" id="githubHtmlFileInput" class="hidden" accept=".html,.htm" />
+  <input type="file" id="aliasPoExtractInput" class="hidden" multiple accept=".xlsx,.xls,.csv,.zip" />
 
   <!-- Top Global Sticky Header (h-14) -->
   <header class="sticky top-0 z-30 h-14 bg-white border-b border-slate-200 px-4 flex items-center justify-between gap-3">
@@ -874,6 +875,7 @@
       if (!isRemote && (parsed.activeBrand === '퍼핑' || parsed.activeBrand === '알집')) {
         appState.activeBrand = parsed.activeBrand;
       }
+      syncAliasesFromPoRecords();
       refreshAllShipmentCenterMappings();
     }
 
@@ -1354,6 +1356,7 @@
         appendPoItemsToShipmentRows(items);
       }
 
+      syncAliasesFromPoRecords();
       if (latestMonth) appState.selectedMonth = latestMonth;
       return { puppingAdded, alzipAdded };
     }
@@ -3372,66 +3375,248 @@
     }
 
     // --- 물류 · 마스터 > 상품·약칭 관리 ---
+    function syncAliasesFromPoRecords() {
+      if (!appState.shipmentAliases || typeof appState.shipmentAliases !== 'object') {
+        appState.shipmentAliases = {};
+      }
+      const normSet = new Set(Object.keys(appState.shipmentAliases).map(k => normText(k)));
+      let addedCount = 0;
+
+      for (const bName of ['퍼핑', '알집']) {
+        const bData = appState.brands[bName];
+        if (!bData) continue;
+        for (const r of (bData.poRecords || [])) {
+          const orig = String(r.productName ?? '').replace(/\s+-\s+\d+\s*$/, '').trim();
+          if (orig && !normSet.has(normText(orig))) {
+            appState.shipmentAliases[orig] = '';
+            normSet.add(normText(orig));
+            addedCount++;
+          }
+        }
+        for (const r of (bData.shipmentRows || [])) {
+          const orig = String(r.rawProductName ?? '').replace(/\s+-\s+\d+\s*$/, '').trim();
+          if (orig && !normSet.has(normText(orig))) {
+            appState.shipmentAliases[orig] = '';
+            normSet.add(normText(orig));
+            addedCount++;
+          }
+        }
+      }
+      return addedCount;
+    }
+
+    function triggerAliasPoExtract() {
+      if (!appState.isAdmin) { openModal('loginModal'); return; }
+      const inp = document.getElementById('aliasPoExtractInput');
+      if (inp) { inp.value = ''; inp.click(); }
+    }
+
+    async function extractAliasesFromPoFiles(fileList) {
+      const files = Array.from(fileList || []);
+      if (files.length === 0) return;
+
+      const workFiles = [];
+      for (const f of files) {
+        const lower = f.name.toLowerCase();
+        const buf = await f.arrayBuffer();
+        if (lower.endsWith('.zip')) {
+          workFiles.push(...await extractExcelBuffersFromZip(buf));
+        } else if (lower.endsWith('.xlsx') || lower.endsWith('.xls') || lower.endsWith('.csv')) {
+          workFiles.push({ name: f.name, bytes: new Uint8Array(buf) });
+        }
+      }
+
+      const normSet = new Set(Object.keys(appState.shipmentAliases).map(k => normText(k)));
+      let added = 0;
+
+      for (const wf of workFiles) {
+        try {
+          const wb = XLSX.read(wf.bytes, { type: 'array', cellDates: false });
+          for (const sName of wb.SheetNames) {
+            if (sName.trim() === '주소' || sName.trim() === '양식') continue;
+            const grid = sheetTo2DGrid(wb.Sheets[sName]);
+            const poItems = parsePoSheetGrid(grid, wf.name);
+            if (poItems && poItems.length > 0) {
+              for (const it of poItems) {
+                const orig = String(it.productName ?? '').replace(/\s+-\s+\d+\s*$/, '').trim();
+                if (orig && !normSet.has(normText(orig))) {
+                  appState.shipmentAliases[orig] = '';
+                  normSet.add(normText(orig));
+                  added++;
+                }
+              }
+            }
+          }
+        } catch (e) { /* skip unreadable sheet */ }
+      }
+
+      if (added > 0) {
+        scheduleSaveState();
+        renderApp();
+        showToast(`발주서에서 신규 쿠팡 원본 상품명 ${added}개를 추출했습니다.`, 'success');
+      } else {
+        showToast('새로 추가할 원본 상품명이 없거나 이미 모두 등록되어 있습니다.', 'info');
+      }
+    }
+
     function renderAliasesView() {
+      syncAliasesFromPoRecords();
       const q = normText(appState.aliasSearchQuery);
       const entries = Object.entries(appState.shipmentAliases || {}).filter(([orig, alias]) =>
         !q || normText(`${orig} ${alias}`).includes(q)
       );
+
+      // 현재 업로드된 발주서/쉽먼트에 존재하는 원본 상품명 Set
+      const poOrigNormSet = new Set();
+      for (const bName of ['퍼핑', '알집']) {
+        const bData = appState.brands[bName];
+        (bData?.poRecords || []).forEach(r => poOrigNormSet.add(normText(r.productName)));
+        (bData?.shipmentRows || []).forEach(r => poOrigNormSet.add(normText(r.rawProductName)));
+      }
+
       return `
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 class="text-xl font-extrabold text-slate-900">상품 · 약칭 마스터 관리</h1>
-            <p class="text-xs text-slate-500 mt-0.5">긴 쿠팡 상품명을 쉽먼트 송장 출력용 짧은 약칭으로 자동 치환합니다.</p>
+            <p class="text-xs text-slate-500 mt-0.5">발주서에서 쿠팡 원본 상품명을 그대로 발췌하며, 우측 약칭을 바로 수정·저장하면 쉽먼트 발주 변환 시트에 즉시 반영됩니다.</p>
           </div>
-          <input type="text" value="${escapeHtml(appState.aliasSearchQuery)}" placeholder="상품명 또는 약칭 검색..."
-            oninput="appState.aliasSearchQuery=this.value; renderApp();"
-            class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs" />
+          <div class="flex flex-wrap items-center gap-2">
+            <input type="text" value="${escapeHtml(appState.aliasSearchQuery)}" placeholder="상품명 또는 약칭 검색..."
+              oninput="appState.aliasSearchQuery=this.value; renderApp();"
+              class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs" />
+            ${appState.isAdmin ? `
+              <button type="button" onclick="triggerAliasPoExtract()"
+                class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">
+                발주서에서 원본 상품명 불러오기
+              </button>
+              <button type="button" onclick="saveAllInlineAliases()"
+                class="px-3.5 py-1.5 rounded-xl text-xs font-extrabold bg-blue-600 hover:bg-blue-700 text-white shadow-sm">
+                전체 저장 및 쉽먼트 반영
+              </button>
+            ` : ''}
+          </div>
         </div>
 
         ${appState.isAdmin ? `
           <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm grid grid-cols-1 md:grid-cols-5 gap-2.5 text-xs">
-            <input id="aliasOrigInput" type="text" placeholder="쿠팡 원본 상품명 전체" class="md:col-span-2 px-3 py-2 rounded-xl border border-slate-300" />
+            <input id="aliasOrigInput" type="text" placeholder="쿠팡 원본 상품명 직접 추가 (발주서 업로드 시 자동 발췌됨)" class="md:col-span-2 px-3 py-2 rounded-xl border border-slate-300" />
             <input id="aliasShortInput" type="text" placeholder="치환할 짧은 약칭" class="md:col-span-2 px-3 py-2 rounded-xl border border-slate-300" />
-            <button type="button" onclick="upsertAliasItem()" class="px-4 py-2 rounded-xl font-extrabold bg-blue-600 text-white hover:bg-blue-700">+ 약칭 저장</button>
+            <button type="button" onclick="upsertAliasItem()" class="px-4 py-2 rounded-xl font-extrabold bg-slate-900 text-white hover:bg-slate-800">+ 신규 등록</button>
           </div>
         ` : ''}
 
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <table class="w-full text-left border-collapse text-xs">
             <thead><tr class="bg-slate-50 border-b border-slate-200 font-extrabold text-slate-600">
-              <th class="py-3 px-4">쿠팡 원본 상품명</th><th class="py-3 px-4">쉽먼트 출력 약칭</th>
-              ${appState.isAdmin ? '<th class="py-3 px-4 text-center w-16">삭제</th>' : ''}
+              <th class="py-3 px-4">쿠팡 원본 상품명 (발주서 발췌)</th>
+              <th class="py-3 px-4 w-[44%]">쉽먼트 출력 약칭 (바로 수정 후 저장)</th>
+              ${appState.isAdmin ? '<th class="py-3 px-4 text-center w-28">저장 · 삭제</th>' : ''}
             </tr></thead>
             <tbody class="divide-y divide-slate-100">
-              ${entries.map(([orig, alias]) => `
-                <tr class="hover:bg-slate-50">
-                  <td class="py-2.5 px-4 text-slate-700">${escapeHtml(orig)}</td>
-                  <td class="py-2.5 px-4 font-extrabold text-blue-700">${escapeHtml(alias)}</td>
-                  ${appState.isAdmin ? `<td class="py-2.5 px-4 text-center"><button type="button" onclick="deleteAliasItem('${escapeHtml(orig)}')" class="text-slate-400 hover:text-rose-600 font-bold">✕</button></td>` : ''}
-                </tr>
-              `).join('')}
+              ${entries.length === 0
+                ? `<tr><td colspan="3" class="py-10 text-center text-slate-400">표시할 상품 약칭 내역이 없습니다. 발주서를 업로드하거나 상단 버튼으로 원본 상품명을 불러와 주세요.</td></tr>`
+                : entries.map(([orig, alias], idx) => {
+                    const isFromPo = poOrigNormSet.has(normText(orig));
+                    return `
+                      <tr class="hover:bg-slate-50/80">
+                        <td class="py-2.5 px-4 text-slate-800 font-medium">
+                          <div class="flex items-center gap-2 flex-wrap">
+                            <span>${escapeHtml(orig)}</span>
+                            ${isFromPo ? '<span class="px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80">발주서</span>' : ''}
+                          </div>
+                        </td>
+                        <td class="py-2 px-4">
+                          ${appState.isAdmin ? `
+                            <input id="inlineAliasInput_${idx}" type="text"
+                              data-orig="${escapeHtml(orig)}"
+                              value="${escapeHtml(alias)}"
+                              placeholder="약칭 입력 (미입력 시 원본 상품명 그대로 출력)"
+                              onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveInlineAliasByIndex(${idx}); }"
+                              class="inline-alias-input w-full px-3 py-1.5 rounded-xl border ${alias ? 'border-blue-200 bg-blue-50/30 text-blue-700 font-extrabold' : 'border-slate-300 bg-white text-slate-700 font-semibold'} focus:outline-none focus:ring-2 focus:ring-blue-500" />
+                          ` : `
+                            <span class="font-extrabold text-blue-700">${escapeHtml(alias || orig)}</span>
+                          `}
+                        </td>
+                        ${appState.isAdmin ? `
+                          <td class="py-2 px-4 text-center">
+                            <div class="inline-flex items-center gap-1.5">
+                              <button type="button" onclick="saveInlineAliasByIndex(${idx})"
+                                class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-blue-600 hover:bg-blue-700 text-white shadow-sm">
+                                저장
+                              </button>
+                              <button type="button" data-orig="${escapeHtml(orig)}" onclick="deleteAliasItem(this.getAttribute('data-orig'))"
+                                title="삭제" class="px-1.5 py-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 font-bold">✕</button>
+                            </div>
+                          </td>
+                        ` : ''}
+                      </tr>
+                    `;
+                  }).join('')}
             </tbody>
           </table>
         </div>
       `;
     }
 
+    function saveInlineAliasByIndex(idx) {
+      const inp = document.getElementById(`inlineAliasInput_${idx}`);
+      if (!inp) return;
+      const orig = inp.getAttribute('data-orig');
+      if (!orig) return;
+      const nextAlias = String(inp.value ?? '').trim();
+      appState.shipmentAliases[orig] = nextAlias;
+      refreshAllShipmentCenterMappings();
+      scheduleSaveState();
+      renderApp();
+      showToast(
+        nextAlias
+          ? `'${nextAlias}' 약칭이 저장되었으며 쉽먼트 발주 변환 시트에 즉시 반영되었습니다.`
+          : `'${orig}' 약칭이 해제되어 원본 상품명으로 쉽먼트 시트에 반영되었습니다.`,
+        'success'
+      );
+    }
+
+    function saveAllInlineAliases() {
+      const inputs = document.querySelectorAll('.inline-alias-input');
+      let updated = 0;
+      inputs.forEach(inp => {
+        const orig = inp.getAttribute('data-orig');
+        if (!orig) return;
+        const nextVal = String(inp.value ?? '').trim();
+        if (appState.shipmentAliases[orig] !== nextVal) {
+          appState.shipmentAliases[orig] = nextVal;
+          updated++;
+        }
+      });
+      refreshAllShipmentCenterMappings();
+      scheduleSaveState();
+      renderApp();
+      showToast(
+        updated > 0
+          ? `${updated}개 상품 약칭이 저장되었으며 쉽먼트 발주 변환 시트에 즉시 반영되었습니다.`
+          : '모든 약칭이 저장 및 쉽먼트 발주 변환 시트에 동기화되었습니다.',
+        'success'
+      );
+    }
+
     function upsertAliasItem() {
       const orig = (document.getElementById('aliasOrigInput').value || '').trim();
       const shortName = (document.getElementById('aliasShortInput').value || '').trim();
-      if (!orig || !shortName) { showToast('원본 상품명과 약칭을 모두 입력해 주세요.', 'warn'); return; }
+      if (!orig) { showToast('쿠팡 원본 상품명을 입력해 주세요.', 'warn'); return; }
       appState.shipmentAliases[orig] = shortName;
       refreshAllShipmentCenterMappings();
       scheduleSaveState();
       renderApp();
-      showToast('상품 약칭이 저장되었습니다.', 'success');
+      showToast('상품 약칭이 저장되었으며 쉽먼트 발주 변환 시트에 즉시 반영되었습니다.', 'success');
     }
 
     function deleteAliasItem(orig) {
+      if (!orig) return;
       delete appState.shipmentAliases[orig];
       refreshAllShipmentCenterMappings();
       scheduleSaveState();
       renderApp();
+      showToast('해당 약칭 항목이 삭제되고 쉽먼트 시트에 반영되었습니다.', 'info');
     }
 
     // ============================================================================
@@ -3552,6 +3737,10 @@
           if (ta) ta.value = txt;
           showToast(`${f.name} 파일 내용을 불러왔습니다.`, 'success');
         });
+      }
+      const aliasPoInp = document.getElementById('aliasPoExtractInput');
+      if (aliasPoInp) {
+        aliasPoInp.addEventListener('change', (e) => extractAliasesFromPoFiles(e.target.files));
       }
 
       document.body.addEventListener('dragover', (e) => { e.preventDefault(); });
