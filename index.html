@@ -438,6 +438,7 @@
       selectedMonth: defaultYearMonth,
       poFilterMonth: 'ALL',
       poSearchQuery: '',
+      productFilterDate: 'ALL',
       productSearchQuery: '',
       productSortBy: 'sales',
       aliasSearchQuery: '',
@@ -2426,19 +2427,66 @@
     // --- 매출 > 상품별 ---
     function renderSalesProductView() {
       const bData = appState.brands[appState.activeBrand];
+      const allPos = deduplicatePoRecords(bData.poRecords || []);
+
+      // 입고 금액이 작성된 날짜만 중복 없이 추출 (최신순)
+      const inboundDates = Array.from(
+        new Set(
+          allPos
+            .filter(r => r.expectedDate && (Number(r.amount) || 0) > 0)
+            .map(r => r.expectedDate)
+        )
+      ).sort().reverse();
+
+      if (appState.productFilterDate !== 'ALL' && !inboundDates.includes(appState.productFilterDate)) {
+        appState.productFilterDate = 'ALL';
+      }
+
+      const filteredPos = appState.productFilterDate === 'ALL'
+        ? allPos
+        : allPos.filter(r => r.expectedDate === appState.productFilterDate);
+
+      // 발주서 기준으로 상품별 판매수량(납품가능수량) 및 누적 매출액(입고확정금액) 집계
+      const productMap = new Map();
+      for (const r of filteredPos) {
+        const name = String(r.productName ?? '').trim();
+        if (!name) continue;
+        const watchFlag = Boolean(bData.productSales?.[name]?.watch);
+        if (!productMap.has(name)) {
+          productMap.set(name, { name, qty: 0, sales: 0, watch: watchFlag });
+        }
+        const entry = productMap.get(name);
+        entry.qty += Number(r.qty) || 0;
+        entry.sales += Number(r.amount) || 0;
+      }
+
+      // 발주서 데이터가 전혀 없고 기존 매출 리포트만 있는 경우 보조 표시
+      if (allPos.length === 0 && Object.keys(bData.productSales || {}).length > 0) {
+        for (const [name, info] of Object.entries(bData.productSales)) {
+          productMap.set(name, { name, qty: Number(info.qty) || 0, sales: Number(info.sales) || 0, watch: Boolean(info.watch) });
+        }
+      }
+
       const q = normText(appState.productSearchQuery);
-      let items = Object.entries(bData.productSales || {}).map(([name, info]) => ({ name, ...info }));
+      let items = Array.from(productMap.values());
       if (q) items = items.filter(it => normText(it.name).includes(q));
       items.sort((a, b) => appState.productSortBy === 'qty' ? (b.qty - a.qty) : (b.sales - a.sales));
+
       const totalSales = items.reduce((a, it) => a + (Number(it.sales) || 0), 0);
+      const totalQty = items.reduce((a, it) => a + (Number(it.qty) || 0), 0);
 
       return `
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 class="text-xl font-extrabold text-slate-900">매출 · 상품별 실적 (${appState.activeBrand})</h1>
-            <p class="text-xs text-slate-500 mt-0.5">별표(★)를 클릭하면 [관심품목] 탭에서 집중 추적할 수 있습니다.</p>
+            <p class="text-xs text-slate-500 mt-0.5">업로드된 발주서 입고 확정 내역 기준 상품별 수량 · 금액 · 비중 집계 (★ 클릭 시 관심품목 등록)</p>
           </div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <select onchange="appState.productFilterDate=this.value; renderApp();"
+              class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800">
+              <option value="ALL" ${appState.productFilterDate === 'ALL' ? 'selected' : ''}>전체 일자 (${inboundDates.length}일)</option>
+              ${inboundDates.map(dt => `<option value="${dt}" ${appState.productFilterDate === dt ? 'selected' : ''}>${dt}</option>`).join('')}
+            </select>
             <input type="text" value="${escapeHtml(appState.productSearchQuery)}" placeholder="상품명 검색..."
               oninput="appState.productSearchQuery=this.value; renderApp();"
               class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs" />
@@ -2456,12 +2504,12 @@
             </tr></thead>
             <tbody class="divide-y divide-slate-100">
               ${items.length === 0
-                ? `<tr><td colspan="5" class="py-10 text-center text-slate-400">집계된 상품별 매출 데이터가 없습니다. 쿠팡 매출 리포트를 업로드해 주세요.</td></tr>`
+                ? `<tr><td colspan="5" class="py-10 text-center text-slate-400">집계된 상품별 발주 내역이 없습니다. 발주서 파일을 업로드해 주세요.</td></tr>`
                 : items.map(it => {
                     const share = totalSales > 0 ? ((it.sales / totalSales) * 100).toFixed(1) : '0.0';
                     return `<tr class="hover:bg-slate-50">
                       <td class="py-2.5 px-4 text-center">
-                        <button type="button" onclick="toggleWatchProduct('${escapeHtml(it.name)}')"
+                        <button type="button" data-product="${escapeHtml(it.name)}" onclick="toggleWatchProduct(this.getAttribute('data-product'))"
                           class="text-base ${it.watch ? 'text-amber-400' : 'text-slate-300 hover:text-amber-400'}">★</button>
                       </td>
                       <td class="py-2.5 px-4 font-bold text-slate-900">${escapeHtml(it.name)}</td>
@@ -2471,14 +2519,26 @@
                     </tr>`;
                   }).join('')}
             </tbody>
+            ${items.length > 0 ? `
+              <tfoot><tr class="bg-slate-50 border-t border-slate-200 font-extrabold text-slate-900">
+                <td class="py-3 px-4 text-center">-</td>
+                <td class="py-3 px-4">합계 (${items.length}개 상품)</td>
+                <td class="py-3 px-4 text-right">${fmtNum(totalQty)}개</td>
+                <td class="py-3 px-4 text-right text-indigo-700">${fmtWon(totalSales)}</td>
+                <td class="py-3 px-4 text-right">100.0%</td>
+              </tr></tfoot>
+            ` : ''}
           </table>
         </div>
       `;
     }
 
     function toggleWatchProduct(prodName) {
+      if (!prodName) return;
       const bData = appState.brands[appState.activeBrand];
-      if (!bData.productSales[prodName]) return;
+      if (!bData.productSales[prodName]) {
+        bData.productSales[prodName] = { sales: 0, qty: 0, watch: false, byDate: {} };
+      }
       bData.productSales[prodName].watch = !bData.productSales[prodName].watch;
       scheduleSaveState();
       renderApp();
@@ -2487,6 +2547,7 @@
     // --- 매출 > 관심품목 ---
     function renderSalesWatchView() {
       const bData = appState.brands[appState.activeBrand];
+      const allPos = deduplicatePoRecords(bData.poRecords || []);
       const watched = Object.entries(bData.productSales || {}).filter(([, v]) => v.watch);
       return `
         <div>
@@ -2499,15 +2560,19 @@
             </div>`
           : `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               ${watched.map(([name, info]) => {
-                const poQty = (bData.poRecords || []).filter(r => normText(r.productName).includes(normText(name).slice(0, 10))).reduce((a, r) => a + (Number(r.qty) || 0), 0);
+                const matchedPos = allPos.filter(r => normText(r.productName) === normText(name));
+                const poQty = matchedPos.reduce((a, r) => a + (Number(r.qty) || 0), 0);
+                const poAmt = matchedPos.reduce((a, r) => a + (Number(r.amount) || 0), 0);
+                const dispSales = info.sales > 0 ? info.sales : poAmt;
+                const dispQty = info.qty > 0 ? info.qty : poQty;
                 return `<div class="p-4 rounded-2xl bg-white border border-amber-200/80 shadow-sm space-y-2">
                   <div class="flex items-start justify-between gap-2">
                     <div class="text-xs font-extrabold text-slate-900 leading-snug">${escapeHtml(name)}</div>
-                    <button type="button" onclick="toggleWatchProduct('${escapeHtml(name)}')" class="text-amber-400 text-base shrink-0">★</button>
+                    <button type="button" data-product="${escapeHtml(name)}" onclick="toggleWatchProduct(this.getAttribute('data-product'))" class="text-amber-400 text-base shrink-0">★</button>
                   </div>
                   <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-xs">
-                    <div><div class="text-[10px] text-slate-400">누적 매출</div><div class="font-extrabold text-slate-900">${fmtCompactWon(info.sales)}</div></div>
-                    <div><div class="text-[10px] text-slate-400">판매 수량</div><div class="font-bold text-blue-700">${fmtNum(info.qty)}개</div></div>
+                    <div><div class="text-[10px] text-slate-400">누적 매출</div><div class="font-extrabold text-slate-900">${fmtCompactWon(dispSales)}</div></div>
+                    <div><div class="text-[10px] text-slate-400">판매 수량</div><div class="font-bold text-blue-700">${fmtNum(dispQty)}개</div></div>
                     <div><div class="text-[10px] text-slate-400">발주 입고량</div><div class="font-bold text-indigo-700">${fmtNum(poQty)}개</div></div>
                   </div>
                 </div>`;
