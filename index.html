@@ -3146,7 +3146,6 @@
       const bData = appState.brands[appState.activeBrand];
       const rows = bData.shipmentRows || [];
       const totalQty = rows.reduce((a, r) => a + (Number(r.qty) || 0), 0);
-      const totalBox = rows.reduce((a, r) => a + (Number(r.boxQty) || 1), 0);
       const shipDates = Array.from(new Set(rows.map(r => r.shipReqDate).filter(Boolean))).sort();
 
       return `
@@ -3165,6 +3164,10 @@
                 class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-blue-600 hover:bg-blue-700 text-white shadow-sm">
                 쉽먼트 발주서 업로드
               </button>
+              <button type="button" onclick="sendShipmentAutoEmail()"
+                class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">
+                자동 메일 발송
+              </button>
             ` : ''}
           </div>
         </div>
@@ -3173,32 +3176,19 @@
           <span>ℹ️ <strong>업로드 분리 안내:</strong> 상단 <strong>[데이터 업로드]</strong>로 올리는 매출·실적용 발주서는 이곳에 섞이지 않으며, 위 <strong>[쉽먼트 발주서 업로드]</strong>(또는 이 화면 드래그)로 올린 파일만 택배 양식으로 변환되고 <strong>매출·입고 데이터에도 자동 합산</strong>됩니다.</span>
         </div>
 
-        <!-- Summary & Primary Action Bar -->
+        <!-- Summary Bar -->
         <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
           <div class="flex flex-wrap items-center gap-6 text-xs">
             <div><span class="text-slate-400 block">변환 품목 행</span><span class="text-base font-extrabold text-slate-900">${fmtNum(rows.length)}건</span></div>
             <div><span class="text-slate-400 block">총 제품 수량</span><span class="text-base font-extrabold text-blue-700">${fmtNum(totalQty)}개</span></div>
-            <div><span class="text-slate-400 block">총 박스수량</span><span class="text-base font-extrabold text-slate-900">${fmtNum(totalBox)}박스</span></div>
             <div><span class="text-slate-400 block">출고요청일 (주말보정)</span><span class="text-base font-extrabold text-indigo-700">${shipDates[0] || '-'}</span></div>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="downloadShipmentExcel()"
-              class="px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-900 hover:bg-slate-800 text-white shadow-sm">
-              퍼핑 발주양식(.xlsx) 다운로드
-            </button>
-            ${appState.isAdmin ? `
-              <button type="button" onclick="sendShipmentAutoEmail()"
-                class="px-4 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">
-                무인 자동 메일 발송
-              </button>
-            ` : ''}
           </div>
         </div>
 
         <!-- Converted Shipment Rows Table -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
           <div class="px-4 py-3 bg-[#ccffff]/60 border-b border-slate-200 flex items-center justify-between">
-            <span class="text-xs font-extrabold text-slate-900">변환된 쉽먼트 택배 발주 내역 (${rows.length}건 · 총 ${totalBox}박스)</span>
+            <span class="text-xs font-extrabold text-slate-900">변환된 쉽먼트 택배 발주 내역 (${rows.length}건)</span>
             ${appState.isAdmin && rows.length > 0 ? `<button type="button" onclick="clearShipmentRowsOnly()" class="text-[11px] font-bold text-rose-600 hover:underline">쉽먼트 목록만 비우기</button>` : ''}
           </div>
           <table class="w-full text-left border-collapse text-xs">
@@ -3207,15 +3197,12 @@
               <th class="py-2.5 px-3 text-red-600">성명(물류센터)</th>
               <th class="py-2.5 px-3 text-red-600">전화번호</th>
               <th class="py-2.5 px-3 text-red-600">주소</th>
-              <th class="py-2.5 px-3 text-red-600">택배사</th>
               <th class="py-2.5 px-3 text-red-600">품목명</th>
-              <th class="py-2.5 px-3 text-red-600 text-center w-20">박스수량</th>
-              <th class="py-2.5 px-3 text-slate-800">배송메세지</th>
               ${appState.isAdmin ? '<th class="py-2.5 px-3 text-center w-12">삭제</th>' : ''}
             </tr></thead>
             <tbody class="divide-y divide-slate-100">
               ${rows.length === 0
-                ? `<tr><td colspan="9" class="py-10 text-center text-slate-400">쿠팡 발주서(엑셀 또는 ZIP)를 업로드하면 물류센터 전화번호·주소·약칭이 자동 변환됩니다.</td></tr>`
+                ? `<tr><td colspan="6" class="py-10 text-center text-slate-400">쿠팡 발주서(엑셀 또는 ZIP)를 업로드하면 물류센터 전화번호·주소·약칭이 자동 변환됩니다.</td></tr>`
                 : rows.map((r, idx) => {
                     const missingInfo = !r.phone && !r.addr;
                     return `<tr class="hover:bg-slate-50 ${missingInfo ? 'bg-amber-50/40' : ''}">
@@ -3233,20 +3220,13 @@
                       <td class="py-2 px-3">
                         <input type="text" value="${escapeHtml(r.addr)}" ${appState.isAdmin ? '' : 'readonly'}
                           onchange="updateShipmentRowField(${idx}, 'addr', this.value)"
-                          class="w-64 px-2 py-1 rounded-lg border border-slate-200 text-slate-700 bg-white" />
+                          class="w-72 px-2 py-1 rounded-lg border border-slate-200 text-slate-700 bg-white" />
                       </td>
-                      <td class="py-2 px-3 text-slate-600">경동택배</td>
                       <td class="py-2 px-3">
                         <input type="text" value="${escapeHtml(r.itemName)}" ${appState.isAdmin ? '' : 'readonly'}
                           onchange="updateShipmentRowField(${idx}, 'itemName', this.value)"
-                          class="w-52 px-2 py-1 rounded-lg border border-slate-200 font-bold text-slate-900 bg-white" />
+                          class="w-60 px-2 py-1 rounded-lg border border-slate-200 font-bold text-slate-900 bg-white" />
                       </td>
-                      <td class="py-2 px-3 text-center">
-                        <input type="number" min="1" value="${Number(r.boxQty) || 1}" ${appState.isAdmin ? '' : 'readonly'}
-                          onchange="updateShipmentRowField(${idx}, 'boxQty', Number(this.value)||1)"
-                          class="w-14 px-1.5 py-1 rounded-lg border border-slate-200 text-center font-bold bg-white" />
-                      </td>
-                      <td class="py-2 px-3 text-indigo-700 font-semibold whitespace-nowrap">${r.shipReqDate ? escapeHtml(r.shipReqDate + ' 출고요청') : '-'}</td>
                       ${appState.isAdmin ? `<td class="py-2 px-3 text-center"><button type="button" onclick="deleteShipmentRow(${idx})" class="text-slate-400 hover:text-rose-600 font-bold">✕</button></td>` : ''}
                     </tr>`;
                   }).join('')}
