@@ -29,6 +29,7 @@
 
   <!-- Hidden File Inputs -->
   <input type="file" id="globalFileInput" class="hidden" multiple accept=".xlsx,.xls,.csv,.zip" />
+  <input type="file" id="shipmentFileInput" class="hidden" multiple accept=".xlsx,.xls,.csv,.zip" />
   <input type="file" id="addressTemplateInput" class="hidden" accept=".xlsx,.xls" />
   <input type="file" id="githubHtmlFileInput" class="hidden" accept=".html,.htm" />
 
@@ -630,9 +631,16 @@
     function mergeDuplicateShipmentRows(rows) {
       if (!Array.isArray(rows) || rows.length === 0) return [];
       const mergedMap = new Map();
+      const seenUids = new Set();
 
       for (const r of rows) {
         if (!r) continue;
+        const rowUids = Array.isArray(r.sourceUids) && r.sourceUids.length > 0
+          ? r.sourceUids
+          : (r.id ? [r.id] : []);
+        if (rowUids.length > 0 && rowUids.every(u => seenUids.has(u))) continue;
+        rowUids.forEach(u => seenUids.add(u));
+
         const info = lookupCenterFromAddressSheet(r.center);
         const centerClean = info.center || toShortCenterName(r.center);
         const phoneClean = info.matched ? info.phone : (String(r.phone ?? '').trim() || info.phone);
@@ -654,7 +662,12 @@
           const prev = mergedMap.get(groupKey);
           prev.qty += qtyVal;
           prev.itemName = `${aliasName} - ${prev.qty}`;
-          if (r.poNo && !prev.poNos.includes(r.poNo)) prev.poNos.push(r.poNo);
+          if (r.poNo) {
+            String(r.poNo).split(',').map(s => s.trim()).filter(Boolean).forEach(p => {
+              if (!prev.poNos.includes(p)) prev.poNos.push(p);
+            });
+          }
+          rowUids.forEach(u => { if (!prev.sourceUids.includes(u)) prev.sourceUids.push(u); });
           prev.poNo = prev.poNos.join(', ');
           if (!prev.phone && phoneClean) prev.phone = phoneClean;
           if (!prev.addr && addrClean) prev.addr = addrClean;
@@ -662,6 +675,7 @@
           const poNos = r.poNo ? String(r.poNo).split(',').map(s => s.trim()).filter(Boolean) : [];
           mergedMap.set(groupKey, {
             id: groupKey,
+            sourceUids: [...rowUids],
             poNo: poNos.join(', '),
             poNos,
             center: centerClean,
@@ -683,45 +697,39 @@
       );
     }
 
-    function rebuildShipmentRowsFromPoRecords(brandName) {
-      const bData = appState.brands[brandName];
-      if (!bData) return;
-      const existingBoxMap = new Map(
-        (bData.shipmentRows || []).map(s => [s.id, Number(s.boxQty) || 1])
-      );
-      const rawRows = (bData.poRecords || []).map(it => {
-        const addrInfo = lookupCenterFromAddressSheet(it.center);
-        const aliasItem = applyProductAlias(it.productName);
-        return {
-          id: it.uid,
-          poNo: it.poNo,
-          center: addrInfo.center || it.center,
-          phone: addrInfo.phone,
-          addr: addrInfo.addr,
-          rawProductName: it.productName,
-          itemName: `${aliasItem} - ${it.qty}`,
-          qty: Number(it.qty) || 0,
-          boxQty: 1,
-          expectedDate: it.expectedDate,
-          shipReqDate: computeShipRequestDate(it.expectedDate)
-        };
-      });
-      const merged = mergeDuplicateShipmentRows(rawRows);
-      for (const m of merged) {
-        if (existingBoxMap.has(m.id)) m.boxQty = existingBoxMap.get(m.id);
+    function appendPoItemsToShipmentRows(items) {
+      for (const bName of ['퍼핑', '알집']) {
+        const brandItems = items.filter(it => it.brand === bName);
+        if (brandItems.length === 0) continue;
+        const bData = appState.brands[bName];
+        const newRows = brandItems.map(it => {
+          const addrInfo = lookupCenterFromAddressSheet(it.center);
+          const aliasItem = applyProductAlias(it.productName);
+          return {
+            id: it.uid,
+            sourceUids: [it.uid],
+            poNo: it.poNo,
+            center: addrInfo.center || it.center,
+            phone: addrInfo.phone,
+            addr: addrInfo.addr,
+            rawProductName: it.productName,
+            itemName: `${aliasItem} - ${it.qty}`,
+            qty: Number(it.qty) || 0,
+            boxQty: 1,
+            expectedDate: it.expectedDate,
+            shipReqDate: computeShipRequestDate(it.expectedDate)
+          };
+        });
+        bData.shipmentRows = mergeDuplicateShipmentRows([...(bData.shipmentRows || []), ...newRows]);
       }
-      bData.shipmentRows = merged;
     }
 
     function refreshAllShipmentCenterMappings() {
       for (const bName of ['퍼핑', '알집']) {
         const bData = appState.brands[bName];
         if (!bData) continue;
-        if ((bData.poRecords || []).length > 0) {
-          rebuildShipmentRowsFromPoRecords(bName);
-        } else {
-          bData.shipmentRows = mergeDuplicateShipmentRows(bData.shipmentRows || []);
-        }
+        // 기존 쉽먼트 목록만 [주소]·약칭 테이블 기준으로 재정렬 (매출용 poRecords는 쉽먼트로 끌어오지 않음)
+        bData.shipmentRows = mergeDuplicateShipmentRows(bData.shipmentRows || []);
       }
     }
 
@@ -1320,7 +1328,7 @@
       return count > 0 ? { type: isAdSheet ? 'ad' : 'sales', count } : null;
     }
 
-    function ingestPoItems(items) {
+    function ingestPoItems(items, mode = 'sales') {
       let puppingAdded = 0;
       let alzipAdded = 0;
       let latestMonth = '';
@@ -1338,7 +1346,11 @@
           else alzipAdded++;
         }
         bData.poRecords = deduplicatePoRecords(Array.from(existingMap.values()));
-        rebuildShipmentRowsFromPoRecords(bName);
+      }
+
+      // 쉽먼트 탭 전용 업로드일 때만 쉽먼트 발주 변환 목록에 추가 (매출 데이터 업로드는 쉽먼트 반영 X)
+      if (mode === 'shipment') {
+        appendPoItemsToShipmentRows(items);
       }
 
       if (latestMonth) appState.selectedMonth = latestMonth;
@@ -1353,15 +1365,17 @@
         const lower = entry.name.toLowerCase();
         if (lower.startsWith('__macosx') || lower.includes('/._')) continue;
         if (lower.endsWith('.zip')) {
-          results.push(...await extractExcelBuffersFromZip(await entry.async('arraybuffer'), entry.name + '/'));
+          results.push(...await extractExcelBuffersFromZip(await entry.async('arraybuffer'), prefix + entry.name + '/'));
         } else if (lower.endsWith('.xlsx') || lower.endsWith('.xls') || lower.endsWith('.csv')) {
-          results.push({ name: entry.name.split('/').pop() || (prefix + entry.name), bytes: await entry.async('uint8array') });
+          const bytes = new Uint8Array(await entry.async('arraybuffer'));
+          const baseName = entry.name.split('/').pop() || entry.name;
+          results.push({ name: baseName, bytes });
         }
       }
       return results;
     }
 
-    async function processUploadedFiles(fileList) {
+    async function processUploadedFiles(fileList, mode = 'sales') {
       if (!appState.isAdmin) { openModal('loginModal'); return; }
       const files = Array.from(fileList || []);
       if (files.length === 0) return;
@@ -1372,7 +1386,10 @@
         const buf = await f.arrayBuffer();
         if (lower.endsWith('.zip')) {
           workFiles.push(...await extractExcelBuffersFromZip(buf));
-          appState.rawSourceFiles.push({ name: f.name, mimeType: 'application/zip', base64: uint8ToBase64(new Uint8Array(buf)) });
+          if (mode === 'shipment') {
+            appState.rawSourceFiles = appState.rawSourceFiles.filter(rf => rf.name !== f.name);
+            appState.rawSourceFiles.push({ name: f.name, mimeType: 'application/zip', base64: uint8ToBase64(new Uint8Array(buf)) });
+          }
         } else if (lower.endsWith('.xlsx') || lower.endsWith('.xls') || lower.endsWith('.csv')) {
           workFiles.push({ name: f.name, bytes: new Uint8Array(buf) });
         }
@@ -1411,7 +1428,7 @@
             }
           }
 
-          if (isPoFile && !files.some(f => f.name.toLowerCase().endsWith('.zip'))) {
+          if (mode === 'shipment' && isPoFile && !files.some(f => f.name.toLowerCase().endsWith('.zip'))) {
             appState.rawSourceFiles = appState.rawSourceFiles.filter(rf => rf.name !== wf.name);
             appState.rawSourceFiles.push({
               name: wf.name,
@@ -1425,8 +1442,12 @@
       const summaryParts = [];
       if (addrUpdatedCount > 0) summaryParts.push(`[주소] 시트 ${addrUpdatedCount}개 센터 기준 반영`);
       if (totalPoItems.length > 0) {
-        const { puppingAdded, alzipAdded } = ingestPoItems(totalPoItems);
-        summaryParts.push(`발주 반영 완료 (퍼핑 ${puppingAdded}건 · 알집 ${alzipAdded}건)`);
+        const { puppingAdded, alzipAdded } = ingestPoItems(totalPoItems, mode);
+        if (mode === 'shipment') {
+          summaryParts.push(`쉽먼트 변환 완료 (퍼핑 ${puppingAdded}건 · 알집 ${alzipAdded}건) + 매출·입고 데이터 자동 합산됨`);
+        } else {
+          summaryParts.push(`매출·발주 실적 반영 완료 (퍼핑 ${puppingAdded}건 · 알집 ${alzipAdded}건) — 쉽먼트 목록에는 추가되지 않음`);
+        }
       }
       if (salesRows > 0) summaryParts.push(`매출 ${salesRows}행 반영`);
       if (adRows > 0) summaryParts.push(`광고 ${adRows}행 반영`);
@@ -1712,6 +1733,21 @@
       if (!appState.isAdmin) { openModal('loginModal'); return; }
       const inp = document.getElementById('globalFileInput');
       if (inp) { inp.value = ''; inp.click(); }
+    }
+
+    function triggerShipmentUpload() {
+      if (!appState.isAdmin) { openModal('loginModal'); return; }
+      const inp = document.getElementById('shipmentFileInput');
+      if (inp) { inp.value = ''; inp.click(); }
+    }
+
+    function clearShipmentRowsOnly() {
+      const bData = appState.brands[appState.activeBrand];
+      bData.shipmentRows = [];
+      appState.rawSourceFiles = [];
+      scheduleSaveState();
+      renderApp();
+      showToast(`${appState.activeBrand} 쉽먼트 변환 대기 목록만 비웠습니다. (기존 매출·입고 데이터 유지)`, 'info');
     }
 
     function triggerAddressTemplateUpload() {
@@ -2703,7 +2739,6 @@
     function deleteSinglePoRecord(uid) {
       const bData = appState.brands[appState.activeBrand];
       bData.poRecords = (bData.poRecords || []).filter(r => r.uid !== uid);
-      rebuildShipmentRowsFromPoRecords(appState.activeBrand);
       scheduleSaveState();
       renderApp();
     }
@@ -3061,12 +3096,16 @@
                 class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">
                 발주양식(.xls/.xlsx) [주소] 시트 불러오기
               </button>
-              <button type="button" onclick="triggerGlobalUpload()"
+              <button type="button" onclick="triggerShipmentUpload()"
                 class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-blue-600 hover:bg-blue-700 text-white shadow-sm">
-                쿠팡 발주서 업로드
+                쉽먼트 발주서 업로드
               </button>
             ` : ''}
           </div>
+        </div>
+
+        <div class="px-4 py-2.5 rounded-xl bg-blue-50/70 border border-blue-200/80 text-xs text-blue-900 flex flex-wrap items-center justify-between gap-2">
+          <span>ℹ️ <strong>업로드 분리 안내:</strong> 상단 <strong>[데이터 업로드]</strong>로 올리는 매출·실적용 발주서는 이곳에 섞이지 않으며, 위 <strong>[쉽먼트 발주서 업로드]</strong>(또는 이 화면 드래그)로 올린 파일만 택배 양식으로 변환되고 <strong>매출·입고 데이터에도 자동 합산</strong>됩니다.</span>
         </div>
 
         <!-- Summary & Primary Action Bar -->
@@ -3095,7 +3134,7 @@
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
           <div class="px-4 py-3 bg-[#ccffff]/60 border-b border-slate-200 flex items-center justify-between">
             <span class="text-xs font-extrabold text-slate-900">변환된 쉽먼트 택배 발주 내역 (${rows.length}건 · 총 ${totalBox}박스)</span>
-            ${appState.isAdmin && rows.length > 0 ? `<button type="button" onclick="openModal('resetPoModal')" class="text-[11px] font-bold text-rose-600 hover:underline">목록 비우기</button>` : ''}
+            ${appState.isAdmin && rows.length > 0 ? `<button type="button" onclick="clearShipmentRowsOnly()" class="text-[11px] font-bold text-rose-600 hover:underline">쉽먼트 목록만 비우기</button>` : ''}
           </div>
           <table class="w-full text-left border-collapse text-xs">
             <thead><tr class="bg-[#ccffff] border-b border-slate-300 font-extrabold text-[11px]">
@@ -3448,7 +3487,11 @@
 
       const globalInp = document.getElementById('globalFileInput');
       if (globalInp) {
-        globalInp.addEventListener('change', (e) => processUploadedFiles(e.target.files));
+        globalInp.addEventListener('change', (e) => processUploadedFiles(e.target.files, 'sales'));
+      }
+      const shipInp = document.getElementById('shipmentFileInput');
+      if (shipInp) {
+        shipInp.addEventListener('change', (e) => processUploadedFiles(e.target.files, 'shipment'));
       }
       const addrInp = document.getElementById('addressTemplateInput');
       if (addrInp) {
@@ -3470,7 +3513,8 @@
       document.body.addEventListener('drop', (e) => {
         e.preventDefault();
         if (e.dataTransfer?.files?.length) {
-          processUploadedFiles(e.dataTransfer.files);
+          const dropMode = appState.activeView === 'shipment' ? 'shipment' : 'sales';
+          processUploadedFiles(e.dataTransfer.files, dropMode);
         }
       });
     });
