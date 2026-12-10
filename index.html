@@ -384,21 +384,41 @@
       '이은채': 'eclee@alzipmat.com'
     };
 
-    const DEFAULT_BRAND_ALIASES = {
-      '퍼핑': {
-        '퍼핑 실리콘 식기 세트 라벤더 1세트': '실리콘 식기 세트 라벤더',
-        '퍼핑 실리콘 식기 세트 세이지 1세트': '실리콘 식기 세트 세이지',
-        '퍼핑 실리콘 식기 세트 모카 1세트': '실리콘 식기 세트 모카',
-        '퍼핑 실리콘 이지클린 식기매트 라벤더 1개': '식기매트 라벤더',
-        '퍼핑 실리콘 이지클린 식기매트 세이지 1개': '식기매트 세이지',
-        '퍼핑 실리콘 이지클린 식기매트 모카 1개': '식기매트 모카',
-        '퍼핑 실리콘 휴대용 컵 레몬버터 1개': '휴대용 컵 레몬버터',
-        '퍼핑 실리콘 휴대용 컵 세이지 1개': '휴대용 컵 세이지',
-        '퍼핑 근적외선 펫 드라이기 허그형 118g 1개': '근적외선 허그형 118g',
-        '퍼핑 펫매트 전용 고정용 양면 실리콘 테이프 무광 2개': '실리콘 테이프 무광 2개'
-      },
-      '알집': {}
+    const KNOWN_ALIAS_HINTS = {
+      '퍼핑 실리콘 식기 세트 라벤더 1세트': '실리콘 식기 세트 라벤더',
+      '퍼핑 실리콘 식기 세트 세이지 1세트': '실리콘 식기 세트 세이지',
+      '퍼핑 실리콘 식기 세트 모카 1세트': '실리콘 식기 세트 모카',
+      '퍼핑 실리콘 이지클린 식기매트 라벤더 1개': '식기매트 라벤더',
+      '퍼핑 실리콘 이지클린 식기매트 세이지 1개': '식기매트 세이지',
+      '퍼핑 실리콘 이지클린 식기매트 모카 1개': '식기매트 모카',
+      '퍼핑 실리콘 휴대용 컵 레몬버터 1개': '휴대용 컵 레몬버터',
+      '퍼핑 실리콘 휴대용 컵 세이지 1개': '휴대용 컵 세이지',
+      '퍼핑 근적외선 펫 드라이기 허그형 118g 1개': '근적외선 허그형 118g',
+      '퍼핑 펫매트 전용 고정용 양면 실리콘 테이프 무광 2개': '실리콘 테이프 무광 2개'
     };
+
+    function generateSmartShortAlias(orig, brandHint) {
+      const stripped = String(orig ?? '').replace(/\s+-\s+\d+\s*$/, '').trim();
+      if (!stripped) return '';
+
+      if (KNOWN_ALIAS_HINTS[stripped]) return KNOWN_ALIAS_HINTS[stripped];
+      const normTarget = normText(stripped);
+      for (const [k, v] of Object.entries(KNOWN_ALIAS_HINTS)) {
+        if (normText(k) === normTarget) return v;
+      }
+
+      let s = stripped
+        .replace(/^(퍼핑|pupping|알집매트|알집|alzipmat|alzip)\s+/i, '')
+        .replace(/펫매트\s*전용\s*고정용\s*양면\s*/g, '')
+        .replace(/실리콘\s*이지클린\s*/g, '')
+        .replace(/펫\s*드라이기\s*/g, '')
+        .replace(/^(강아지|반려견|펫)\s+/g, '')
+        .replace(/\s+1(개|세트|팩|박스|매|장)$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      return s || stripped;
+    }
 
     const SHIPMENT_EXCEL_HEADERS = [
       { key: 'client', label: '거래처', required: true, width: 10 },
@@ -465,7 +485,7 @@
       addressSheetNameLoaded: '',
       centerAddressTable: JSON.parse(JSON.stringify(DEFAULT_CENTER_ADDRESS_TABLE)),
       brandAliases: {
-        '퍼핑': { ...DEFAULT_BRAND_ALIASES['퍼핑'] },
+        '퍼핑': {},
         '알집': {}
       },
       rawSourceFiles: [],
@@ -636,10 +656,14 @@
       const bName = brandHint || detectBrandByProduct(stripped);
       const map = appState.brandAliases[bName] || {};
 
-      if (map[stripped]) return map[stripped];
+      if (Object.prototype.hasOwnProperty.call(map, stripped)) {
+        return map[stripped] ? String(map[stripped]).trim() : stripped;
+      }
       const normTarget = normText(stripped);
       for (const [orig, alias] of Object.entries(map)) {
-        if (normText(orig) === normTarget && alias) return alias;
+        if (normText(orig) === normTarget) {
+          return alias ? String(alias).trim() : stripped;
+        }
       }
       return stripped;
     }
@@ -648,6 +672,10 @@
       if (!Array.isArray(rows) || rows.length === 0) return [];
       const mergedMap = new Map();
       const seenUids = new Set();
+      const bNameResolved = brandHint || appState.activeBrand;
+      const poLookupByUid = new Map(
+        ((appState.brands[bNameResolved]?.poRecords) || []).map(p => [String(p.uid), p])
+      );
 
       for (const r of rows) {
         if (!r) continue;
@@ -662,7 +690,16 @@
         const phoneClean = info.matched ? info.phone : (String(r.phone ?? '').trim() || info.phone);
         const addrClean = info.matched ? info.addr : (String(r.addr ?? '').trim() || info.addr);
 
-        const rawName = String(r.rawProductName || r.itemName || '').replace(/\s+-\s+\d+\s*$/, '').trim();
+        // sourceUids로 원본 발주서 상품명이 확인되면 우선 복원하여 약칭 변경 시 항상 정확히 매칭
+        let recoveredOrig = '';
+        for (const u of rowUids) {
+          const poHit = poLookupByUid.get(String(u));
+          if (poHit && poHit.productName) {
+            recoveredOrig = String(poHit.productName).replace(/\s+-\s+\d+\s*$/, '').trim();
+            break;
+          }
+        }
+        const rawName = recoveredOrig || String(r.rawProductName || r.itemName || '').replace(/\s+-\s+\d+\s*$/, '').trim();
         const bName = brandHint || detectBrandByProduct(rawName);
         const aliasName = applyProductAlias(rawName, bName);
         const qtyVal = Number(r.qty) || (() => {
@@ -860,7 +897,7 @@
 
       // 브랜드별 약칭 마이그레이션 및 복원 (퍼핑 / 알집 엄격 분리)
       if (parsed.brandAliases && typeof parsed.brandAliases === 'object') {
-        appState.brandAliases['퍼핑'] = { ...DEFAULT_BRAND_ALIASES['퍼핑'], ...(parsed.brandAliases['퍼핑'] || {}) };
+        appState.brandAliases['퍼핑'] = { ...(parsed.brandAliases['퍼핑'] || {}) };
         appState.brandAliases['알집'] = { ...(parsed.brandAliases['알집'] || {}) };
       } else if (parsed.shipmentAliases && typeof parsed.shipmentAliases === 'object') {
         for (const [orig, alias] of Object.entries(parsed.shipmentAliases)) {
@@ -3324,41 +3361,7 @@
       scheduleSaveState();
       renderApp();
     }
-
-    function deleteShipmentRow(idx) {
-      const rows = appState.brands[appState.activeBrand].shipmentRows || [];
-      rows.splice(idx, 1);
-      scheduleSaveState();
-      renderApp();
-    }
-
-    function upsertCenterAddressRow() {
-      const center = toShortCenterName(document.getElementById('newCenterName').value);
-      const phone = (document.getElementById('newCenterPhone').value || '').trim();
-      const addr = (document.getElementById('newCenterAddr').value || '').trim();
-      if (!center) { showToast('물류센터명을 입력해 주세요.', 'warn'); return; }
-      const key = normalizeCenterKey(center);
-      const idx = appState.centerAddressTable.findIndex(r => normalizeCenterKey(r.center) === key);
-      if (idx >= 0) appState.centerAddressTable[idx] = { center, phone, addr };
-      else appState.centerAddressTable.push({ center, phone, addr });
-
-      document.getElementById('newCenterName').value = '';
-      document.getElementById('newCenterPhone').value = '';
-      document.getElementById('newCenterAddr').value = '';
-      refreshAllShipmentCenterMappings();
-      scheduleSaveState();
-      renderApp();
-      showToast(`${center} 센터 정보가 [주소] 테이블에 반영되었습니다.`, 'success');
-    }
-
-    function deleteCenterAddressRow(idx) {
-      appState.centerAddressTable.splice(idx, 1);
-      refreshAllShipmentCenterMappings();
-      scheduleSaveState();
-      renderApp();
-    }
-
-    // --- 물류 · 마스터 > 상품·약칭 관리 (전제 규칙 1: 알집·퍼핑 브랜드별 엄격 분리) ---
+    // --- 물류 · 마스터 > 상품·약칭 관리 (전제 규칙 1: 알집·퍼핑 브랜드별 엄격 분리 + 추천 약칭 자동 생성) ---
     function syncAliasesFromPoRecords() {
       if (!appState.brandAliases || typeof appState.brandAliases !== 'object') {
         appState.brandAliases = { '퍼핑': {}, '알집': {} };
@@ -3370,24 +3373,42 @@
           appState.brandAliases[bName] = {};
         }
         const map = appState.brandAliases[bName];
-        const normSet = new Set(Object.keys(map).map(k => normText(k)));
         const bData = appState.brands[bName];
         if (!bData) continue;
 
+        // 실제 발주서·쉽먼트에 존재하는 원본 상품명 수집
+        const activeOrigs = new Map();
         for (const r of (bData.poRecords || [])) {
           const orig = String(r.productName ?? '').replace(/\s+-\s+\d+\s*$/, '').trim();
-          if (orig && !normSet.has(normText(orig))) {
-            map[orig] = '';
-            normSet.add(normText(orig));
-            addedCount++;
-          }
+          if (orig && !activeOrigs.has(normText(orig))) activeOrigs.set(normText(orig), orig);
         }
         for (const r of (bData.shipmentRows || [])) {
           const orig = String(r.rawProductName ?? '').replace(/\s+-\s+\d+\s*$/, '').trim();
-          if (orig && !normSet.has(normText(orig))) {
-            map[orig] = '';
-            normSet.add(normText(orig));
+          if (orig && !activeOrigs.has(normText(orig))) activeOrigs.set(normText(orig), orig);
+        }
+
+        // 발주서에 없는 이전 샘플 더미 키 정리 (단, 사용자가 직접 추가/수정한 커스텀 항목은 보존)
+        for (const existingKey of Object.keys(map)) {
+          const nKey = normText(existingKey);
+          if (!activeOrigs.has(nKey) && Object.prototype.hasOwnProperty.call(KNOWN_ALIAS_HINTS, existingKey)) {
+            delete map[existingKey];
+          }
+        }
+
+        const normToKey = new Map();
+        for (const k of Object.keys(map)) normToKey.set(normText(k), k);
+
+        for (const [nOrig, orig] of activeOrigs.entries()) {
+          if (!normToKey.has(nOrig)) {
+            map[orig] = generateSmartShortAlias(orig, bName);
+            normToKey.set(nOrig, orig);
             addedCount++;
+          } else {
+            const actualKey = normToKey.get(nOrig);
+            if (map[actualKey] === undefined || map[actualKey] === null || String(map[actualKey]).trim() === '') {
+              map[actualKey] = generateSmartShortAlias(orig, bName);
+              addedCount++;
+            }
           }
         }
       }
@@ -3431,9 +3452,10 @@
                 const orig = String(it.productName ?? '').replace(/\s+-\s+\d+\s*$/, '').trim();
                 const bName = it.brand || detectBrandByProduct(orig);
                 const map = appState.brandAliases[bName] || (appState.brandAliases[bName] = {});
-                const exists = Object.keys(map).some(k => normText(k) === normText(orig));
-                if (orig && !exists) {
-                  map[orig] = '';
+                const existingKey = Object.keys(map).find(k => normText(k) === normText(orig));
+                if (orig && (!existingKey || !String(map[existingKey] ?? '').trim())) {
+                  const targetKey = existingKey || orig;
+                  map[targetKey] = generateSmartShortAlias(orig, bName);
                   if (bName === '퍼핑') puppingAdded++;
                   else alzipAdded++;
                 }
@@ -3444,12 +3466,27 @@
       }
 
       if (puppingAdded + alzipAdded > 0) {
+        refreshAllShipmentCenterMappings();
         scheduleSaveState();
         renderApp();
-        showToast(`발주서에서 원본 상품명을 추출했습니다. (퍼핑 ${puppingAdded}개 · 알집 ${alzipAdded}개)`, 'success');
+        showToast(`발주서 원본 상품명 발췌 및 추천 약칭 반영 완료 (퍼핑 ${puppingAdded}개 · 알집 ${alzipAdded}개)`, 'success');
       } else {
         showToast('새로 추가할 원본 상품명이 없거나 이미 모두 등록되어 있습니다.', 'info');
       }
+    }
+
+    function setBrandAliasNormalized(bName, orig, nextAlias) {
+      if (!appState.brandAliases[bName]) appState.brandAliases[bName] = {};
+      const map = appState.brandAliases[bName];
+      const cleanOrig = String(orig ?? '').replace(/\s+-\s+\d+\s*$/, '').trim();
+      if (!cleanOrig) return;
+      const nOrig = normText(cleanOrig);
+      for (const k of Object.keys(map)) {
+        if (normText(k) === nOrig && k !== cleanOrig) {
+          delete map[k];
+        }
+      }
+      map[cleanOrig] = String(nextAlias ?? '').trim();
     }
 
     function renderAliasesView() {
@@ -3558,14 +3595,13 @@
       if (!orig) return;
       const bName = appState.activeBrand;
       const nextAlias = String(inp.value ?? '').trim();
-      if (!appState.brandAliases[bName]) appState.brandAliases[bName] = {};
-      appState.brandAliases[bName][orig] = nextAlias;
+      setBrandAliasNormalized(bName, orig, nextAlias);
       refreshAllShipmentCenterMappings();
       scheduleSaveState();
       renderApp();
       showToast(
         nextAlias
-          ? `'${nextAlias}' 약칭이 저장되었으며 ${bName} 쉽먼트 시트에 즉시 반영되었습니다.`
+          ? `'${nextAlias}' 약칭이 저장되었으며 ${bName} 쉽먼트 발주 변환 시트에 즉시 반영되었습니다.`
           : `'${orig}' 약칭이 해제되어 원본 상품명으로 쉽먼트 시트에 반영되었습니다.`,
         'success'
       );
@@ -3580,39 +3616,43 @@
         const orig = inp.getAttribute('data-orig');
         if (!orig) return;
         const nextVal = String(inp.value ?? '').trim();
-        if (appState.brandAliases[bName][orig] !== nextVal) {
-          appState.brandAliases[bName][orig] = nextVal;
-          updated++;
-        }
+        const prevVal = String(appState.brandAliases[bName][orig] ?? '').trim();
+        setBrandAliasNormalized(bName, orig, nextVal);
+        if (prevVal !== nextVal) updated++;
       });
       refreshAllShipmentCenterMappings();
       scheduleSaveState();
       renderApp();
       showToast(
         updated > 0
-          ? `${updated}개 상품 약칭이 저장되었으며 ${bName} 쉽먼트 시트에 즉시 반영되었습니다.`
-          : `모든 약칭이 저장 및 ${bName} 쉽먼트 시트에 동기화되었습니다.`,
+          ? `${updated}개 상품 약칭이 저장되었으며 ${bName} 쉽먼트 발주 변환 시트에 즉시 반영되었습니다.`
+          : `모든 약칭이 저장 및 ${bName} 쉽먼트 발주 변환 시트에 동기화되었습니다.`,
         'success'
       );
     }
 
     function upsertAliasItem() {
       const orig = (document.getElementById('aliasOrigInput').value || '').trim();
-      const shortName = (document.getElementById('aliasShortInput').value || '').trim();
+      const shortInput = (document.getElementById('aliasShortInput').value || '').trim();
       if (!orig) { showToast('쿠팡 원본 상품명을 입력해 주세요.', 'warn'); return; }
       const bName = appState.activeBrand;
-      if (!appState.brandAliases[bName]) appState.brandAliases[bName] = {};
-      appState.brandAliases[bName][orig] = shortName;
+      const finalAlias = shortInput || generateSmartShortAlias(orig, bName);
+      setBrandAliasNormalized(bName, orig, finalAlias);
       refreshAllShipmentCenterMappings();
       scheduleSaveState();
       renderApp();
-      showToast(`${bName} 상품 약칭이 저장되었으며 쉽먼트 시트에 즉시 반영되었습니다.`, 'success');
+      showToast(`${bName} 상품 약칭('${finalAlias}')이 저장되었으며 쉽먼트 시트에 즉시 반영되었습니다.`, 'success');
     }
 
     function deleteAliasItem(orig) {
       if (!orig) return;
       const bName = appState.activeBrand;
-      if (appState.brandAliases[bName]) delete appState.brandAliases[bName][orig];
+      if (appState.brandAliases[bName]) {
+        const nOrig = normText(orig);
+        for (const k of Object.keys(appState.brandAliases[bName])) {
+          if (normText(k) === nOrig) delete appState.brandAliases[bName][k];
+        }
+      }
       refreshAllShipmentCenterMappings();
       scheduleSaveState();
       renderApp();
