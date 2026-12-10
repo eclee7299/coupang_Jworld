@@ -51,7 +51,7 @@
   <input type="file" id="centerAddressUploadInput" class="hidden" accept=".xlsx,.xls,.csv" />
 
   <!-- Toast Container -->
-  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none max-w-md"></div>
 
   <!-- Global Sticky Header (h-14) -->
   <header class="sticky top-0 z-30 h-14 bg-white border-b border-slate-200 px-3 sm:px-5 flex items-center justify-between gap-2">
@@ -417,11 +417,44 @@
       'use strict';
 
       /* =====================================================================
-         1. CONSTANTS & STORAGE KEYS
+         1. CONSTANTS & SANDBOX-SAFE STORAGE HELPERS
       ===================================================================== */
       var STORAGE_KEY = 'coupang_ops_master_state_v2';
       var ALIAS_BACKUP_KEY = 'coupang_ops_brand_aliases_backup_v2';
       var SESSION_AUTH_KEY = 'coupang_ops_admin_authenticated_v2';
+      var memoryStorageFallback = {};
+
+      function safeLocalGet(key) {
+        try {
+          return window.localStorage.getItem(key);
+        } catch (e) {
+          return Object.prototype.hasOwnProperty.call(memoryStorageFallback, key) ? memoryStorageFallback[key] : null;
+        }
+      }
+
+      function safeLocalSet(key, val) {
+        memoryStorageFallback[key] = val;
+        try {
+          window.localStorage.setItem(key, val);
+        } catch (e) {}
+      }
+
+      function safeSessionGet(key) {
+        try {
+          return window.sessionStorage.getItem(key);
+        } catch (e) {
+          return Object.prototype.hasOwnProperty.call(memoryStorageFallback, 'sess_' + key)
+            ? memoryStorageFallback['sess_' + key]
+            : null;
+        }
+      }
+
+      function safeSessionSet(key, val) {
+        memoryStorageFallback['sess_' + key] = val;
+        try {
+          window.sessionStorage.setItem(key, val);
+        } catch (e) {}
+      }
 
       /* =====================================================================
          2. UTILITY FUNCTIONS (HTML Escape, Full Number Formatting, Dates)
@@ -454,12 +487,64 @@
           .toLowerCase();
       }
 
-      function classifyBrandByProduct(productName, optionName, sku) {
-        var combined = (String(productName || '') + ' ' + String(optionName || '') + ' ' + String(sku || '')).toLowerCase();
-        if (combined.indexOf('퍼핑') !== -1 || combined.indexOf('pupping') !== -1) {
+      function stripHeaderUnits(str) {
+        return String(str || '')
+          .replace(/\([^)]*\)/g, '')
+          .replace(/\s+/g, '')
+          .trim();
+      }
+
+      // Premise Rule 1: Classify every product into 'pupping' or 'alzip' accurately
+      function classifyBrandByProduct(productName, optionName, sku, fallbackBrand) {
+        var combined = (
+          String(productName || '') +
+          ' ' +
+          String(optionName || '') +
+          ' ' +
+          String(sku || '')
+        ).toLowerCase();
+        var compact = combined.replace(/\s+/g, '');
+
+        if (
+          compact.indexOf('퍼핑') !== -1 ||
+          compact.indexOf('pupping') !== -1 ||
+          compact.indexOf('강아지') !== -1 ||
+          compact.indexOf('펫매트') !== -1 ||
+          compact.indexOf('펫스텝') !== -1 ||
+          compact.indexOf('펫카시트') !== -1 ||
+          compact.indexOf('펫드라이기') !== -1 ||
+          compact.indexOf('드라이기') !== -1 ||
+          compact.indexOf('노즈워크') !== -1 ||
+          compact.indexOf('트릿') !== -1 ||
+          compact.indexOf('수제간식') !== -1 ||
+          compact.indexOf('식기세트') !== -1 ||
+          compact.indexOf('식기매트') !== -1 ||
+          compact.indexOf('휴대용컵') !== -1 ||
+          compact.indexOf('울타리') !== -1 ||
+          compact.indexOf('모듈스텝') !== -1 ||
+          compact.indexOf('폴딩형') !== -1 ||
+          compact.indexOf('슬로우식기') !== -1 ||
+          compact.indexOf('실리콘테이프') !== -1
+        ) {
           return 'pupping';
         }
-        return 'alzip';
+        if (
+          compact.indexOf('알집') !== -1 ||
+          compact.indexOf('alzip') !== -1 ||
+          compact.indexOf('제로매트') !== -1 ||
+          compact.indexOf('실리온') !== -1 ||
+          compact.indexOf('에코실리온') !== -1 ||
+          compact.indexOf('칼라폴더') !== -1 ||
+          compact.indexOf('포레스트') !== -1 ||
+          compact.indexOf('벽매트') !== -1 ||
+          compact.indexOf('범퍼침대') !== -1 ||
+          compact.indexOf('아기매트') !== -1 ||
+          compact.indexOf('유아매트') !== -1 ||
+          compact.indexOf('에그빈백') !== -1
+        ) {
+          return 'alzip';
+        }
+        return fallbackBrand === 'alzip' || fallbackBrand === 'pupping' ? fallbackBrand : state.activeBrand;
       }
 
       function parseDateYMD(val) {
@@ -485,9 +570,15 @@
           }
         }
         var s = String(val).trim();
-        var match = s.match(/(20\d{2})[-./년\s]+(\d{1,2})[-./월\s]+(\d{1,2})/);
+        // Support 4-digit year (2026/12/14) AND 2-digit year (26/12/14)
+        var match = s.match(/(?:(20\d{2})|(\d{2}))[-./년\s]+(\d{1,2})[-./월\s]+(\d{1,2})/);
         if (match) {
-          return match[1] + '-' + String(match[2]).padStart(2, '0') + '-' + String(match[3]).padStart(2, '0');
+          var yr = match[1] ? match[1] : '20' + match[2];
+          var mo = Number(match[3]);
+          var dy = Number(match[4]);
+          if (mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31) {
+            return yr + '-' + String(mo).padStart(2, '0') + '-' + String(dy).padStart(2, '0');
+          }
         }
         var compact = s.match(/^(20\d{2})(\d{2})(\d{2})/);
         if (compact) {
@@ -545,7 +636,7 @@
         if (type === 'success') bg = 'bg-emerald-600 text-white';
         if (type === 'error') bg = 'bg-rose-600 text-white';
         if (type === 'info') bg = 'bg-blue-600 text-white';
-        el.className = 'pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2 transition-all ' + bg;
+        el.className = 'pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs font-semibold leading-relaxed transition-all ' + bg;
         el.textContent = message;
         container.appendChild(el);
         setTimeout(function () {
@@ -553,11 +644,12 @@
           setTimeout(function () {
             if (el.parentNode) el.parentNode.removeChild(el);
           }, 250);
-        }, 3200);
+        }, 4500);
       }
 
       function openConfirmModal(title, message, onConfirm) {
         var modal = document.getElementById('confirmActionModal');
+        if (!modal) return;
         document.getElementById('confirmModalTitle').textContent = title;
         document.getElementById('confirmModalMessage').textContent = message;
         var okBtn = document.getElementById('confirmModalOkBtn');
@@ -604,6 +696,7 @@
         calendarMode: 'daily',
         adScope: 'all',
         salesProductDateFilter: 'ALL',
+        salesDataSourceFilter: 'ALL',
         aliasSearchQuery: '',
         poSearchQuery: '',
         comparePeriodAStart: '',
@@ -683,8 +776,77 @@
           branch: 'main',
           token: ''
         },
-        lastUploadedShipmentFiles: []
+        lastUploadedShipmentFiles: [],
+        lastUploadAudit: null
       };
+      // Premise Rule 1: Classify every product into 'pupping' or 'alzip' accurately
+      function classifyBrandByProduct(productName, optionName, sku, fallbackBrand) {
+        var combined = (
+          String(productName || '') +
+          ' ' +
+          String(optionName || '') +
+          ' ' +
+          String(sku || '')
+        ).toLowerCase();
+        var compact = combined.replace(/\s+/g, '');
+
+        if (
+          compact.indexOf('퍼핑') !== -1 ||
+          compact.indexOf('pupping') !== -1 ||
+          compact.indexOf('강아지') !== -1 ||
+          compact.indexOf('펫매트') !== -1 ||
+          compact.indexOf('러그타입') !== -1 ||
+          compact.indexOf('복도타입') !== -1 ||
+          compact.indexOf('리빙매트') !== -1 ||
+          compact.indexOf('펫스텝') !== -1 ||
+          compact.indexOf('펫카시트') !== -1 ||
+          compact.indexOf('펫드라이기') !== -1 ||
+          compact.indexOf('드라이기') !== -1 ||
+          compact.indexOf('노즈워크') !== -1 ||
+          compact.indexOf('트릿') !== -1 ||
+          compact.indexOf('수제간식') !== -1 ||
+          compact.indexOf('식기세트') !== -1 ||
+          compact.indexOf('식기매트') !== -1 ||
+          compact.indexOf('슬로우식기') !== -1 ||
+          compact.indexOf('휴대용컵') !== -1 ||
+          compact.indexOf('보울') !== -1 ||
+          compact.indexOf('울타리') !== -1 ||
+          compact.indexOf('모듈스텝') !== -1 ||
+          compact.indexOf('폴딩형') !== -1 ||
+          compact.indexOf('실리콘테이프') !== -1 ||
+          compact.indexOf('푸딩빈백') !== -1 ||
+          compact.indexOf('하네스') !== -1 ||
+          compact.indexOf('리드줄') !== -1 ||
+          compact.indexOf('이동가방') !== -1 ||
+          compact.indexOf('앞가방') !== -1 ||
+          compact.indexOf('배변패드') !== -1 ||
+          compact.indexOf('쿨매트') !== -1
+        ) {
+          return 'pupping';
+        }
+        if (
+          compact.indexOf('알집') !== -1 ||
+          compact.indexOf('alzip') !== -1 ||
+          compact.indexOf('제로매트') !== -1 ||
+          compact.indexOf('더블제로') !== -1 ||
+          compact.indexOf('듀오매트') !== -1 ||
+          compact.indexOf('실리온') !== -1 ||
+          compact.indexOf('에코실리온') !== -1 ||
+          compact.indexOf('칼라폴더') !== -1 ||
+          compact.indexOf('롤매트') !== -1 ||
+          compact.indexOf('포레스트') !== -1 ||
+          compact.indexOf('벽매트') !== -1 ||
+          compact.indexOf('범퍼침대') !== -1 ||
+          compact.indexOf('아기매트') !== -1 ||
+          compact.indexOf('유아매트') !== -1 ||
+          compact.indexOf('에그빈백') !== -1 ||
+          compact.indexOf('아기소파') !== -1 ||
+          compact.indexOf('매트가드') !== -1
+        ) {
+          return 'alzip';
+        }
+        return fallbackBrand === 'alzip' || fallbackBrand === 'pupping' ? fallbackBrand : state.activeBrand;
+      }
 
       function loadState() {
         var embedded = getEmbeddedSnapshot();
@@ -713,7 +875,7 @@
         }
 
         try {
-          var raw = localStorage.getItem(STORAGE_KEY);
+          var raw = safeLocalGet(STORAGE_KEY);
           if (raw) {
             var parsed = JSON.parse(raw);
             if (parsed && typeof parsed === 'object') {
@@ -723,8 +885,8 @@
               if (parsed.selectedMonth) state.selectedMonth = String(parsed.selectedMonth);
               if (parsed.adminPassword) state.adminPassword = String(parsed.adminPassword);
               if (parsed.poRecords) {
-                state.poRecords.pupping = Array.isArray(parsed.poRecords.pupping) ? parsed.poRecords.pupping : [];
-                state.poRecords.alzip = Array.isArray(parsed.poRecords.alzip) ? parsed.poRecords.alzip : [];
+                state.poRecords.pupping = sanitizePoList(parsed.poRecords.pupping);
+                state.poRecords.alzip = sanitizePoList(parsed.poRecords.alzip);
               }
               if (parsed.salesRecords) {
                 state.salesRecords.pupping = Array.isArray(parsed.salesRecords.pupping) ? parsed.salesRecords.pupping : [];
@@ -779,7 +941,7 @@
         } catch (e) {}
 
         try {
-          var backupRaw = localStorage.getItem(ALIAS_BACKUP_KEY);
+          var backupRaw = safeLocalGet(ALIAS_BACKUP_KEY);
           if (backupRaw) {
             var bParsed = JSON.parse(backupRaw);
             if (bParsed && typeof bParsed === 'object') {
@@ -811,12 +973,16 @@
         purgeDeletedAliasesFromState('pupping');
         purgeDeletedAliasesFromState('alzip');
 
-        var params = new URLSearchParams(window.location.search);
-        if (params.get('view') === '1') {
-          state.isAdmin = sessionStorage.getItem(SESSION_AUTH_KEY) === '1';
-        } else {
-          var savedAuth = sessionStorage.getItem(SESSION_AUTH_KEY);
-          state.isAdmin = savedAuth === null ? true : savedAuth === '1';
+        try {
+          var params = new URLSearchParams(window.location.search || '');
+          if (params.get('view') === '1') {
+            state.isAdmin = safeSessionGet(SESSION_AUTH_KEY) === '1';
+          } else {
+            var savedAuth = safeSessionGet(SESSION_AUTH_KEY);
+            state.isAdmin = savedAuth === null ? true : savedAuth === '1';
+          }
+        } catch (e3) {
+          state.isAdmin = true;
         }
       }
 
@@ -840,7 +1006,7 @@
             mailConfig: state.mailConfig,
             githubConfig: state.githubConfig
           };
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(serializable));
+          safeLocalSet(STORAGE_KEY, JSON.stringify(serializable));
 
           var aliasBackup = {
             brandAliases: state.brandAliases,
@@ -849,11 +1015,7 @@
             mailConfig: state.mailConfig,
             githubConfig: state.githubConfig
           };
-          localStorage.setItem(ALIAS_BACKUP_KEY, JSON.stringify(aliasBackup));
-
-          if (typeof window.__pushCloudState === 'function') {
-            window.__pushCloudState(serializable);
-          }
+          safeLocalSet(ALIAS_BACKUP_KEY, JSON.stringify(aliasBackup));
         } catch (e) {}
       }
 
@@ -1056,7 +1218,7 @@
       }
 
       /* =====================================================================
-         5. EXCEL / ZIP PARSING ENGINE (2-Tier Merged Header & Inbound Amount)
+         5. EXCEL / ZIP PARSING ENGINE (2-Tier Merged Header & Multi-PO)
       ===================================================================== */
       function cleanNumber(val) {
         if (typeof val === 'number') return isNaN(val) ? 0 : val;
@@ -1066,9 +1228,23 @@
         return isNaN(n) ? 0 : n;
       }
 
+      function isSummaryLabel(val) {
+        var compact = String(val || '').replace(/\s+/g, '').toLowerCase();
+        if (!compact) return false;
+        return /^(총)?(합계|소계|누계|total|subtotal)(\(.*\))?$/.test(compact);
+      }
+
+      function isSummaryRow(row) {
+        if (!row || !row.length) return false;
+        for (var c = 0; c < Math.min(row.length, 6); c++) {
+          if (isSummaryLabel(row[c])) return true;
+        }
+        return false;
+      }
+
       function isSubHeaderRow(row) {
         if (!row || !row.length) return false;
-        var joined = row.join('|').replace(/\s+/g, '');
+        var joined = stripHeaderUnits(row.join('|'));
         return (
           joined.indexOf('발주번호') === -1 &&
           (joined.indexOf('매입가') !== -1 || joined.indexOf('공급가') !== -1 || joined.indexOf('부가세') !== -1)
@@ -1118,20 +1294,42 @@
           var grid = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
           if (!grid || grid.length === 0) continue;
 
-          // Detect Format A: 발주서리스트
+          // Expand horizontal merges on header rows from SheetJS !merges metadata
+          var merges = Array.isArray(sheet['!merges']) ? sheet['!merges'] : [];
+          for (var mg = 0; mg < merges.length; mg++) {
+            var m = merges[mg];
+            if (m && m.s && m.e && m.s.r === m.e.r && m.e.c > m.s.c && grid[m.s.r]) {
+              var masterVal = grid[m.s.r][m.s.c];
+              if (masterVal !== '' && masterVal !== null && masterVal !== undefined) {
+                for (var mc = m.s.c + 1; mc <= m.e.c; mc++) {
+                  if (!grid[m.s.r][mc]) grid[m.s.r][mc] = masterVal;
+                }
+              }
+            }
+          }
+
+          var fileFallbackDate = parseDateYMD(fileName) || parseDateYMD(new Date());
+          var fileBrandHint = classifyBrandByProduct(fileName, sheetName, '', state.activeBrand);
+
+          // Detect Format A: 발주서리스트 (single table containing 발주번호 + 상품명 on same header row)
           var headerRowIdx = -1;
-          for (var r = 0; r < Math.min(grid.length, 15); r++) {
-            var rowText = grid[r].join('|').replace(/\s+/g, '');
-            if (rowText.indexOf('발주번호') !== -1 && (rowText.indexOf('상품명') !== -1 || rowText.indexOf('SKU') !== -1 || rowText.indexOf('상품코드') !== -1)) {
+          for (var r = 0; r < Math.min(grid.length, 35); r++) {
+            var rowText = stripHeaderUnits(grid[r].join('|'));
+            if (
+              rowText.indexOf('발주번호') !== -1 &&
+              (rowText.indexOf('상품명') !== -1 ||
+                rowText.indexOf('제품명') !== -1 ||
+                rowText.indexOf('품목명') !== -1 ||
+                rowText.indexOf('아이템명') !== -1 ||
+                rowText.indexOf('SKU') !== -1 ||
+                rowText.indexOf('상품코드') !== -1)
+            ) {
               headerRowIdx = r;
               break;
             }
           }
 
           if (headerRowIdx !== -1) {
-            // Support BOTH 2-tier merged header layouts:
-            // Layout 1 (Coupang standard): Row[r] has 발주번호/상품명/발주금액/입고금액, Row[r+1] has sub-headers (매입가/공급가/부가세)
-            // Layout 2: Row[r-1] has group headers (발주금액/입고금액), Row[r] has 발주번호/상품명/매입가/공급가/부가세
             var hasNextSubRow = headerRowIdx + 1 < grid.length && isSubHeaderRow(grid[headerRowIdx + 1]);
             var groupRow = hasNextSubRow ? grid[headerRowIdx] : headerRowIdx > 0 ? grid[headerRowIdx - 1] : [];
             var subRow = hasNextSubRow ? grid[headerRowIdx + 1] : grid[headerRowIdx];
@@ -1142,12 +1340,11 @@
             var propagatedGroups = [];
             var lastGrp = '';
             for (var gc = 0; gc < maxCols; gc++) {
-              var gCell = String(groupRow[gc] || '').replace(/\s+/g, '');
-              var sCell = String(subRow[gc] || '').replace(/\s+/g, '');
-              // Propagate horizontal merged group header (e.g. 발주금액 -> 매입가, 공급가, 부가세)
+              var gCell = stripHeaderUnits(groupRow[gc]);
+              var sCell = stripHeaderUnits(subRow[gc]);
               if (gCell && gCell !== sCell) {
                 lastGrp = gCell;
-              } else if (gCell && gCell === sCell && gCell !== '매입가' && gCell !== '공급가' && gCell !== '부가세') {
+              } else if (gCell && gCell === sCell && gCell !== '매입가' && gCell !== '공급가' && gCell !== '공급가액' && gCell !== '부가세') {
                 lastGrp = '';
               }
               propagatedGroups[gc] = lastGrp;
@@ -1159,55 +1356,70 @@
               colSku = -1,
               colProduct = -1,
               colOption = -1,
+              colBrand = -1,
               colOrderQty = -1,
               colAvailQty = -1,
               colOrderPrice = -1,
               colOrderSupply = -1,
               colOrderVat = -1,
+              colTotalPurchase = -1,
               colGenericPrice = -1,
               colGenericSupply = -1,
               colStatus = -1;
 
             for (var c = 0; c < maxCols; c++) {
               var grp = propagatedGroups[c] || '';
-              var hSub = String(subRow[c] || '').replace(/\s+/g, '');
-              var hBase = String(baseRow[c] || '').replace(/\s+/g, '');
+              var hSub = stripHeaderUnits(subRow[c]);
+              var hBase = stripHeaderUnits(baseRow[c]);
               var h = hSub || hBase;
               if (!h) continue;
 
               if (h === '발주번호' && colPo === -1) colPo = c;
               if ((h === '물류센터' || h === '입고센터') && colCenter === -1) colCenter = c;
-              if (h.indexOf('입고예정일') !== -1 && colExpectedDate === -1) colExpectedDate = c;
+              if ((h.indexOf('입고예정일') !== -1 || h.indexOf('납품예정일') !== -1 || h === '입고일') && colExpectedDate === -1) colExpectedDate = c;
               if ((h === '상품코드' || h === 'SKU번호' || h === 'SKUID' || h === '바코드') && colSku === -1) colSku = c;
-              if (h === '상품명' && colProduct === -1) colProduct = c;
+              if (
+                (h === '상품명' ||
+                  h.indexOf('상품명/') === 0 ||
+                  h === '제품명' ||
+                  h === '품목명' ||
+                  h === '아이템명') &&
+                colProduct === -1
+              ) {
+                colProduct = c;
+              }
               if ((h === '옵션명' || h === '옵션') && colOption === -1) colOption = c;
+              if (h === '브랜드' && colBrand === -1) colBrand = c;
               if (h === '발주수량' && colOrderQty === -1) colOrderQty = c;
-              if (h.indexOf('납품가능수량') !== -1 || h.indexOf('가능납품수량') !== -1) colAvailQty = c;
+              if (h.indexOf('납품가능수량') !== -1 || h.indexOf('가능납품수량') !== -1 || h === '확정수량') colAvailQty = c;
               if (h.indexOf('발주상태') !== -1 || h === '상태') colStatus = c;
 
-              // Strictly pick 발주금액 > 매입가 (ignore 입고금액 > 매입가 which is 0)
-              if (h === '매입가' || h === '발주금액') {
-                if (grp.indexOf('발주') !== -1 || h === '발주금액') {
-                  colOrderPrice = c;
-                } else if (grp.indexOf('입고') === -1 && colGenericPrice === -1) {
-                  colGenericPrice = c;
+              // Strictly pick 발주금액 > 매입가 first
+              if (h === '매입가' || h === '총매입가' || h === '매입금액' || h === '발주금액' || h === '총발주금액' || h === '발주총액' || h === '발주매입가') {
+                if (grp.indexOf('발주') !== -1 || h.indexOf('발주') !== -1) {
+                  if (colOrderPrice === -1) colOrderPrice = c;
+                } else if (grp.indexOf('입고') === -1 && grp.indexOf('공급') === -1) {
+                  if ((h === '총매입가' || h === '매입금액') && colTotalPurchase === -1) {
+                    colTotalPurchase = c;
+                  } else if (colGenericPrice === -1) {
+                    colGenericPrice = c;
+                  }
                 }
               }
               if (h === '공급가' || h === '공급가액') {
                 if (grp.indexOf('발주') !== -1) {
-                  colOrderSupply = c;
-                } else if (grp.indexOf('입고') === -1 && colGenericSupply === -1) {
+                  if (colOrderSupply === -1) colOrderSupply = c;
+                } else if (grp.indexOf('입고') === -1 && grp.indexOf('공급') === -1 && colGenericSupply === -1) {
                   colGenericSupply = c;
                 }
               }
               if (h === '부가세' || h === '세액') {
-                if (grp.indexOf('발주') !== -1) {
+                if (grp.indexOf('발주') !== -1 && colOrderVat === -1) {
                   colOrderVat = c;
                 }
               }
             }
 
-            // Inherit vertically merged cells (발주번호, 물류센터, 입고예정일시)
             var lastPo = '',
               lastCenter = '',
               lastExpDate = '';
@@ -1215,29 +1427,33 @@
             for (var r2 = dataStartIdx; r2 < grid.length; r2++) {
               var row = grid[r2];
               var rowJoined = row.join('').replace(/\s+/g, '');
-              if (!rowJoined) continue;
-              if (rowJoined.indexOf('합계') !== -1 || rowJoined.indexOf('총계') !== -1 || rowJoined.indexOf('소계') !== -1) {
-                continue;
-              }
+              if (!rowJoined || isSummaryRow(row)) continue;
 
               var poVal = colPo !== -1 ? String(row[colPo] || '').trim() : '';
               var centerVal = colCenter !== -1 ? String(row[colCenter] || '').trim() : '';
               var expVal = colExpectedDate !== -1 ? parseDateYMD(row[colExpectedDate]) : '';
 
+              if (isSummaryLabel(poVal)) continue;
               if (poVal) lastPo = poVal;
               if (centerVal) lastCenter = centerVal;
               if (expVal) lastExpDate = expVal;
 
               var productName = colProduct !== -1 ? String(row[colProduct] || '').trim() : '';
-              if (!productName) continue;
+              if (!productName || isSummaryLabel(productName)) continue;
 
               var statusVal = colStatus !== -1 ? String(row[colStatus] || '').trim() : '';
-              if (statusVal.indexOf('취소') !== -1) continue;
+              if (statusVal.indexOf('취소') !== -1 || statusVal.indexOf('거절') !== -1) continue;
 
               var qty = 0;
               if (colAvailQty !== -1) {
-                qty = cleanNumber(row[colAvailQty]);
-                if (qty <= 0) continue; // Rule: skip if 업체납품가능수량 <= 0
+                var rawAvail = String(row[colAvailQty] === undefined || row[colAvailQty] === null ? '' : row[colAvailQty]).trim();
+                if (rawAvail !== '') {
+                  qty = cleanNumber(rawAvail);
+                  if (qty <= 0) continue;
+                } else if (colOrderQty !== -1) {
+                  qty = cleanNumber(row[colOrderQty]);
+                  if (qty <= 0) continue;
+                }
               } else if (colOrderQty !== -1) {
                 qty = cleanNumber(row[colOrderQty]);
                 if (qty <= 0) continue;
@@ -1246,6 +1462,9 @@
               var amount = 0;
               if (colOrderPrice !== -1) {
                 amount = cleanNumber(row[colOrderPrice]);
+              }
+              if (amount <= 0 && colTotalPurchase !== -1) {
+                amount = cleanNumber(row[colTotalPurchase]);
               }
               if (amount <= 0 && colOrderSupply !== -1) {
                 amount = cleanNumber(row[colOrderSupply]) + (colOrderVat !== -1 ? cleanNumber(row[colOrderVat]) : 0);
@@ -1259,13 +1478,14 @@
 
               var skuVal = colSku !== -1 ? String(row[colSku] || '').trim() : productName;
               var optVal = colOption !== -1 ? String(row[colOption] || '').trim() : '';
-              var brand = classifyBrandByProduct(productName, optVal, skuVal);
+              var brandCellVal = colBrand !== -1 ? String(row[colBrand] || '').trim() : '';
+              var brand = classifyBrandByProduct(brandCellVal + ' ' + productName, optVal, skuVal, fileBrandHint);
 
               extracted.push({
                 brand: brand,
                 poNumber: lastPo || fileName,
                 center: lastCenter,
-                expectedDate: lastExpDate,
+                expectedDate: lastExpDate || fileFallbackDate,
                 sku: skuVal,
                 productName: productName,
                 optionName: optVal,
@@ -1274,119 +1494,216 @@
               });
             }
           } else {
-            // Format B: Individual PO Print Sheet (PO_xxx.xlsx)
-            var poNum = '';
-            var centerName = '';
-            var expectedDate = '';
+            // Format B: Individual PO Print Sheet (supports single OR multiple PO blocks stacked in one sheet)
+            var scanPtr = 0;
+            while (scanPtr < grid.length) {
+              var itemHdrRow = -1;
+              for (var r4 = scanPtr; r4 < grid.length; r4++) {
+                var t4 = stripHeaderUnits(grid[r4].join('|'));
+                if (
+                  (t4.indexOf('상품명') !== -1 || t4.indexOf('제품명') !== -1 || t4.indexOf('품목명') !== -1) &&
+                  (t4.indexOf('발주수량') !== -1 || t4.indexOf('납품가능수량') !== -1 || t4.indexOf('발주금액') !== -1 || t4.indexOf('매입가') !== -1)
+                ) {
+                  itemHdrRow = r4;
+                  break;
+                }
+              }
+              if (itemHdrRow === -1) break;
 
-            for (var r3 = 0; r3 < Math.min(grid.length, 20); r3++) {
-              for (var c3 = 0; c3 < grid[r3].length; c3++) {
-                var cell = String(grid[r3][c3] || '').trim();
-                if (!cell) continue;
-                if (!poNum && (cell.indexOf('발주번호') !== -1 || cell.indexOf('PO No') !== -1)) {
-                  var mPo = cell.match(/(\d{6,})/);
-                  if (mPo) {
-                    poNum = mPo[1];
-                  } else {
-                    for (var dc = 1; dc <= 5; dc++) {
-                      var rightCell = String(grid[r3][c3 + dc] || '').trim();
-                      if (/^\d{6,}$/.test(rightCell)) {
-                        poNum = rightCell;
-                        break;
+              var metaStart = Math.max(scanPtr, itemHdrRow - 28);
+              var poNum = '';
+              var centerName = '';
+              var expectedDate = '';
+
+              for (var r3 = metaStart; r3 < itemHdrRow; r3++) {
+                for (var c3 = 0; c3 < grid[r3].length; c3++) {
+                  var cell = String(grid[r3][c3] || '').trim();
+                  if (!cell) continue;
+                  var cellCompact = cell.replace(/\s+/g, '');
+
+                  if (!poNum && (cellCompact.indexOf('발주서No') !== -1 || cellCompact.indexOf('발주번호') !== -1 || cellCompact.indexOf('PONo') !== -1)) {
+                    var mPo = cell.match(/(\d{6,})/);
+                    if (mPo) {
+                      poNum = mPo[1];
+                    } else {
+                      for (var dc = 1; dc < grid[r3].length - c3; dc++) {
+                        var rightCell = String(grid[r3][c3 + dc] || '').trim();
+                        if (/^\d{6,}$/.test(rightCell)) {
+                          poNum = rightCell;
+                          break;
+                        }
                       }
                     }
                   }
-                }
-                if (!centerName && (cell.indexOf('물류센터') !== -1 || cell.indexOf('입고센터') !== -1)) {
-                  for (var dc2 = 1; dc2 <= 6; dc2++) {
-                    var rc2 = String(grid[r3][c3 + dc2] || '').trim();
-                    if (rc2 && rc2 !== ':') {
-                      centerName = rc2;
-                      break;
+
+                  if (!centerName && (cellCompact === '물류센터' || cellCompact === '입고센터')) {
+                    if (r3 + 1 < itemHdrRow && grid[r3 + 1]) {
+                      var belowCenter = String(grid[r3 + 1][c3] || '').trim();
+                      if (belowCenter && belowCenter !== '-' && belowCenter.indexOf('센터') === -1) {
+                        centerName = belowCenter;
+                      }
                     }
-                  }
-                  if (!centerName && r3 + 1 < grid.length) {
-                    for (var dc3 = -2; dc3 <= 2; dc3++) {
-                      var bc = String((grid[r3 + 1] && grid[r3 + 1][c3 + dc3]) || '').trim();
-                      if (bc && bc.indexOf('센터') === -1) {
-                        centerName = bc;
-                        break;
+                    if (!centerName) {
+                      for (var dc2 = 1; dc2 < grid[r3].length - c3; dc2++) {
+                        var rc2 = String(grid[r3][c3 + dc2] || '').trim();
+                        if (rc2 && rc2 !== ':' && rc2.indexOf('주소') === -1 && rc2.indexOf('입고') === -1 && rc2.indexOf('발주') === -1) {
+                          centerName = rc2;
+                          break;
+                        }
                       }
                     }
                   }
-                }
-                if (!expectedDate && cell.indexOf('입고예정일') !== -1) {
-                  for (var dc4 = 1; dc4 <= 6; dc4++) {
-                    var rc4 = parseDateYMD(grid[r3][c3 + dc4]);
-                    if (rc4) {
-                      expectedDate = rc4;
-                      break;
-                    }
-                  }
-                  if (!expectedDate && r3 + 1 < grid.length) {
-                    for (var dc5 = -2; dc5 <= 2; dc5++) {
-                      var bc2 = parseDateYMD(grid[r3 + 1] && grid[r3 + 1][c3 + dc5]);
-                      if (bc2) {
-                        expectedDate = bc2;
-                        break;
+
+                  if (!expectedDate && cellCompact.indexOf('입고예정일') !== -1) {
+                    var inlineDate = parseDateYMD(cell);
+                    if (inlineDate) {
+                      expectedDate = inlineDate;
+                    } else {
+                      if (r3 + 1 < itemHdrRow && grid[r3 + 1]) {
+                        for (var dOff = -1; dOff <= 1; dOff++) {
+                          var belowDate = parseDateYMD(grid[r3 + 1][c3 + dOff]);
+                          if (belowDate) {
+                            expectedDate = belowDate;
+                            break;
+                          }
+                        }
+                      }
+                      if (!expectedDate) {
+                        for (var dc4 = 1; dc4 < grid[r3].length - c3; dc4++) {
+                          var rc4 = parseDateYMD(grid[r3][c3 + dc4]);
+                          if (rc4) {
+                            expectedDate = rc4;
+                            break;
+                          }
+                        }
                       }
                     }
                   }
                 }
               }
-            }
 
-            var itemHdrRow = -1;
-            for (var r4 = 0; r4 < grid.length; r4++) {
-              var t4 = grid[r4].join('|');
-              if (t4.indexOf('상품명') !== -1 && (t4.indexOf('수량') !== -1 || t4.indexOf('매입가') !== -1 || t4.indexOf('공급가') !== -1)) {
-                itemHdrRow = r4;
-                break;
-              }
-            }
+              var hasSubRowB = itemHdrRow + 1 < grid.length && isSubHeaderRow(grid[itemHdrRow + 1]);
+              var grpRowB = hasSubRowB ? grid[itemHdrRow] : [];
+              var subRowB = hasSubRowB ? grid[itemHdrRow + 1] : grid[itemHdrRow];
+              var baseRowB = grid[itemHdrRow];
+              var dataStartB = hasSubRowB ? itemHdrRow + 2 : itemHdrRow + 1;
 
-            if (itemHdrRow !== -1) {
-              var ih = grid[itemHdrRow];
-              var cProd = -1,
-                cSku2 = -1,
-                cQty2 = -1,
-                cUnit = -1,
-                cSupply = -1,
-                cTotal = -1;
-              for (var c4 = 0; c4 < ih.length; c4++) {
-                var h4 = String(ih[c4] || '').replace(/\s+/g, '');
-                if (h4 === '상품명' && cProd === -1) cProd = c4;
-                if ((h4.indexOf('상품코드') !== -1 || h4.indexOf('SKU') !== -1 || h4.indexOf('바코드') !== -1) && cSku2 === -1) cSku2 = c4;
-                if ((h4 === '확정수량' || h4 === '납품수량' || h4 === '발주수량') && cQty2 === -1) cQty2 = c4;
-                if (h4 === '매입가' && cUnit === -1) cUnit = c4;
-                if ((h4 === '공급가' || h4 === '공급가액') && cSupply === -1) cSupply = c4;
-                if ((h4 === '합계금액' || h4 === '총금액' || h4 === '발주금액') && cTotal === -1) cTotal = c4;
+              var maxColsB = Math.max(grpRowB.length, subRowB.length, baseRowB.length);
+              var propGroupsB = [];
+              var lastGrpB = '';
+              for (var gcb = 0; gcb < maxColsB; gcb++) {
+                var gCellB = stripHeaderUnits(grpRowB[gcb]);
+                var sCellB = stripHeaderUnits(subRowB[gcb]);
+                if (gCellB && gCellB !== sCellB) {
+                  lastGrpB = gCellB;
+                } else if (gCellB && gCellB === sCellB && gCellB !== '매입가' && gCellB !== '공급가' && gCellB !== '공급가액' && gCellB !== '부가세') {
+                  lastGrpB = '';
+                }
+                propGroupsB[gcb] = lastGrpB;
               }
 
-              for (var r5 = itemHdrRow + 1; r5 < grid.length; r5++) {
+              var cProdB = -1,
+                cSkuB = -1,
+                cCenterB = -1,
+                cOrderQtyB = -1,
+                cAvailQtyB = -1,
+                cOrderPriceB = -1,
+                cOrderSupplyB = -1,
+                cOrderVatB = -1,
+                cFallbackTotalB = -1;
+
+              for (var c4 = 0; c4 < maxColsB; c4++) {
+                var grpB = propGroupsB[c4] || '';
+                var hSubB = stripHeaderUnits(subRowB[c4]);
+                var hBaseB = stripHeaderUnits(baseRowB[c4]);
+                var h4 = hSubB || hBaseB;
+                if (!h4) continue;
+
+                if (h4.indexOf('상품명') !== -1 && cProdB === -1) cProdB = c4;
+                if ((h4.indexOf('상품코드') !== -1 || h4.indexOf('SKU') !== -1) && cSkuB === -1) cSkuB = c4;
+                if ((h4 === '물류센터' || h4 === '입고센터') && cCenterB === -1) cCenterB = c4;
+                if (h4 === '발주수량' && cOrderQtyB === -1) cOrderQtyB = c4;
+                if ((h4.indexOf('납품가능수량') !== -1 || h4 === '확정수량' || h4 === '납품수량') && cAvailQtyB === -1) cAvailQtyB = c4;
+
+                if (h4 === '매입가' || h4 === '총매입가' || h4 === '매입금액') {
+                  if (grpB.indexOf('발주') !== -1 && cOrderPriceB === -1) {
+                    cOrderPriceB = c4;
+                  }
+                }
+                if (h4 === '공급가' || h4 === '공급가액') {
+                  if (grpB.indexOf('발주') !== -1 && cOrderSupplyB === -1) {
+                    cOrderSupplyB = c4;
+                  }
+                }
+                if (h4 === '부가세' || h4 === '세액') {
+                  if (grpB.indexOf('발주') !== -1 && cOrderVatB === -1) {
+                    cOrderVatB = c4;
+                  }
+                }
+                if ((h4 === '발주금액' || h4 === '합계금액' || h4 === '총금액') && grpB.indexOf('입고') === -1 && cFallbackTotalB === -1) {
+                  cFallbackTotalB = c4;
+                }
+              }
+
+              var nextScanStart = grid.length;
+              for (var r5 = dataStartB; r5 < grid.length; r5++) {
                 var row5 = grid[r5];
                 var j5 = row5.join('').replace(/\s+/g, '');
                 if (!j5) continue;
-                if (j5.indexOf('합계') !== -1 || j5.indexOf('총계') !== -1 || j5.indexOf('소계') !== -1) break;
 
-                var pName5 = cProd !== -1 ? String(row5[cProd] || '').trim() : '';
+                var prodColText = cProdB !== -1 ? String(row5[cProdB] || '').trim() : '';
+                if (
+                  isSummaryRow(row5) ||
+                  isSummaryLabel(prodColText) ||
+                  j5.indexOf('입고시메시지') !== -1 ||
+                  j5.indexOf('1.거래처정보') !== -1 ||
+                  j5.indexOf('발주서No.') !== -1
+                ) {
+                  nextScanStart = r5 + 1;
+                  break;
+                }
+
+                var pName5 = prodColText;
                 if (!pName5) continue;
-                var q5 = cQty2 !== -1 ? cleanNumber(row5[cQty2]) : 0;
-                if (q5 <= 0) continue;
+
+                var rawAvail5 = cAvailQtyB !== -1 ? String(row5[cAvailQtyB] === undefined || row5[cAvailQtyB] === null ? '' : row5[cAvailQtyB]).trim() : '';
+                var rawOrd5 = cOrderQtyB !== -1 ? String(row5[cOrderQtyB] === undefined || row5[cOrderQtyB] === null ? '' : row5[cOrderQtyB]).trim() : '';
+                if (rawAvail5 === '' && rawOrd5 === '' && /^\d{8,14}$/.test(pName5)) {
+                  continue;
+                }
+
+                var q5 = 0;
+                if (cAvailQtyB !== -1 && rawAvail5 !== '') {
+                  q5 = cleanNumber(rawAvail5);
+                  if (q5 <= 0) continue;
+                } else if (cOrderQtyB !== -1 && rawOrd5 !== '') {
+                  q5 = cleanNumber(rawOrd5);
+                  if (q5 <= 0) continue;
+                } else {
+                  continue;
+                }
 
                 var amt5 = 0;
-                if (cTotal !== -1) amt5 = cleanNumber(row5[cTotal]);
-                if (amt5 <= 0 && cSupply !== -1) amt5 = cleanNumber(row5[cSupply]);
-                if (amt5 <= 0 && cUnit !== -1) amt5 = cleanNumber(row5[cUnit]) * q5;
+                if (cOrderPriceB !== -1) {
+                  amt5 = cleanNumber(row5[cOrderPriceB]);
+                }
+                if (amt5 <= 0 && cOrderSupplyB !== -1) {
+                  amt5 = cleanNumber(row5[cOrderSupplyB]) + (cOrderVatB !== -1 ? cleanNumber(row5[cOrderVatB]) : 0);
+                }
+                if (amt5 <= 0 && cFallbackTotalB !== -1) {
+                  amt5 = cleanNumber(row5[cFallbackTotalB]);
+                }
 
-                var sku5 = cSku2 !== -1 ? String(row5[cSku2] || '').trim() : pName5;
-                var b5 = classifyBrandByProduct(pName5, '', sku5);
+                var rowCenter5 = cCenterB !== -1 ? String(row5[cCenterB] || '').trim() : '';
+                var finalCenter5 = rowCenter5 || centerName;
+                var sku5 = cSkuB !== -1 ? String(row5[cSkuB] || '').trim() : pName5;
+                var b5 = classifyBrandByProduct(pName5, '', sku5, fileBrandHint);
 
                 extracted.push({
                   brand: b5,
                   poNumber: poNum || fileName,
-                  center: centerName,
-                  expectedDate: expectedDate,
+                  center: finalCenter5,
+                  expectedDate: expectedDate || fileFallbackDate,
                   sku: sku5,
                   productName: pName5,
                   optionName: '',
@@ -1394,6 +1711,7 @@
                   amount: amt5
                 });
               }
+              scanPtr = nextScanStart;
             }
           }
         }
@@ -1401,133 +1719,289 @@
         return extracted;
       }
 
+      // Replace existing records per uploaded PO number cleanly, while preserving 100% of rows inside the uploaded POs (even with duplicate productNames/options)
       function upsertPoRecords(records) {
-        var addedCount = 0;
-        var updatedCount = 0;
+        if (!Array.isArray(records) || records.length === 0) return { added: 0 };
 
+        var uploadedPoSet = {};
         for (var i = 0; i < records.length; i++) {
-          var rec = records[i];
-          var b = rec.brand === 'pupping' ? 'pupping' : 'alzip';
-          var list = state.poRecords[b];
-          var key =
-            String(rec.poNumber || '') +
-            '||' +
-            String(rec.center || '') +
-            '||' +
-            String(rec.sku || rec.productName || '') +
-            '||' +
-            String(rec.expectedDate || '');
+          var poKey = String(records[i].poNumber || '').trim();
+          if (poKey) uploadedPoSet[poKey] = true;
+        }
 
-          var foundIdx = -1;
-          for (var j = 0; j < list.length; j++) {
-            var existingKey =
-              String(list[j].poNumber || '') +
-              '||' +
-              String(list[j].center || '') +
-              '||' +
-              String(list[j].sku || list[j].productName || '') +
-              '||' +
-              String(list[j].expectedDate || '');
-            if (existingKey === key) {
-              foundIdx = j;
-              break;
-            }
-          }
+        var brands = ['pupping', 'alzip'];
+        for (var bIdx = 0; bIdx < brands.length; bIdx++) {
+          var br = brands[bIdx];
+          state.poRecords[br] = (state.poRecords[br] || []).filter(function (existing) {
+            var exPo = String(existing.poNumber || '').trim();
+            return !uploadedPoSet[exPo];
+          });
+        }
 
-          if (foundIdx !== -1) {
-            list[foundIdx] = Object.assign({}, list[foundIdx], rec);
-            updatedCount++;
-          } else {
-            list.push(rec);
-            addedCount++;
-          }
+        for (var j = 0; j < records.length; j++) {
+          var rec = records[j];
+          var targetBrand = rec.brand === 'pupping' ? 'pupping' : 'alzip';
+          state.poRecords[targetBrand].push(rec);
         }
 
         syncAliasesFromPoRecords('pupping');
         syncAliasesFromPoRecords('alzip');
 
-        return { added: addedCount, updated: updatedCount };
+        return { added: records.length };
       }
 
-      function parseSalesOrAdWorkbook(workbook) {
+      function parseSalesOrAdWorkbook(workbook, fileName) {
         var salesAdded = 0;
         var adsAdded = 0;
+        var fileBrandHint = classifyBrandByProduct(fileName || '', '', '', state.activeBrand);
+        var incomingSalesBatch = [];
 
         for (var i = 0; i < workbook.SheetNames.length; i++) {
-          var sheet = workbook.Sheets[workbook.SheetNames[i]];
+          var sheetName = workbook.SheetNames[i];
+          if (sheetName.indexOf('주소') !== -1) continue;
+          var sheet = workbook.Sheets[sheetName];
           if (!sheet) continue;
           var grid = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
           if (!grid || grid.length < 2) continue;
 
+          var sheetBrandHint = classifyBrandByProduct(sheetName, '', '', fileBrandHint);
+
+          // Check Layout 1: Vertical Date Column (일자/날짜/판매일/주문일/정산일/출고일 + 매출/공급가액/출고금액/광고비)
           var hdrIdx = -1;
-          for (var r = 0; r < Math.min(grid.length, 10); r++) {
-            var txt = grid[r].join('|');
+          for (var r = 0; r < Math.min(grid.length, 30); r++) {
+            var txt = stripHeaderUnits(grid[r].join('|'));
             if (txt.indexOf('발주번호') !== -1) break;
-            if ((txt.indexOf('날짜') !== -1 || txt.indexOf('일자') !== -1) && (txt.indexOf('매출') !== -1 || txt.indexOf('광고비') !== -1)) {
+            var hasDateCol =
+              txt.indexOf('날짜') !== -1 ||
+              txt.indexOf('일자') !== -1 ||
+              txt.indexOf('판매일') !== -1 ||
+              txt.indexOf('주문일') !== -1 ||
+              txt.indexOf('정산일') !== -1 ||
+              txt.indexOf('기준일') !== -1 ||
+              txt.indexOf('집계일') !== -1 ||
+              txt.indexOf('매출일') !== -1 ||
+              txt.indexOf('출고일') !== -1 ||
+              txt.indexOf('조회일') !== -1 ||
+              txt.toLowerCase().indexOf('date') !== -1;
+            var hasMetricCol =
+              txt.indexOf('매출') !== -1 ||
+              txt.indexOf('판매금액') !== -1 ||
+              txt.indexOf('결제금액') !== -1 ||
+              txt.indexOf('정산금액') !== -1 ||
+              txt.indexOf('정산대상') !== -1 ||
+              txt.indexOf('출고금액') !== -1 ||
+              txt.indexOf('공급가액') !== -1 ||
+              txt.indexOf('매입금액') !== -1 ||
+              txt.indexOf('광고비') !== -1 ||
+              txt.indexOf('집행금액') !== -1;
+            if (hasDateCol && hasMetricCol) {
               hdrIdx = r;
               break;
             }
           }
-          if (hdrIdx === -1) continue;
 
-          var hdr = grid[hdrIdx];
-          var cDate = -1,
-            cProd = -1,
-            cSales = -1,
-            cQty = -1,
-            cAdCost = -1,
-            cAdSales = -1,
-            cNewCust = -1,
-            cCampaign = -1,
-            cKeyword = -1;
+          if (hdrIdx !== -1) {
+            var hdr = grid[hdrIdx];
+            var cDate = -1,
+              cBrand = -1,
+              cProd = -1,
+              cNetSales = -1,
+              cGrossSales = -1,
+              cFallbackSales = -1,
+              cQty = -1,
+              cAdCost = -1,
+              cAdSales = -1,
+              cNewCust = -1,
+              cCampaign = -1,
+              cKeyword = -1;
 
-          for (var c = 0; c < hdr.length; c++) {
-            var h = String(hdr[c] || '').replace(/\s+/g, '');
-            if ((h.indexOf('날짜') !== -1 || h.indexOf('일자') !== -1) && cDate === -1) cDate = c;
-            if ((h.indexOf('상품명') !== -1 || h.indexOf('옵션명') !== -1) && cProd === -1) cProd = c;
-            if ((h === '매출액' || h === '총매출' || h === '결제금액') && cSales === -1) cSales = c;
-            if ((h === '판매수량' || h === '주문수량') && cQty === -1) cQty = c;
-            if ((h.indexOf('광고비') !== -1 || h.indexOf('집행금액') !== -1) && cAdCost === -1) cAdCost = c;
-            if ((h.indexOf('광고매출') !== -1 || h.indexOf('전환매출') !== -1) && cAdSales === -1) cAdSales = c;
-            if (h.indexOf('신규') !== -1 && cNewCust === -1) cNewCust = c;
-            if (h.indexOf('캠페인') !== -1 && cCampaign === -1) cCampaign = c;
-            if (h.indexOf('키워드') !== -1 && cKeyword === -1) cKeyword = c;
-          }
+            for (var c = 0; c < hdr.length; c++) {
+              var h = stripHeaderUnits(hdr[c]);
+              var hLow = h.toLowerCase();
+              if (
+                (h.indexOf('날짜') !== -1 ||
+                  h.indexOf('일자') !== -1 ||
+                  h.indexOf('판매일') !== -1 ||
+                  h.indexOf('주문일') !== -1 ||
+                  h.indexOf('정산일') !== -1 ||
+                  h.indexOf('기준일') !== -1 ||
+                  h.indexOf('집계일') !== -1 ||
+                  h.indexOf('매출일') !== -1 ||
+                  h.indexOf('출고일') !== -1 ||
+                  h.indexOf('조회일') !== -1 ||
+                  hLow === 'date') &&
+                cDate === -1
+              ) {
+                cDate = c;
+              }
+              if (h === '브랜드' && cBrand === -1) cBrand = c;
+              if ((h.indexOf('상품명') !== -1 || h.indexOf('옵션명') !== -1 || h.indexOf('아이템명') !== -1 || h === '제품명') && cProd === -1) cProd = c;
+              if ((h.indexOf('광고비') !== -1 || h.indexOf('집행금액') !== -1 || h.indexOf('소진금액') !== -1) && cAdCost === -1) cAdCost = c;
+              if ((h.indexOf('광고매출') !== -1 || h.indexOf('전환매출') !== -1) && cAdSales === -1) cAdSales = c;
 
-          for (var r2 = hdrIdx + 1; r2 < grid.length; r2++) {
-            var row = grid[r2];
-            var ymd = cDate !== -1 ? parseDateYMD(row[cDate]) : '';
-            if (!ymd) continue;
-            var pName = cProd !== -1 ? String(row[cProd] || '').trim() : '';
-            var b = classifyBrandByProduct(pName, '', '');
+              if (h.indexOf('광고') === -1 && h.indexOf('전환') === -1 && h.indexOf('취소') === -1 && h.indexOf('반품') === -1) {
+                if ((h === '순매출' || h === '순매출액' || h === '순판매액' || h === '정산금액' || h === '정산대상금액') && cNetSales === -1) {
+                  cNetSales = c;
+                } else if ((h === '총매출' || h === '총매출액' || h === '매출액' || h === '매출' || h === '총판매액' || h === '판매금액') && cGrossSales === -1) {
+                  cGrossSales = c;
+                } else if (
+                  (h.indexOf('매출') !== -1 ||
+                    h.indexOf('결제금액') !== -1 ||
+                    h.indexOf('출고금액') !== -1 ||
+                    h.indexOf('공급가액') !== -1 ||
+                    h.indexOf('매입금액') !== -1) &&
+                  cFallbackSales === -1
+                ) {
+                  cFallbackSales = c;
+                }
+              }
 
-            if (cAdCost !== -1 || cAdSales !== -1) {
-              state.adRecords[b].push({
-                date: ymd,
-                productName: pName || '전체 캠페인',
-                campaign: cCampaign !== -1 ? String(row[cCampaign] || '기본 캠페인') : '기본 캠페인',
-                keyword: cKeyword !== -1 ? String(row[cKeyword] || '-') : '-',
-                cost: cAdCost !== -1 ? cleanNumber(row[cAdCost]) : 0,
-                adSales: cAdSales !== -1 ? cleanNumber(row[cAdSales]) : 0,
-                newCustomers: cNewCust !== -1 ? cleanNumber(row[cNewCust]) : 0
-              });
-              adsAdded++;
-            } else if (cSales !== -1) {
-              state.salesRecords[b].push({
-                date: ymd,
-                productName: pName || '기타 상품',
-                qty: cQty !== -1 ? cleanNumber(row[cQty]) : 1,
-                sales: cleanNumber(row[cSales]),
-                newCustomers: cNewCust !== -1 ? cleanNumber(row[cNewCust]) : 0
-              });
-              salesAdded++;
+              if ((h.indexOf('판매수량') !== -1 || h.indexOf('주문수량') !== -1 || h.indexOf('출고수량') !== -1 || h === '수량') && cQty === -1) cQty = c;
+              if ((h.indexOf('신규') !== -1 || h.indexOf('첫구매') !== -1) && cNewCust === -1) cNewCust = c;
+              if (h.indexOf('캠페인') !== -1 && cCampaign === -1) cCampaign = c;
+              if (h.indexOf('키워드') !== -1 && cKeyword === -1) cKeyword = c;
+            }
+
+            var chosenSalesCol = cNetSales !== -1 ? cNetSales : cGrossSales !== -1 ? cGrossSales : cFallbackSales;
+
+            for (var r2 = hdrIdx + 1; r2 < grid.length; r2++) {
+              var row = grid[r2];
+              if (isSummaryRow(row)) continue;
+              var ymd = cDate !== -1 ? parseDateYMD(row[cDate]) : '';
+              if (!ymd) continue;
+              var pName = cProd !== -1 ? String(row[cProd] || '').trim() : '';
+              if (isSummaryLabel(pName)) continue;
+              var brandCell = cBrand !== -1 ? String(row[cBrand] || '').trim() : '';
+              var campCell = cCampaign !== -1 ? String(row[cCampaign] || '').trim() : '';
+              var b = classifyBrandByProduct(brandCell + ' ' + pName + ' ' + campCell, '', '', sheetBrandHint);
+
+              if (cAdCost !== -1 || cAdSales !== -1) {
+                state.adRecords[b].push({
+                  date: ymd,
+                  productName: pName || '전체 캠페인',
+                  campaign: campCell || '기본 캠페인',
+                  keyword: cKeyword !== -1 ? String(row[cKeyword] || '-') : '-',
+                  cost: cAdCost !== -1 ? cleanNumber(row[cAdCost]) : 0,
+                  adSales: cAdSales !== -1 ? cleanNumber(row[cAdSales]) : 0,
+                  newCustomers: cNewCust !== -1 ? cleanNumber(row[cNewCust]) : 0
+                });
+                adsAdded++;
+              } else if (chosenSalesCol !== -1) {
+                incomingSalesBatch.push({
+                  brand: b,
+                  date: ymd,
+                  productName: pName || '기타 상품',
+                  qty: cQty !== -1 ? cleanNumber(row[cQty]) : 1,
+                  sales: cleanNumber(row[chosenSalesCol]),
+                  newCustomers: cNewCust !== -1 ? cleanNumber(row[cNewCust]) : 0
+                });
+                salesAdded++;
+              }
+            }
+          } else {
+            // Check Layout 2: Matrix Sales Table (Rows = Product Name, Columns = YYYY-MM-DD dates)
+            var matrixHdrIdx = -1;
+            var dateCols = [];
+            for (var mr = 0; mr < Math.min(grid.length, 20); mr++) {
+              var foundDates = [];
+              for (var mc = 0; mc < grid[mr].length; mc++) {
+                var colYmd = parseDateYMD(grid[mr][mc]);
+                if (colYmd) foundDates.push({ col: mc, date: colYmd });
+              }
+              if (foundDates.length >= 2) {
+                matrixHdrIdx = mr;
+                dateCols = foundDates;
+                break;
+              }
+            }
+            if (matrixHdrIdx !== -1) {
+              var mHdr = grid[matrixHdrIdx];
+              var mProdCol = -1;
+              var mBrandCol = -1;
+              for (var mc2 = 0; mc2 < mHdr.length; mc2++) {
+                var mh = stripHeaderUnits(mHdr[mc2]);
+                if ((mh.indexOf('상품명') !== -1 || mh.indexOf('옵션명') !== -1 || mh === '제품명') && mProdCol === -1) mProdCol = mc2;
+                if (mh === '브랜드' && mBrandCol === -1) mBrandCol = mc2;
+              }
+              if (mProdCol === -1) mProdCol = 0;
+
+              for (var mr2 = matrixHdrIdx + 1; mr2 < grid.length; mr2++) {
+                var mRow = grid[mr2];
+                if (isSummaryRow(mRow)) continue;
+                var mpName = String(mRow[mProdCol] || '').trim();
+                if (!mpName || isSummaryLabel(mpName)) continue;
+                var mbCell = mBrandCol !== -1 ? String(mRow[mBrandCol] || '').trim() : '';
+                var mb = classifyBrandByProduct(mbCell + ' ' + mpName, '', '', sheetBrandHint);
+
+                for (var dcIdx = 0; dcIdx < dateCols.length; dcIdx++) {
+                  var dInfo = dateCols[dcIdx];
+                  var cellAmt = cleanNumber(mRow[dInfo.col]);
+                  if (cellAmt !== 0) {
+                    incomingSalesBatch.push({
+                      brand: mb,
+                      date: dInfo.date,
+                      productName: mpName,
+                      qty: 1,
+                      sales: cellAmt,
+                      newCustomers: 0
+                    });
+                    salesAdded++;
+                  }
+                }
+              }
             }
           }
         }
-        return { salesAdded: salesAdded, adsAdded: adsAdded };
+
+        // Deduplicate & upsert incoming sales by (brand + date + productName) so re-uploading never doubles numbers
+        if (incomingSalesBatch.length > 0) {
+          var replaceKeys = {};
+          for (var u = 0; u < incomingSalesBatch.length; u++) {
+            var item = incomingSalesBatch[u];
+            replaceKeys[item.brand + '||' + item.date + '||' + normalizeProductKey(item.productName)] = true;
+          }
+          var brands = ['pupping', 'alzip'];
+          for (var bIdx = 0; bIdx < brands.length; bIdx++) {
+            var br = brands[bIdx];
+            state.salesRecords[br] = (state.salesRecords[br] || []).filter(function (ex) {
+              return !replaceKeys[br + '||' + ex.date + '||' + normalizeProductKey(ex.productName)];
+            });
+          }
+          for (var u2 = 0; u2 < incomingSalesBatch.length; u2++) {
+            var sItem = incomingSalesBatch[u2];
+            state.salesRecords[sItem.brand].push({
+              date: sItem.date,
+              productName: sItem.productName,
+              qty: sItem.qty,
+              sales: sItem.sales,
+              newCustomers: sItem.newCustomers
+            });
+          }
+        }
+
+        return { salesAdded: salesAdded, adsAdded: adsAdded, salesItems: incomingSalesBatch };
+      }
+
+      function readCsvBufferWithKoreanSupport(buf) {
+        try {
+          var utf8Decoder = new TextDecoder('utf-8', { fatal: true });
+          var utf8Text = utf8Decoder.decode(buf);
+          return XLSX.read(utf8Text, { type: 'string' });
+        } catch (e) {
+          try {
+            var eucKrDecoder = new TextDecoder('euc-kr');
+            var krText = eucKrDecoder.decode(buf);
+            return XLSX.read(krText, { type: 'string' });
+          } catch (e2) {
+            return XLSX.read(buf, { type: 'array' });
+          }
+        }
       }
 
       async function collectWorkbooksFromFiles(fileList) {
+        if (typeof XLSX === 'undefined') {
+          throw new Error('엑셀 분석 라이브러리가 아직 로드되지 않았습니다.');
+        }
         var results = [];
         for (var i = 0; i < fileList.length; i++) {
           var file = fileList[i];
@@ -1542,7 +2016,7 @@
               var eLower = entry.name.toLowerCase();
               if (eLower.endsWith('.xlsx') || eLower.endsWith('.xls') || eLower.endsWith('.csv')) {
                 var innerBuf = await entry.async('arraybuffer');
-                var wb = XLSX.read(innerBuf, { type: 'array' });
+                var wb = eLower.endsWith('.csv') ? readCsvBufferWithKoreanSupport(innerBuf) : XLSX.read(innerBuf, { type: 'array' });
                 results.push({ name: entry.name.split('/').pop(), workbook: wb, rawBuffer: innerBuf });
               } else if (eLower.endsWith('.zip')) {
                 var nestedBlob = await entry.async('blob');
@@ -1553,7 +2027,7 @@
             }
           } else if (lower.endsWith('.xlsx') || lower.endsWith('.xls') || lower.endsWith('.csv')) {
             var buf = await file.arrayBuffer();
-            var wb2 = XLSX.read(buf, { type: 'array' });
+            var wb2 = lower.endsWith('.csv') ? readCsvBufferWithKoreanSupport(buf) : XLSX.read(buf, { type: 'array' });
             results.push({ name: file.name, workbook: wb2, rawBuffer: buf });
           }
         }
@@ -1578,6 +2052,7 @@
           var totalSalesRows = 0;
           var totalAdRows = 0;
           var addressUpdated = 0;
+          var allSalesExtracted = [];
 
           for (var i = 0; i < workbooks.length; i++) {
             var item = workbooks[i];
@@ -1588,24 +2063,91 @@
             allPoExtracted = allPoExtracted.concat(pos);
 
             if (mode === 'sales') {
-              var sa = parseSalesOrAdWorkbook(item.workbook);
+              var sa = parseSalesOrAdWorkbook(item.workbook, item.name);
               totalSalesRows += sa.salesAdded;
               totalAdRows += sa.adsAdded;
+              if (sa.salesItems) allSalesExtracted = allSalesExtracted.concat(sa.salesItems);
             }
           }
+
+          if (allPoExtracted.length === 0 && totalSalesRows === 0 && totalAdRows === 0 && addressUpdated === 0) {
+            var sampleSheet = workbooks[0].workbook.SheetNames[0] || '';
+            showToast(
+              '인식된 발주·매출 행이 없습니다. (' + workbooks[0].name + ' / 시트: ' + sampleSheet + ' 헤더 구조를 확인해 주세요)',
+              'error'
+            );
+            return;
+          }
+
+          var totalExtractedInbound = 0;
+          var totalExtractedQty = 0;
+          var puppingCount = 0;
+          var puppingInbound = 0;
+          var alzipCount = 0;
+          var alzipInbound = 0;
+          var monthAmountMap = {};
+          var dateBreakdownMap = {};
 
           if (allPoExtracted.length > 0) {
             upsertPoRecords(allPoExtracted);
 
-            var latestDate = '';
             for (var k = 0; k < allPoExtracted.length; k++) {
-              if (allPoExtracted[k].expectedDate > latestDate) {
-                latestDate = allPoExtracted[k].expectedDate;
+              var recK = allPoExtracted[k];
+              var amtK = Number(recK.amount) || 0;
+              var qtyK = Number(recK.qty) || 0;
+              totalExtractedInbound += amtK;
+              totalExtractedQty += qtyK;
+
+              if (recK.brand === 'pupping') {
+                puppingCount++;
+                puppingInbound += amtK;
+              } else {
+                alzipCount++;
+                alzipInbound += amtK;
+              }
+              if (recK.expectedDate) {
+                var ymK = recK.expectedDate.slice(0, 7);
+                monthAmountMap[ymK] = (monthAmountMap[ymK] || 0) + amtK;
+                if (!dateBreakdownMap[recK.expectedDate]) {
+                  dateBreakdownMap[recK.expectedDate] = { pupping: 0, alzip: 0, total: 0, rows: 0 };
+                }
+                dateBreakdownMap[recK.expectedDate][recK.brand] += amtK;
+                dateBreakdownMap[recK.expectedDate].total += amtK;
+                dateBreakdownMap[recK.expectedDate].rows += 1;
               }
             }
-            if (latestDate) {
-              state.selectedMonth = latestDate.slice(0, 7);
+
+            // Pick dominant month (highest amount) so user immediately sees the reflected numbers
+            var bestMonth = '';
+            var bestMonthAmt = -1;
+            Object.keys(monthAmountMap).forEach(function (ymKey) {
+              if (monthAmountMap[ymKey] > bestMonthAmt) {
+                bestMonthAmt = monthAmountMap[ymKey];
+                bestMonth = ymKey;
+              }
+            });
+            if (bestMonth) {
+              state.selectedMonth = bestMonth;
             }
+
+            if (puppingCount > 0 && alzipCount === 0) {
+              state.activeBrand = 'pupping';
+            } else if (alzipCount > 0 && puppingCount === 0) {
+              state.activeBrand = 'alzip';
+            }
+
+            state.lastUploadAudit = {
+              kind: 'PO',
+              fileNames: Array.from(new Set(workbooks.map(function (w) { return w.name; }))),
+              totalRows: allPoExtracted.length,
+              totalQty: totalExtractedQty,
+              totalAmount: totalExtractedInbound,
+              puppingCount: puppingCount,
+              puppingAmount: puppingInbound,
+              alzipCount: alzipCount,
+              alzipAmount: alzipInbound,
+              dateBreakdown: dateBreakdownMap
+            };
 
             // ONLY add to shipmentRows when mode === 'shipment' (Premise Rule 2)
             if (mode === 'shipment') {
@@ -1631,24 +2173,84 @@
                 return { name: w.name, base64: arrayBufferToBase64(w.rawBuffer) };
               });
             }
+          } else if (allSalesExtracted.length > 0) {
+            var sTotal = 0;
+            var sQtyTotal = 0;
+            var sPupAmt = 0,
+              sPupCnt = 0,
+              sAlzAmt = 0,
+              sAlzCnt = 0;
+            var sMonthMap = {};
+            var sDateMap = {};
+
+            for (var si = 0; si < allSalesExtracted.length; si++) {
+              var sRec = allSalesExtracted[si];
+              sTotal += sRec.sales;
+              sQtyTotal += sRec.qty;
+              if (sRec.brand === 'pupping') {
+                sPupCnt++;
+                sPupAmt += sRec.sales;
+              } else {
+                sAlzCnt++;
+                sAlzAmt += sRec.sales;
+              }
+              if (sRec.date) {
+                var sym = sRec.date.slice(0, 7);
+                sMonthMap[sym] = (sMonthMap[sym] || 0) + sRec.sales;
+                if (!sDateMap[sRec.date]) sDateMap[sRec.date] = { pupping: 0, alzip: 0, total: 0, rows: 0 };
+                sDateMap[sRec.date][sRec.brand] += sRec.sales;
+                sDateMap[sRec.date].total += sRec.sales;
+                sDateMap[sRec.date].rows += 1;
+              }
+            }
+            var bestSMonth = '';
+            var bestSAmt = -1;
+            Object.keys(sMonthMap).forEach(function (ymKey) {
+              if (sMonthMap[ymKey] > bestSAmt) {
+                bestSAmt = sMonthMap[ymKey];
+                bestSMonth = ymKey;
+              }
+            });
+            if (bestSMonth) state.selectedMonth = bestSMonth;
+
+            state.lastUploadAudit = {
+              kind: 'SALES',
+              fileNames: Array.from(new Set(workbooks.map(function (w) { return w.name; }))),
+              totalRows: allSalesExtracted.length,
+              totalQty: sQtyTotal,
+              totalAmount: sTotal,
+              puppingCount: sPupCnt,
+              puppingAmount: sPupAmt,
+              alzipCount: sAlzCnt,
+              alzipAmount: sAlzAmt,
+              dateBreakdown: sDateMap
+            };
           }
 
           saveState();
           updateHeaderAndSidebar();
           renderCurrentView();
 
+          var splitSummary = '';
+          if (puppingCount > 0 && alzipCount > 0) {
+            splitSummary =
+              ' [퍼핑 ' + puppingCount + '건: ' + formatFullWon(puppingInbound) + ' / 알집 ' + alzipCount + '건: ' + formatFullWon(alzipInbound) + ' 자동 분리]';
+          }
+
           if (mode === 'shipment') {
             showToast(
-              '쉽먼트 발주서 ' + allPoExtracted.length + '건 변환 및 매출·입고 실적에 자동 합산되었습니다.',
+              '쉽먼트 발주서 ' + allPoExtracted.length + '건 변환 및 입고 확정금액 ' + formatFullWon(totalExtractedInbound) + ' 합산 완료!' + splitSummary,
               'success'
             );
           } else {
             var parts = [];
-            if (allPoExtracted.length > 0) parts.push('발주·입고 ' + allPoExtracted.length + '건');
+            if (allPoExtracted.length > 0) {
+              parts.push('발주 ' + allPoExtracted.length + '건 (총 ' + formatFullWon(totalExtractedInbound) + ')' + splitSummary);
+            }
             if (totalSalesRows > 0) parts.push('매출 ' + totalSalesRows + '건');
             if (totalAdRows > 0) parts.push('광고 ' + totalAdRows + '건');
             if (addressUpdated > 0) parts.push('물류센터 주소 ' + addressUpdated + '건');
-            showToast((parts.join(', ') || '파일') + ' 반영 완료 (쉽먼트 목록에는 섞이지 않습니다)', 'success');
+            showToast(parts.join(', ') + ' 반영 완료 (쉽먼트 목록에는 섞이지 않습니다)', 'success');
           }
         } catch (err) {
           showToast('파일 처리 중 오류가 발생했습니다: ' + (err && err.message ? err.message : '형식 확인 필요'), 'error');
@@ -2248,8 +2850,43 @@
 
         var otherBrandBanner =
           otherInboundTotal > 0
-            ? '<span class="text-xs text-slate-500">참고: 타 브랜드(<strong>' + otherBrandLabel + '</strong>) 동월 입고 확정금액 <strong>' + formatFullWon(otherInboundTotal) + '</strong></span>'
+            ? '<div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200/80 text-xs text-indigo-900">' +
+                '<span>타 브랜드(<strong>' + otherBrandLabel + '</strong>) 동월 입고 확정금액: <strong>' + formatFullWon(otherInboundTotal) + '</strong></span>' +
+                '<button type="button" id="switchOtherBrandBtn" class="px-2 py-0.5 rounded bg-indigo-600 text-white font-bold hover:bg-indigo-700">' + otherBrandLabel + ' 보기 →</button>' +
+              '</div>'
             : '<span class="text-xs text-slate-500">날짜 칸을 클릭하면 상세 발주·입고 및 매출 내역을 확인할 수 있습니다.</span>';
+
+        var uploadAuditBannerHtml = '';
+        if (state.lastUploadAudit) {
+          var aud = state.lastUploadAudit;
+          var audDates = Object.keys(aud.dateBreakdown || {}).sort();
+          var audDateBadges = audDates
+            .map(function (dt) {
+              var infoDt = aud.dateBreakdown[dt];
+              return (
+                '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-emerald-200 text-[11px] font-semibold text-slate-700">' +
+                  '<strong class="text-slate-900">' + dt + '</strong>' +
+                  '<span>' + formatFullWon(infoDt.total) + ' (' + infoDt.rows + '건)</span>' +
+                '</span>'
+              );
+            })
+            .join('');
+
+          uploadAuditBannerHtml =
+            '<div class="bg-emerald-50/90 rounded-2xl border border-emerald-200 p-4 space-y-2.5 shadow-sm">' +
+              '<div class="flex flex-wrap items-center justify-between gap-2">' +
+                '<div class="flex flex-wrap items-center gap-2 text-xs">' +
+                  '<span class="px-2 py-0.5 rounded-md bg-emerald-600 text-white font-extrabold">방금 업로드된 엑셀 금액 검증</span>' +
+                  '<span class="font-bold text-slate-900">전체 합계: <span class="text-emerald-700 text-sm font-extrabold">' + formatFullWon(aud.totalAmount) + '</span> (' + aud.totalRows + '건 · ' + formatNumber(aud.totalQty) + '개)</span>' +
+                  '<span class="text-slate-400">|</span>' +
+                  '<button type="button" data-audit-switch="pupping" class="px-2 py-0.5 rounded bg-blue-100 text-blue-800 font-bold hover:bg-blue-200">퍼핑: ' + formatFullWon(aud.puppingAmount) + ' (' + aud.puppingCount + '건)</button>' +
+                  '<button type="button" data-audit-switch="alzip" class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold hover:bg-emerald-200">알집: ' + formatFullWon(aud.alzipAmount) + ' (' + aud.alzipCount + '건)</button>' +
+                '</div>' +
+                '<button type="button" id="closeUploadAuditBtn" class="text-xs font-bold text-slate-400 hover:text-slate-700 px-2 py-0.5">닫기 ✕</button>' +
+              '</div>' +
+              (audDateBadges ? '<div class="flex flex-wrap items-center gap-1.5">' + audDateBadges + '</div>' : '') +
+            '</div>';
+        }
 
         container.innerHTML =
           '<div class="space-y-5">' +
@@ -2269,6 +2906,8 @@
                 '</select>' +
               '</div>' +
             '</div>' +
+
+            uploadAuditBannerHtml +
 
             '<div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">' +
               '<div class="flex flex-wrap items-center gap-2.5">' +
@@ -2336,6 +2975,31 @@
             '</div>' +
           '</div>';
 
+        var switchBtn = document.getElementById('switchOtherBrandBtn');
+        if (switchBtn) {
+          switchBtn.onclick = function () {
+            state.activeBrand = otherBrand;
+            saveState();
+            updateHeaderAndSidebar();
+            renderCurrentView();
+          };
+        }
+        var closeAuditBtn = document.getElementById('closeUploadAuditBtn');
+        if (closeAuditBtn) {
+          closeAuditBtn.onclick = function () {
+            state.lastUploadAudit = null;
+            renderCurrentView();
+          };
+        }
+        var auditSwitchBtns = container.querySelectorAll('[data-audit-switch]');
+        for (var asb = 0; asb < auditSwitchBtns.length; asb++) {
+          auditSwitchBtns[asb].onclick = function () {
+            state.activeBrand = this.getAttribute('data-audit-switch');
+            saveState();
+            updateHeaderAndSidebar();
+            renderCurrentView();
+          };
+        }
         document.getElementById('calendarMonthSelect').onchange = function (e) {
           state.selectedMonth = e.target.value;
           saveState();
@@ -2404,46 +3068,80 @@
       function openDayDetailModal(dateStr) {
         var brand = state.activeBrand;
         var pos = (state.poRecords[brand] || []).filter(function (p) { return p.expectedDate === dateStr; });
+        var sales = (state.salesRecords[brand] || []).filter(function (s) { return s.date === dateStr; });
         var totalAmt = pos.reduce(function (acc, p) { return acc + (Number(p.amount) || 0); }, 0);
         var totalQty = pos.reduce(function (acc, p) { return acc + (Number(p.qty) || 0); }, 0);
+        var totalSalesAmt = sales.reduce(function (acc, s) { return acc + (Number(s.sales) || 0); }, 0);
 
-        document.getElementById('dayDetailTitle').textContent = dateStr + ' 상세 발주·입고 내역 (' + (brand === 'pupping' ? '퍼핑' : '알집') + ')';
+        document.getElementById('dayDetailTitle').textContent = dateStr + ' 상세 내역 (' + (brand === 'pupping' ? '퍼핑' : '알집') + ')';
         document.getElementById('dayDetailSubtitle').textContent =
-          '입고 품목 ' + pos.length + '건 · 총 수량 ' + formatNumber(totalQty) + '개 · 입고 확정금액 ' + formatFullWon(totalAmt);
+          '입고 품목 ' + pos.length + '건 (' + formatNumber(totalQty) + '개 · ' + formatFullWon(totalAmt) + ')' +
+          (sales.length > 0 ? '  |  판매매출 ' + sales.length + '건 (' + formatFullWon(totalSalesAmt) + ')' : '');
 
         var body = document.getElementById('dayDetailBody');
-        if (pos.length === 0) {
-          body.innerHTML = '<div class="text-center py-8 text-xs text-slate-400">해당 일자에 기록된 발주·입고 내역이 없습니다.</div>';
+        if (pos.length === 0 && sales.length === 0) {
+          body.innerHTML = '<div class="text-center py-8 text-xs text-slate-400">해당 일자에 기록된 발주·입고 및 매출 내역이 없습니다.</div>';
         } else {
-          var rowsHtml = pos
-            .map(function (p) {
-              return (
-                '<tr class="hover:bg-slate-50">' +
-                  '<td class="px-3 py-2 text-xs font-mono text-slate-600">' + escapeHtml(p.poNumber) + '</td>' +
-                  '<td class="px-3 py-2 text-xs font-bold text-slate-800">' + escapeHtml(p.center) + '</td>' +
-                  '<td class="px-3 py-2 text-xs text-slate-800">' + escapeHtml(p.productName) + '</td>' +
-                  '<td class="px-3 py-2 text-xs text-right font-semibold">' + formatNumber(p.qty) + '개</td>' +
-                  '<td class="px-3 py-2 text-xs text-right font-extrabold text-indigo-700">' + formatFullWon(p.amount) + '</td>' +
-                '</tr>'
-              );
-            })
-            .join('');
+          var html = '';
+          if (pos.length > 0) {
+            var rowsHtml = pos
+              .map(function (p) {
+                var fullProd = p.optionName && p.productName.indexOf(p.optionName) === -1 ? p.productName + ' (' + p.optionName + ')' : p.productName;
+                return (
+                  '<tr class="hover:bg-slate-50">' +
+                    '<td class="px-3 py-2 text-xs font-mono text-slate-600">' + escapeHtml(p.poNumber) + '</td>' +
+                    '<td class="px-3 py-2 text-xs font-bold text-slate-800">' + escapeHtml(p.center) + '</td>' +
+                    '<td class="px-3 py-2 text-xs text-slate-800">' + escapeHtml(fullProd) + '</td>' +
+                    '<td class="px-3 py-2 text-xs text-right font-semibold">' + formatNumber(p.qty) + '개</td>' +
+                    '<td class="px-3 py-2 text-xs text-right font-extrabold text-indigo-700">' + formatFullWon(p.amount) + '</td>' +
+                  '</tr>'
+                );
+              })
+              .join('');
 
-          body.innerHTML =
-            '<div class="overflow-x-auto border border-slate-200 rounded-xl">' +
-              '<table class="w-full text-left border-collapse">' +
-                '<thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500">' +
-                  '<tr>' +
-                    '<th class="px-3 py-2">발주번호</th>' +
-                    '<th class="px-3 py-2">물류센터</th>' +
-                    '<th class="px-3 py-2">상품명</th>' +
-                    '<th class="px-3 py-2 text-right">수량</th>' +
-                    '<th class="px-3 py-2 text-right">입고 확정금액</th>' +
-                  '</tr>' +
-                '</thead>' +
-                '<tbody class="divide-y divide-slate-100">' + rowsHtml + '</tbody>' +
-              '</table>' +
-            '</div>';
+            html +=
+              '<div class="overflow-x-auto border border-slate-200 rounded-xl">' +
+                '<table class="w-full text-left border-collapse">' +
+                  '<thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500">' +
+                    '<tr>' +
+                      '<th class="px-3 py-2">발주번호</th>' +
+                      '<th class="px-3 py-2">물류센터</th>' +
+                      '<th class="px-3 py-2">상품명</th>' +
+                      '<th class="px-3 py-2 text-right">수량</th>' +
+                      '<th class="px-3 py-2 text-right">입고 확정금액</th>' +
+                    '</tr>' +
+                  '</thead>' +
+                  '<tbody class="divide-y divide-slate-100">' + rowsHtml + '</tbody>' +
+                '</table>' +
+              '</div>';
+          }
+          if (sales.length > 0) {
+            var sRowsHtml = sales
+              .map(function (s) {
+                return (
+                  '<tr class="hover:bg-slate-50">' +
+                    '<td class="px-3 py-2 text-xs text-slate-800">' + escapeHtml(s.productName) + '</td>' +
+                    '<td class="px-3 py-2 text-xs text-right font-semibold">' + formatNumber(s.qty) + '개</td>' +
+                    '<td class="px-3 py-2 text-xs text-right font-extrabold text-slate-900">' + formatFullWon(s.sales) + '</td>' +
+                  '</tr>'
+                );
+              })
+              .join('');
+            html +=
+              '<div class="overflow-x-auto border border-slate-200 rounded-xl">' +
+                '<table class="w-full text-left border-collapse">' +
+                  '<thead class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500">' +
+                    '<tr>' +
+                      '<th class="px-3 py-2">판매 상품명</th>' +
+                      '<th class="px-3 py-2 text-right">판매수량</th>' +
+                      '<th class="px-3 py-2 text-right">판매매출액</th>' +
+                    '</tr>' +
+                  '</thead>' +
+                  '<tbody class="divide-y divide-slate-100">' + sRowsHtml + '</tbody>' +
+                '</table>' +
+              '</div>';
+          }
+          body.innerHTML = html;
         }
 
         var modal = document.getElementById('dayDetailModal');
@@ -2452,16 +3150,75 @@
       }
 
       /* =====================================================================
-         10. 매출 > 상품별 VIEW
+         10. UNIFIED SALES ITEMS HELPER (PO Inbound + Sales Report)
+      ===================================================================== */
+      function getUnifiedSalesItems(brand) {
+        var pos = state.poRecords[brand] || [];
+        var sales = state.salesRecords[brand] || [];
+        var items = [];
+
+        if (state.salesDataSourceFilter === 'ALL' || state.salesDataSourceFilter === 'PO') {
+          for (var i = 0; i < pos.length; i++) {
+            var p = pos[i];
+            var label = p.optionName && String(p.productName).indexOf(p.optionName) === -1 ? p.productName + ' (' + p.optionName + ')' : p.productName;
+            items.push({
+              source: 'PO',
+              date: p.expectedDate,
+              productName: label,
+              qty: Number(p.qty) || 0,
+              amount: Number(p.amount) || 0
+            });
+          }
+        }
+        if (state.salesDataSourceFilter === 'ALL' || state.salesDataSourceFilter === 'SALES') {
+          for (var j = 0; j < sales.length; j++) {
+            var s = sales[j];
+            items.push({
+              source: 'SALES',
+              date: s.date,
+              productName: s.productName,
+              qty: Number(s.qty) || 0,
+              amount: Number(s.sales) || 0
+            });
+          }
+        }
+        return items;
+      }
+
+      function renderSalesSourceFilterHtml(brand) {
+        var hasPo = (state.poRecords[brand] || []).length > 0;
+        var hasSales = (state.salesRecords[brand] || []).length > 0;
+        if (!hasPo && !hasSales) return '';
+        return (
+          '<select id="salesSourceFilterSelect" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 shadow-sm">' +
+            '<option value="ALL"' + (state.salesDataSourceFilter === 'ALL' ? ' selected' : '') + '>전체 (발주 입고 + 판매매출)</option>' +
+            '<option value="PO"' + (state.salesDataSourceFilter === 'PO' ? ' selected' : '') + '>발주 입고 확정금액만</option>' +
+            '<option value="SALES"' + (state.salesDataSourceFilter === 'SALES' ? ' selected' : '') + '>쿠팡 판매매출만</option>' +
+          '</select>'
+        );
+      }
+
+      function bindSalesSourceFilter() {
+        var el = document.getElementById('salesSourceFilterSelect');
+        if (el) {
+          el.onchange = function (e) {
+            state.salesDataSourceFilter = e.target.value;
+            renderCurrentView();
+          };
+        }
+      }
+
+      /* =====================================================================
+         11. 매출 > 상품별 VIEW
       ===================================================================== */
       function renderSalesProductView(container) {
         var brand = state.activeBrand;
-        var pos = state.poRecords[brand] || [];
+        var unified = getUnifiedSalesItems(brand);
 
         var dateSet = {};
-        for (var i = 0; i < pos.length; i++) {
-          if (pos[i].expectedDate && (Number(pos[i].amount) || 0) > 0) {
-            dateSet[pos[i].expectedDate] = true;
+        for (var i = 0; i < unified.length; i++) {
+          if (unified[i].date && (Number(unified[i].amount) || 0) > 0) {
+            dateSet[unified[i].date] = true;
           }
         }
         var validDates = Object.keys(dateSet).sort().reverse();
@@ -2469,18 +3226,18 @@
           state.salesProductDateFilter = 'ALL';
         }
 
-        var filteredPos =
+        var filtered =
           state.salesProductDateFilter === 'ALL'
-            ? pos
-            : pos.filter(function (p) { return p.expectedDate === state.salesProductDateFilter; });
+            ? unified
+            : unified.filter(function (p) { return p.date === state.salesProductDateFilter; });
 
         var productMap = {};
         var grandTotalAmt = 0;
-        for (var j = 0; j < filteredPos.length; j++) {
-          var pName = String(filteredPos[j].productName || '').trim();
+        for (var j = 0; j < filtered.length; j++) {
+          var pName = String(filtered[j].productName || '').trim();
           if (!pName) continue;
-          var qty = Number(filteredPos[j].qty) || 0;
-          var amt = Number(filteredPos[j].amount) || 0;
+          var qty = Number(filtered[j].qty) || 0;
+          var amt = Number(filtered[j].amount) || 0;
           if (!productMap[pName]) {
             productMap[pName] = { productName: pName, qty: 0, amount: 0 };
           }
@@ -2494,7 +3251,7 @@
           .sort(function (a, b) { return b.amount - a.amount; });
 
         var dateOptionsHtml =
-          '<option value="ALL"' + (state.salesProductDateFilter === 'ALL' ? ' selected' : '') + '>전체 일자 (' + validDates.length + '일 입고 기록)</option>' +
+          '<option value="ALL"' + (state.salesProductDateFilter === 'ALL' ? ' selected' : '') + '>전체 일자 (' + validDates.length + '일 기록)</option>' +
           validDates
             .map(function (d) {
               return '<option value="' + d + '"' + (state.salesProductDateFilter === d ? ' selected' : '') + '>' + d + '</option>';
@@ -2503,7 +3260,7 @@
 
         var rowsHtml =
           productList.length === 0
-            ? '<tr><td colspan="4" class="px-5 py-12 text-center text-xs text-slate-400">업로드된 발주서 기준 상품 내역이 없습니다. 상단 [데이터 업로드]로 발주서를 올려주세요.</td></tr>'
+            ? '<tr><td colspan="4" class="px-5 py-12 text-center text-xs text-slate-400">집계된 상품 내역이 없습니다. 상단 [데이터 업로드]로 발주서 또는 매출 파일을 올려주세요.</td></tr>'
             : productList
                 .map(function (item) {
                   var share = grandTotalAmt > 0 ? ((item.amount / grandTotalAmt) * 100).toFixed(1) : '0.0';
@@ -2523,9 +3280,10 @@
             '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
               '<div>' +
                 '<h1 class="text-xl font-extrabold text-slate-900">매출 · 상품별 집계</h1>' +
-                '<p class="text-xs text-slate-500 mt-0.5">업로드된 발주서 입고 확정금액 기준 상품별 판매수량 · 누적 매출액 · 매출 비중</p>' +
+                '<p class="text-xs text-slate-500 mt-0.5">발주서 입고 확정금액 및 매출 리포트 기준 상품별 수량 · 누적 금액 · 비중</p>' +
               '</div>' +
-              '<div>' +
+              '<div class="flex flex-wrap items-center gap-2">' +
+                renderSalesSourceFilterHtml(brand) +
                 '<select id="salesProductDateSelect" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-800 shadow-sm">' +
                   dateOptionsHtml +
                 '</select>' +
@@ -2538,9 +3296,9 @@
                   '<thead class="bg-slate-50 border-b border-slate-200 text-xs font-extrabold text-slate-600">' +
                     '<tr>' +
                       '<th class="px-5 py-3.5">상품명</th>' +
-                      '<th class="px-5 py-3.5 text-right">판매수량</th>' +
-                      '<th class="px-5 py-3.5 text-right">누적 매출액</th>' +
-                      '<th class="px-5 py-3.5 text-right">매출 비중</th>' +
+                      '<th class="px-5 py-3.5 text-right">수량</th>' +
+                      '<th class="px-5 py-3.5 text-right">누적 금액</th>' +
+                      '<th class="px-5 py-3.5 text-right">비중</th>' +
                     '</tr>' +
                   '</thead>' +
                   '<tbody class="divide-y divide-slate-100">' +
@@ -2563,6 +3321,7 @@
             '</div>' +
           '</div>';
 
+        bindSalesSourceFilter();
         document.getElementById('salesProductDateSelect').onchange = function (e) {
           state.salesProductDateFilter = e.target.value;
           renderCurrentView();
@@ -2570,7 +3329,7 @@
       }
 
       /* =====================================================================
-         11. SHIPMENT VIEW
+         12. SHIPMENT VIEW
       ===================================================================== */
       function renderShipmentView(container) {
         var brand = state.activeBrand;
@@ -2715,7 +3474,7 @@
       }
 
       /* =====================================================================
-         12. 상품·약칭 관리 VIEW
+         13. 상품·약칭 관리 VIEW
       ===================================================================== */
       function renderAliasesView(container) {
         var brand = state.activeBrand;
@@ -2881,7 +3640,7 @@
       }
 
       /* =====================================================================
-         13. ADDITIONAL SALES, PROMOTIONS, REBATES & ADS VIEWS
+         14. ADDITIONAL SALES, PROMOTIONS, REBATES & ADS VIEWS
       ===================================================================== */
       function renderPromotionsView(container) {
         var brand = state.activeBrand;
@@ -3002,15 +3761,15 @@
 
       function renderSalesDailyView(container) {
         var brand = state.activeBrand;
-        var pos = state.poRecords[brand] || [];
+        var unified = getUnifiedSalesItems(brand);
         var dayMap = {};
-        for (var i = 0; i < pos.length; i++) {
-          var d = pos[i].expectedDate;
+        for (var i = 0; i < unified.length; i++) {
+          var d = unified[i].date;
           if (!d) continue;
           if (!dayMap[d]) dayMap[d] = { date: d, count: 0, qty: 0, amount: 0 };
           dayMap[d].count += 1;
-          dayMap[d].qty += Number(pos[i].qty) || 0;
-          dayMap[d].amount += Number(pos[i].amount) || 0;
+          dayMap[d].qty += Number(unified[i].qty) || 0;
+          dayMap[d].amount += Number(unified[i].amount) || 0;
         }
         var days = Object.keys(dayMap).sort().reverse();
         var rowsHtml =
@@ -3032,32 +3791,41 @@
 
         container.innerHTML =
           '<div class="space-y-5">' +
-            '<div><h1 class="text-xl font-extrabold text-slate-900">매출 · 일자별 현황</h1><p class="text-xs text-slate-500 mt-0.5">입고예정일 기준 일자별 발주 건수 · 수량 · 확정금액</p></div>' +
+            '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
+              '<div><h1 class="text-xl font-extrabold text-slate-900">매출 · 일자별 현황</h1><p class="text-xs text-slate-500 mt-0.5">일자별 발주 입고 및 매출 건수 · 수량 · 확정금액</p></div>' +
+              renderSalesSourceFilterHtml(brand) +
+            '</div>' +
             '<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
               '<table class="w-full text-left border-collapse">' +
-                '<thead class="bg-slate-50 border-b border-slate-200 text-xs font-extrabold text-slate-600"><tr><th class="px-5 py-3">입고예정일</th><th class="px-5 py-3 text-right">발주 품목 수</th><th class="px-5 py-3 text-right">납품가능수량</th><th class="px-5 py-3 text-right">입고 확정금액</th></tr></thead>' +
+                '<thead class="bg-slate-50 border-b border-slate-200 text-xs font-extrabold text-slate-600"><tr><th class="px-5 py-3">기준 일자</th><th class="px-5 py-3 text-right">품목 행 수</th><th class="px-5 py-3 text-right">수량</th><th class="px-5 py-3 text-right">집계 금액</th></tr></thead>' +
                 '<tbody class="divide-y divide-slate-100">' + rowsHtml + '</tbody>' +
               '</table>' +
             '</div>' +
           '</div>';
+        bindSalesSourceFilter();
       }
 
       function renderSalesWatchView(container) {
         var brand = state.activeBrand;
-        var pos = state.poRecords[brand] || [];
+        var unified = getUnifiedSalesItems(brand);
         var watched = state.watchedSkus[brand] || [];
         var productAgg = {};
-        for (var i = 0; i < pos.length; i++) {
-          var p = pos[i].productName;
+        for (var i = 0; i < unified.length; i++) {
+          var p = unified[i].productName;
           if (!productAgg[p]) productAgg[p] = { qty: 0, amount: 0 };
-          productAgg[p].qty += Number(pos[i].qty) || 0;
-          productAgg[p].amount += Number(pos[i].amount) || 0;
+          productAgg[p].qty += Number(unified[i].qty) || 0;
+          productAgg[p].amount += Number(unified[i].amount) || 0;
         }
-        var allProds = Object.keys(productAgg).sort();
+        var allProds = Object.keys(productAgg).sort(function (a, b) {
+          var wa = watched.indexOf(a) !== -1 ? 0 : 1;
+          var wb = watched.indexOf(b) !== -1 ? 0 : 1;
+          if (wa !== wb) return wa - wb;
+          return a.localeCompare(b, 'ko');
+        });
 
         var rowsHtml =
           allProds.length === 0
-            ? '<tr><td colspan="4" class="px-5 py-10 text-center text-xs text-slate-400">발주서 상품이 없습니다.</td></tr>'
+            ? '<tr><td colspan="4" class="px-5 py-10 text-center text-xs text-slate-400">집계된 상품이 없습니다.</td></tr>'
             : allProds
                 .map(function (p) {
                   var isW = watched.indexOf(p) !== -1;
@@ -3074,15 +3842,19 @@
 
         container.innerHTML =
           '<div class="space-y-5">' +
-            '<div><h1 class="text-xl font-extrabold text-slate-900">매출 · 관심품목 관리</h1><p class="text-xs text-slate-500 mt-0.5">별표(⭐)를 눌러 주력 모니터링 SKU를 상단 고정할 수 있습니다.</p></div>' +
+            '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
+              '<div><h1 class="text-xl font-extrabold text-slate-900">매출 · 관심품목 관리</h1><p class="text-xs text-slate-500 mt-0.5">별표(⭐)를 눌러 주력 모니터링 SKU를 상단 고정할 수 있습니다.</p></div>' +
+              renderSalesSourceFilterHtml(brand) +
+            '</div>' +
             '<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
               '<table class="w-full text-left border-collapse">' +
-                '<thead class="bg-slate-50 border-b border-slate-200 text-xs font-extrabold text-slate-600"><tr><th class="px-4 py-3 text-center w-16">관심</th><th class="px-4 py-3">상품명</th><th class="px-4 py-3 text-right">누적 수량</th><th class="px-4 py-3 text-right">누적 확정금액</th></tr></thead>' +
+                '<thead class="bg-slate-50 border-b border-slate-200 text-xs font-extrabold text-slate-600"><tr><th class="px-4 py-3 text-center w-16">관심</th><th class="px-4 py-3">상품명</th><th class="px-4 py-3 text-right">누적 수량</th><th class="px-4 py-3 text-right">누적 금액</th></tr></thead>' +
                 '<tbody class="divide-y divide-slate-100">' + rowsHtml + '</tbody>' +
               '</table>' +
             '</div>' +
           '</div>';
 
+        bindSalesSourceFilter();
         var btns = container.querySelectorAll('[data-toggle-watch]');
         for (var j = 0; j < btns.length; j++) {
           btns[j].onclick = function () {
@@ -3098,13 +3870,13 @@
 
       function renderSalesTop10View(container) {
         var brand = state.activeBrand;
-        var pos = state.poRecords[brand] || [];
+        var unified = getUnifiedSalesItems(brand);
         var map = {};
-        for (var i = 0; i < pos.length; i++) {
-          var p = pos[i].productName;
+        for (var i = 0; i < unified.length; i++) {
+          var p = unified[i].productName;
           if (!map[p]) map[p] = { name: p, qty: 0, amount: 0 };
-          map[p].qty += Number(pos[i].qty) || 0;
-          map[p].amount += Number(pos[i].amount) || 0;
+          map[p].qty += Number(unified[i].qty) || 0;
+          map[p].amount += Number(unified[i].amount) || 0;
         }
         var sorted = Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) { return b.amount - a.amount; });
         var top10 = sorted.slice(0, 10);
@@ -3129,33 +3901,37 @@
 
         container.innerHTML =
           '<div class="space-y-5">' +
-            '<div><h1 class="text-xl font-extrabold text-slate-900">매출 · 상승·하락 TOP 10</h1><p class="text-xs text-slate-500 mt-0.5">발주 확정금액 기준 상위 TOP 10 및 하위 관리 품목 TOP 10</p></div>' +
+            '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
+              '<div><h1 class="text-xl font-extrabold text-slate-900">매출 · 상승·하락 TOP 10</h1><p class="text-xs text-slate-500 mt-0.5">누적 금액 기준 상위 TOP 10 및 하위 관리 품목 TOP 10</p></div>' +
+              renderSalesSourceFilterHtml(brand) +
+            '</div>' +
             '<div class="grid grid-cols-1 lg:grid-cols-2 gap-5">' +
               '<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
                 '<div class="px-4 py-3 bg-blue-50/60 border-b border-slate-200 text-xs font-extrabold text-blue-800">▲ 상위 볼륨 견인 TOP 10</div>' +
                 '<div class="divide-y divide-slate-100">' + buildList(top10, 'bg-blue-600 text-white') + '</div>' +
               '</div>' +
               '<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
-                '<div class="px-4 py-3 bg-rose-50/60 border-b border-slate-200 text-xs font-extrabold text-rose-800">▼ 발주 저조 / 모니터링 TOP 10</div>' +
+                '<div class="px-4 py-3 bg-rose-50/60 border-b border-slate-200 text-xs font-extrabold text-rose-800">▼ 저조 / 모니터링 TOP 10</div>' +
                 '<div class="divide-y divide-slate-100">' + buildList(bottom10, 'bg-rose-600 text-white') + '</div>' +
               '</div>' +
             '</div>' +
           '</div>';
+        bindSalesSourceFilter();
       }
 
       function renderSalesCompareView(container) {
         var brand = state.activeBrand;
-        var pos = state.poRecords[brand] || [];
-        var dates = Array.from(new Set(pos.map(function (p) { return p.expectedDate; }).filter(Boolean))).sort();
+        var unified = getUnifiedSalesItems(brand);
+        var dates = Array.from(new Set(unified.map(function (p) { return p.date; }).filter(Boolean))).sort();
         var sA = state.comparePeriodAStart || (dates[0] || '');
         var eA = state.comparePeriodAEnd || (dates[0] || '');
         var sB = state.comparePeriodBStart || (dates[dates.length - 1] || '');
         var eB = state.comparePeriodBEnd || (dates[dates.length - 1] || '');
 
         function sumRange(start, end) {
-          return pos
+          return unified
             .filter(function (p) {
-              return (!start || p.expectedDate >= start) && (!end || p.expectedDate <= end);
+              return (!start || p.date >= start) && (!end || p.date <= end);
             })
             .reduce(
               function (acc, p) {
@@ -3172,18 +3948,22 @@
 
         container.innerHTML =
           '<div class="space-y-5">' +
-            '<div><h1 class="text-xl font-extrabold text-slate-900">매출 · 동기간 비교</h1><p class="text-xs text-slate-500 mt-0.5">기준 기간(A) 대비 비교 기간(B) 발주 수량 및 확정금액 증감 비교</p></div>' +
+            '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
+              '<div><h1 class="text-xl font-extrabold text-slate-900">매출 · 동기간 비교</h1><p class="text-xs text-slate-500 mt-0.5">기준 기간(A) 대비 비교 기간(B) 수량 및 금액 증감 비교</p></div>' +
+              renderSalesSourceFilterHtml(brand) +
+            '</div>' +
             '<div class="bg-white rounded-2xl border border-slate-200 p-4 grid grid-cols-1 md:grid-cols-2 gap-4 shadow-sm">' +
               '<div class="space-y-1.5"><div class="text-xs font-bold text-slate-700">기준 기간 A</div><div class="flex items-center gap-2"><input type="date" id="cmpAStart" value="' + sA + '" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs" /><span>~</span><input type="date" id="cmpAEnd" value="' + eA + '" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs" /></div></div>' +
               '<div class="space-y-1.5"><div class="text-xs font-bold text-blue-700">비교 기간 B</div><div class="flex items-center gap-2"><input type="date" id="cmpBStart" value="' + sB + '" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs" /><span>~</span><input type="date" id="cmpBEnd" value="' + eB + '" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs" /></div></div>' +
             '</div>' +
             '<div class="grid grid-cols-1 md:grid-cols-3 gap-4">' +
-              '<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><div class="text-xs text-slate-500">기준 기간 A 확정금액</div><div class="text-xl font-extrabold text-slate-900 mt-1">' + formatFullWon(resA.amount) + '</div><div class="text-xs text-slate-400 mt-1">' + formatNumber(resA.qty) + '개</div></div>' +
-              '<div class="bg-white rounded-2xl border border-blue-200 p-5 shadow-sm"><div class="text-xs text-blue-600 font-bold">비교 기간 B 확정금액</div><div class="text-xl font-extrabold text-blue-900 mt-1">' + formatFullWon(resB.amount) + '</div><div class="text-xs text-blue-500 mt-1">' + formatNumber(resB.qty) + '개</div></div>' +
+              '<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><div class="text-xs text-slate-500">기준 기간 A 합계</div><div class="text-xl font-extrabold text-slate-900 mt-1">' + formatFullWon(resA.amount) + '</div><div class="text-xs text-slate-400 mt-1">' + formatNumber(resA.qty) + '개</div></div>' +
+              '<div class="bg-white rounded-2xl border border-blue-200 p-5 shadow-sm"><div class="text-xs text-blue-600 font-bold">비교 기간 B 합계</div><div class="text-xl font-extrabold text-blue-900 mt-1">' + formatFullWon(resB.amount) + '</div><div class="text-xs text-blue-500 mt-1">' + formatNumber(resB.qty) + '개</div></div>' +
               '<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm"><div class="text-xs text-slate-500">기간 대비 증감액</div><div class="text-xl font-extrabold mt-1 ' + (diffAmt >= 0 ? 'text-emerald-600' : 'text-rose-600') + '">' + (diffAmt >= 0 ? '+' : '') + formatFullWon(diffAmt) + '</div></div>' +
             '</div>' +
           '</div>';
 
+        bindSalesSourceFilter();
         ['cmpAStart', 'cmpAEnd', 'cmpBStart', 'cmpBEnd'].forEach(function (id) {
           document.getElementById(id).onchange = function () {
             state.comparePeriodAStart = document.getElementById('cmpAStart').value;
@@ -3205,7 +3985,8 @@
               return (
                 String(p.poNumber || '').toLowerCase().indexOf(q) !== -1 ||
                 String(p.center || '').toLowerCase().indexOf(q) !== -1 ||
-                String(p.productName || '').toLowerCase().indexOf(q) !== -1
+                String(p.productName || '').toLowerCase().indexOf(q) !== -1 ||
+                String(p.optionName || '').toLowerCase().indexOf(q) !== -1
               );
             });
 
@@ -3215,12 +3996,13 @@
             ? '<tr><td colspan="6" class="px-5 py-10 text-center text-xs text-slate-400">발주 내역이 없습니다.</td></tr>'
             : filtered
                 .map(function (p) {
+                  var fullProd = p.optionName && String(p.productName).indexOf(p.optionName) === -1 ? p.productName + ' (' + p.optionName + ')' : p.productName;
                   return (
                     '<tr class="hover:bg-slate-50">' +
                       '<td class="px-4 py-2.5 text-xs font-mono text-slate-600">' + escapeHtml(p.poNumber) + '</td>' +
                       '<td class="px-4 py-2.5 text-xs text-slate-700">' + escapeHtml(p.expectedDate) + '</td>' +
                       '<td class="px-4 py-2.5 text-xs font-bold text-slate-800">' + escapeHtml(p.center) + '</td>' +
-                      '<td class="px-4 py-2.5 text-xs text-slate-900">' + escapeHtml(p.productName) + '</td>' +
+                      '<td class="px-4 py-2.5 text-xs text-slate-900">' + escapeHtml(fullProd) + '</td>' +
                       '<td class="px-4 py-2.5 text-xs text-right font-semibold">' + formatNumber(p.qty) + '개</td>' +
                       '<td class="px-4 py-2.5 text-xs text-right font-extrabold text-indigo-700">' + formatFullWon(p.amount) + '</td>' +
                     '</tr>'
@@ -3415,11 +4197,12 @@
       }
 
       /* =====================================================================
-         14. MODALS & GLOBAL EVENT BINDINGS
+         15. MODALS & GLOBAL EVENT BINDINGS
       ===================================================================== */
       function openAdminLoginModal() {
         var modal = document.getElementById('adminLoginModal');
         var inp = document.getElementById('adminPasswordInput');
+        if (!modal || !inp) return;
         inp.value = '';
         modal.classList.remove('hidden');
         modal.classList.add('flex');
@@ -3565,7 +4348,7 @@
         document.getElementById('authToggleBtn').onclick = function () {
           if (state.isAdmin) {
             state.isAdmin = false;
-            sessionStorage.setItem(SESSION_AUTH_KEY, '0');
+            safeSessionSet(SESSION_AUTH_KEY, '0');
             updateHeaderAndSidebar();
             renderCurrentView();
             showToast('로그아웃되어 읽기 전용 모드로 전환되었습니다.', 'info');
@@ -3578,7 +4361,7 @@
           var pw = document.getElementById('adminPasswordInput').value;
           if (pw === state.adminPassword) {
             state.isAdmin = true;
-            sessionStorage.setItem(SESSION_AUTH_KEY, '1');
+            safeSessionSet(SESSION_AUTH_KEY, '1');
             document.getElementById('adminLoginModal').classList.add('hidden');
             document.getElementById('adminLoginModal').classList.remove('flex');
             updateHeaderAndSidebar();
@@ -3687,23 +4470,6 @@
             }
           };
         }
-
-        // Expose cloud state hook for optional Firestore module bridge
-        window.__applyCloudState = function (remoteData) {
-          if (!remoteData || typeof remoteData !== 'object') return;
-          if (remoteData.poRecords) state.poRecords = remoteData.poRecords;
-          if (remoteData.salesRecords) state.salesRecords = remoteData.salesRecords;
-          if (remoteData.adRecords) state.adRecords = remoteData.adRecords;
-          if (remoteData.promotions) state.promotions = remoteData.promotions;
-          if (remoteData.rebates) state.rebates = remoteData.rebates;
-          if (remoteData.brandAliases) state.brandAliases = remoteData.brandAliases;
-          if (remoteData.deletedBrandAliases) state.deletedBrandAliases = remoteData.deletedBrandAliases;
-          if (remoteData.centerAddressMap) state.centerAddressMap = remoteData.centerAddressMap;
-          purgeDeletedAliasesFromState('pupping');
-          purgeDeletedAliasesFromState('alzip');
-          updateHeaderAndSidebar();
-          renderCurrentView();
-        };
       }
 
       function initApp() {
@@ -3719,60 +4485,6 @@
         initApp();
       }
     })();
-  </script>
-
-  <!-- Isolated Firebase Firestore Real-Time Sync Bridge (Safe Fallback when Offline/Preview) -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
-    try {
-      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
-        const firebaseConfig = JSON.parse(__firebase_config);
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'pupping-ops';
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
-
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          await signInWithCustomToken(auth, __initial_auth_token);
-        } else {
-          await signInAnonymously(auth);
-        }
-
-        const user = auth.currentUser;
-        if (user) {
-          const stateDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'dashboard_state', 'master');
-          let isApplyingRemote = false;
-
-          onSnapshot(
-            stateDocRef,
-            (snap) => {
-              if (snap.exists() && typeof window.__applyCloudState === 'function') {
-                isApplyingRemote = true;
-                window.__applyCloudState(snap.data());
-                isApplyingRemote = false;
-              }
-            },
-            (err) => {
-              console.warn('Firestore snapshot warning:', err);
-            }
-          );
-
-          window.__pushCloudState = async function (payload) {
-            if (isApplyingRemote || !auth.currentUser) return;
-            try {
-              await setDoc(stateDocRef, payload, { merge: true });
-            } catch (e) {
-              console.warn('Firestore save warning:', e);
-            }
-          };
-        }
-      }
-    } catch (e) {
-      // Sandbox or offline environment fallback: local storage remains active
-    }
   </script>
 </body>
 </html>
