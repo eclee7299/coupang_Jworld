@@ -24,7 +24,6 @@
     .tabular-nums {
       font-variant-numeric: tabular-nums;
     }
-    /* Custom scrollbar */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -56,7 +55,6 @@
 
   <!-- Global Sticky Header (h-14) -->
   <header class="sticky top-0 z-30 h-14 bg-white border-b border-slate-200 px-3 sm:px-5 flex items-center justify-between gap-2">
-    <!-- Left: Mobile Menu Button + Brand Pill Toggle + Sub-badge -->
     <div class="flex items-center gap-2.5 min-w-0">
       <button id="mobileMenuBtn" type="button" class="lg:hidden p-2 rounded-lg text-slate-600 hover:bg-slate-100" aria-label="메뉴 열기">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -79,7 +77,7 @@
       </span>
     </div>
 
-    <!-- Right: Save Status + Action Buttons + Role Badge -->
+    <!-- Right Controls -->
     <div class="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
       <span id="saveStatusBadge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/70">
         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
@@ -119,8 +117,6 @@
 
   <!-- Main Shell -->
   <div class="flex flex-1 min-h-[calc(100vh-3.5rem)] relative">
-
-    <!-- Mobile Backdrop -->
     <div id="sidebarBackdrop" class="fixed inset-0 bg-slate-900/40 z-30 hidden lg:hidden"></div>
 
     <!-- Left Fixed Sidebar (w-60) -->
@@ -225,7 +221,6 @@
 
     <!-- Main Workspace -->
     <main id="mainWorkspace" class="flex-1 min-w-0 p-4 sm:p-6 max-w-[1600px] mx-auto w-full">
-      <!-- Dynamic View Container -->
       <div id="viewContainer"></div>
     </main>
   </div>
@@ -271,7 +266,6 @@
         <button type="button" data-close-modal="adminSettingsModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700">✕</button>
       </div>
       <div class="p-6 overflow-y-auto space-y-6">
-        <!-- Apps Script Mail Config -->
         <div class="space-y-3">
           <div class="flex items-center justify-between">
             <label class="text-xs font-extrabold text-slate-800">Google Apps Script 무인 메일 웹 앱 URL</label>
@@ -289,7 +283,7 @@
             </div>
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">사내 이름 → 이메일 주소록 (JSON 또는 이름:이메일 줄바꿈)</label>
+            <label class="block text-xs font-bold text-slate-700 mb-1">사내 이름 → 이메일 주소록 (JSON)</label>
             <textarea id="settingStaffDirectory" rows="3" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-mono"></textarea>
           </div>
           <div class="flex justify-end">
@@ -297,11 +291,10 @@
           </div>
         </div>
 
-        <!-- Center Address Sheet Management -->
         <div class="border-t border-slate-200 pt-5 space-y-3">
           <div class="flex items-center justify-between">
             <div>
-              <h4 class="text-xs font-extrabold text-slate-800">쿠팡 물류센터 [주소] 시트 매핑 ({centerCount}개 등록됨)</h4>
+              <h4 class="text-xs font-extrabold text-slate-800">쿠팡 물류센터 [주소] 시트 매핑</h4>
               <p class="text-[11px] text-slate-500">발주양식 [주소] 시트 A열(센터명) · B열(전화번호) · C열(주소)</p>
             </div>
             <button type="button" id="settingsUploadAddressBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700">[주소] 시트 엑셀 불러오기</button>
@@ -356,42 +349,58 @@
 
   <!-- GitHub One-Click Deploy Modal -->
   <div id="githubDeployModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
-    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-lg w-full p-6 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base font-extrabold text-slate-900">GitHub Pages 원클릭 배포</h3>
-        <button type="button" data-close-modal="githubDeployModal" class="p-1 rounded-lg text-slate-400 hover:text-slate-700">✕</button>
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-2xl w-full max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-extrabold text-slate-900">GitHub Pages 원클릭 배포</h3>
+          <p class="text-xs text-slate-500 mt-0.5">새 HTML 코드를 붙여넣거나 파일을 선택해 즉시 커밋·덮어쓰기 배포합니다.</p>
+        </div>
+        <button type="button" data-close-modal="githubDeployModal" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700">✕</button>
       </div>
-      <p class="text-xs text-slate-500">현재 대시보드 코드와 저장된 상품 약칭·삭제 제외 목록·센터 주소록 스냅샷을 함께 포함하여 GitHub 저장소에 커밋합니다.</p>
-      <div class="grid grid-cols-2 gap-3">
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">GitHub Owner</label>
-          <input type="text" id="ghOwnerInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" value="eclee7299" />
+      <div class="p-6 overflow-y-auto space-y-4">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">GitHub Owner</label>
+            <input type="text" id="ghOwnerInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" value="eclee7299" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Repository</label>
+            <input type="text" id="ghRepoInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" value="coupang_Jworld" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">파일 경로</label>
+            <input type="text" id="ghPathInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" value="index.html" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">브랜치</label>
+            <input type="text" id="ghBranchInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" value="main" />
+          </div>
         </div>
         <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">Repository</label>
-          <input type="text" id="ghRepoInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" value="coupang_Jworld" />
+          <label class="block text-xs font-bold text-slate-700 mb-1">GitHub Personal Access Token (repo 권한)</label>
+          <input type="password" id="ghTokenInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" placeholder="ghp_..." />
         </div>
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">파일 경로</label>
-          <input type="text" id="ghPathInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" value="index.html" />
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="text-xs font-bold text-slate-700">배포할 HTML 코드 붙여넣기</label>
+            <div class="flex items-center gap-2">
+              <input type="file" id="ghHtmlFileInput" class="hidden" accept=".html,.htm" />
+              <button type="button" id="ghLoadCurrentCodeBtn" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50">현재 코드 불러오기</button>
+              <button type="button" id="ghSelectHtmlFileBtn" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-blue-50 text-blue-700 border border-blue-200 hover:bg-blue-100">HTML 파일 선택 (.html)</button>
+            </div>
+          </div>
+          <textarea id="ghHtmlContentInput" rows="7" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="복사한 전체 HTML 코드를 여기에 붙여넣으세요. (비워두면 현재 실행 중인 대시보드 코드가 그대로 배포됩니다)"></textarea>
+          <p class="text-[11px] text-slate-500">※ 새 HTML 코드를 붙여넣어 배포해도 현재 저장된 <strong>상품 약칭·삭제 제외 목록·물류센터 주소록·메일 설정</strong>은 자동으로 병합되어 유지됩니다.</p>
         </div>
-        <div>
-          <label class="block text-xs font-bold text-slate-700 mb-1">브랜치</label>
-          <input type="text" id="ghBranchInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" value="main" />
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" data-close-modal="githubDeployModal" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">취소</button>
+          <button type="button" id="executeGithubDeployBtn" class="px-5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800">저장 및 즉시 배포</button>
         </div>
-      </div>
-      <div>
-        <label class="block text-xs font-bold text-slate-700 mb-1">GitHub Personal Access Token (repo 권한)</label>
-        <input type="password" id="ghTokenInput" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs" placeholder="ghp_..." />
-      </div>
-      <div class="flex justify-end gap-2 pt-2">
-        <button type="button" data-close-modal="githubDeployModal" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">취소</button>
-        <button type="button" id="executeGithubDeployBtn" class="px-5 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800">저장 및 즉시 배포</button>
       </div>
     </div>
   </div>
 
-  <!-- Confirm Action Modal (Replaces window.confirm) -->
+  <!-- Confirm Action Modal -->
   <div id="confirmActionModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
     <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 space-y-4">
       <h3 id="confirmModalTitle" class="text-base font-extrabold text-slate-900">작업 확인</h3>
@@ -462,7 +471,6 @@
           return y + '-' + m + '-' + d;
         }
         if (typeof val === 'number' && val > 20000 && val < 90000) {
-          // Excel serial date
           var utcDays = Math.floor(val - 25569);
           var utcValue = utcDays * 86400;
           var dateInfo = new Date(utcValue * 1000);
@@ -494,11 +502,11 @@
         var parts = ymd.split('-');
         var dt = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
         dt.setDate(dt.getDate() - 2);
-        var day = dt.getDay(); // 0 = Sun, 6 = Sat
+        var day = dt.getDay();
         if (day === 0) {
-          dt.setDate(dt.getDate() - 2); // Friday
+          dt.setDate(dt.getDate() - 2);
         } else if (day === 6) {
-          dt.setDate(dt.getDate() - 1); // Friday
+          dt.setDate(dt.getDate() - 1);
         }
         return (
           dt.getFullYear() +
@@ -572,7 +580,7 @@
       }
 
       /* =====================================================================
-         3. APPLICATION STATE & PERSISTENCE (3-Layer Zero-Reset Storage)
+         3. APPLICATION STATE & 3-LAYER PERSISTENCE
       ===================================================================== */
       function getEmbeddedSnapshot() {
         try {
@@ -590,11 +598,11 @@
       })();
 
       var state = {
-        activeBrand: 'pupping', // 'pupping' | 'alzip'
+        activeBrand: 'pupping',
         activeNav: 'calendar',
         selectedMonth: defaultMonth,
-        calendarMode: 'daily', // 'daily' | 'cumulative'
-        adScope: 'all', // 'all' | 'sales_only' | 'new_cust_only'
+        calendarMode: 'daily',
+        adScope: 'all',
         salesProductDateFilter: 'ALL',
         aliasSearchQuery: '',
         poSearchQuery: '',
@@ -768,11 +776,8 @@
               }
             }
           }
-        } catch (e) {
-          // Ignore storage read error
-        }
+        } catch (e) {}
 
-        // Dedicated Alias & Config Backup Key (survives partial resets)
         try {
           var backupRaw = localStorage.getItem(ALIAS_BACKUP_KEY);
           if (backupRaw) {
@@ -801,15 +806,11 @@
               }
             }
           }
-        } catch (e2) {
-          // Ignore backup read error
-        }
+        } catch (e2) {}
 
-        // Enforce deleted exclusions immediately on load
         purgeDeletedAliasesFromState('pupping');
         purgeDeletedAliasesFromState('alzip');
 
-        // Check URL ?view=1 read-only mode
         var params = new URLSearchParams(window.location.search);
         if (params.get('view') === '1') {
           state.isAdmin = sessionStorage.getItem(SESSION_AUTH_KEY) === '1';
@@ -849,9 +850,11 @@
             githubConfig: state.githubConfig
           };
           localStorage.setItem(ALIAS_BACKUP_KEY, JSON.stringify(aliasBackup));
-        } catch (e) {
-          // Storage quota fallback
-        }
+
+          if (typeof window.__pushCloudState === 'function') {
+            window.__pushCloudState(serializable);
+          }
+        } catch (e) {}
       }
 
       /* =====================================================================
@@ -887,7 +890,6 @@
         for (var i = 0; i < pos.length; i++) {
           var rawName = String(pos[i].productName || '').trim();
           if (!rawName) continue;
-          // STRICT RULE: Never re-add if user deleted it with ✕
           if (isProductDeleted(b, rawName)) {
             if (Object.prototype.hasOwnProperty.call(map, rawName)) {
               delete map[rawName];
@@ -895,7 +897,6 @@
             }
             continue;
           }
-          // Check if exact key or normalized key already exists
           var normRaw = normalizeProductKey(rawName);
           var exists = false;
           var existingKeys = Object.keys(map);
@@ -931,7 +932,6 @@
         return raw;
       }
 
-      // Merge identical (center + expectedDate + resolvedProductName) rows into 1 row with total quantity
       function mergeAndResolveShipmentRows(brand) {
         var rows = state.shipmentRows[brand] || [];
         var mergedMap = {};
@@ -987,13 +987,11 @@
         var val = String(newAliasValue || '').trim();
         if (!raw) return;
 
-        // Remove from deleted list if user explicitly saves it
         state.deletedBrandAliases[brand] = (state.deletedBrandAliases[brand] || []).filter(function (item) {
           return item !== raw && normalizeProductKey(item) !== normalizeProductKey(raw);
         });
 
         var map = state.brandAliases[brand] || {};
-        // Update matching keys (exact or normalized)
         var normRaw = normalizeProductKey(raw);
         var keys = Object.keys(map);
         var updated = false;
@@ -1008,7 +1006,6 @@
         }
         state.brandAliases[brand] = map;
 
-        // Immediately reflect on Shipment sheet
         mergeAndResolveShipmentRows(brand);
         saveState();
         updateHeaderAndSidebar();
@@ -1059,7 +1056,7 @@
       }
 
       /* =====================================================================
-         5. EXCEL / ZIP PARSING ENGINE (Premise Rules 1 & 2 Enforced)
+         5. EXCEL / ZIP PARSING ENGINE (2-Tier Merged Header & Inbound Amount)
       ===================================================================== */
       function cleanNumber(val) {
         if (typeof val === 'number') return isNaN(val) ? 0 : val;
@@ -1067,6 +1064,15 @@
         var s = String(val).replace(/[,원개명건%\s]/g, '');
         var n = parseFloat(s);
         return isNaN(n) ? 0 : n;
+      }
+
+      function isSubHeaderRow(row) {
+        if (!row || !row.length) return false;
+        var joined = row.join('|').replace(/\s+/g, '');
+        return (
+          joined.indexOf('발주번호') === -1 &&
+          (joined.indexOf('매입가') !== -1 || joined.indexOf('공급가') !== -1 || joined.indexOf('부가세') !== -1)
+        );
       }
 
       function parseAddressSheet(workbook) {
@@ -1112,19 +1118,41 @@
           var grid = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
           if (!grid || grid.length === 0) continue;
 
-          // Detect Format A: 발주서리스트 (header row containing 발주번호 & 상품명/SKU)
+          // Detect Format A: 발주서리스트
           var headerRowIdx = -1;
           for (var r = 0; r < Math.min(grid.length, 15); r++) {
-            var rowText = grid[r].join('|');
-            if (rowText.indexOf('발주번호') !== -1 && (rowText.indexOf('상품명') !== -1 || rowText.indexOf('SKU') !== -1)) {
+            var rowText = grid[r].join('|').replace(/\s+/g, '');
+            if (rowText.indexOf('발주번호') !== -1 && (rowText.indexOf('상품명') !== -1 || rowText.indexOf('SKU') !== -1 || rowText.indexOf('상품코드') !== -1)) {
               headerRowIdx = r;
               break;
             }
           }
 
           if (headerRowIdx !== -1) {
-            var topHeader = headerRowIdx > 0 ? grid[headerRowIdx - 1] : [];
-            var subHeader = grid[headerRowIdx];
+            // Support BOTH 2-tier merged header layouts:
+            // Layout 1 (Coupang standard): Row[r] has 발주번호/상품명/발주금액/입고금액, Row[r+1] has sub-headers (매입가/공급가/부가세)
+            // Layout 2: Row[r-1] has group headers (발주금액/입고금액), Row[r] has 발주번호/상품명/매입가/공급가/부가세
+            var hasNextSubRow = headerRowIdx + 1 < grid.length && isSubHeaderRow(grid[headerRowIdx + 1]);
+            var groupRow = hasNextSubRow ? grid[headerRowIdx] : headerRowIdx > 0 ? grid[headerRowIdx - 1] : [];
+            var subRow = hasNextSubRow ? grid[headerRowIdx + 1] : grid[headerRowIdx];
+            var baseRow = grid[headerRowIdx];
+            var dataStartIdx = hasNextSubRow ? headerRowIdx + 2 : headerRowIdx + 1;
+
+            var maxCols = Math.max(groupRow.length, subRow.length, baseRow.length);
+            var propagatedGroups = [];
+            var lastGrp = '';
+            for (var gc = 0; gc < maxCols; gc++) {
+              var gCell = String(groupRow[gc] || '').replace(/\s+/g, '');
+              var sCell = String(subRow[gc] || '').replace(/\s+/g, '');
+              // Propagate horizontal merged group header (e.g. 발주금액 -> 매입가, 공급가, 부가세)
+              if (gCell && gCell !== sCell) {
+                lastGrp = gCell;
+              } else if (gCell && gCell === sCell && gCell !== '매입가' && gCell !== '공급가' && gCell !== '부가세') {
+                lastGrp = '';
+              }
+              propagatedGroups[gc] = lastGrp;
+            }
+
             var colPo = -1,
               colCenter = -1,
               colExpectedDate = -1,
@@ -1134,15 +1162,18 @@
               colOrderQty = -1,
               colAvailQty = -1,
               colOrderPrice = -1,
-              colSupplyPrice = -1,
+              colOrderSupply = -1,
+              colOrderVat = -1,
+              colGenericPrice = -1,
+              colGenericSupply = -1,
               colStatus = -1;
 
-            // Track merged top header group (e.g., 발주금액 vs 입고금액)
-            var currentGroup = '';
-            for (var c = 0; c < subHeader.length; c++) {
-              var topVal = String(topHeader[c] || '').trim();
-              if (topVal) currentGroup = topVal;
-              var h = String(subHeader[c] || '').replace(/\s+/g, '');
+            for (var c = 0; c < maxCols; c++) {
+              var grp = propagatedGroups[c] || '';
+              var hSub = String(subRow[c] || '').replace(/\s+/g, '');
+              var hBase = String(baseRow[c] || '').replace(/\s+/g, '');
+              var h = hSub || hBase;
+              if (!h) continue;
 
               if (h === '발주번호' && colPo === -1) colPo = c;
               if ((h === '물류센터' || h === '입고센터') && colCenter === -1) colCenter = c;
@@ -1156,15 +1187,22 @@
 
               // Strictly pick 발주금액 > 매입가 (ignore 입고금액 > 매입가 which is 0)
               if (h === '매입가' || h === '발주금액') {
-                if (currentGroup.indexOf('발주') !== -1 || h === '발주금액') {
+                if (grp.indexOf('발주') !== -1 || h === '발주금액') {
                   colOrderPrice = c;
-                } else if (colOrderPrice === -1 && currentGroup.indexOf('입고') === -1) {
-                  colOrderPrice = c;
+                } else if (grp.indexOf('입고') === -1 && colGenericPrice === -1) {
+                  colGenericPrice = c;
                 }
               }
               if (h === '공급가' || h === '공급가액') {
-                if (currentGroup.indexOf('발주') !== -1 || colSupplyPrice === -1) {
-                  colSupplyPrice = c;
+                if (grp.indexOf('발주') !== -1) {
+                  colOrderSupply = c;
+                } else if (grp.indexOf('입고') === -1 && colGenericSupply === -1) {
+                  colGenericSupply = c;
+                }
+              }
+              if (h === '부가세' || h === '세액') {
+                if (grp.indexOf('발주') !== -1) {
+                  colOrderVat = c;
                 }
               }
             }
@@ -1174,7 +1212,7 @@
               lastCenter = '',
               lastExpDate = '';
 
-            for (var r2 = headerRowIdx + 1; r2 < grid.length; r2++) {
+            for (var r2 = dataStartIdx; r2 < grid.length; r2++) {
               var row = grid[r2];
               var rowJoined = row.join('').replace(/\s+/g, '');
               if (!rowJoined) continue;
@@ -1209,8 +1247,14 @@
               if (colOrderPrice !== -1) {
                 amount = cleanNumber(row[colOrderPrice]);
               }
-              if (amount <= 0 && colSupplyPrice !== -1) {
-                amount = cleanNumber(row[colSupplyPrice]);
+              if (amount <= 0 && colOrderSupply !== -1) {
+                amount = cleanNumber(row[colOrderSupply]) + (colOrderVat !== -1 ? cleanNumber(row[colOrderVat]) : 0);
+              }
+              if (amount <= 0 && colGenericSupply !== -1) {
+                amount = cleanNumber(row[colGenericSupply]);
+              }
+              if (amount <= 0 && colGenericPrice !== -1) {
+                amount = cleanNumber(row[colGenericPrice]);
               }
 
               var skuVal = colSku !== -1 ? String(row[colSku] || '').trim() : productName;
@@ -1244,7 +1288,7 @@
                   if (mPo) {
                     poNum = mPo[1];
                   } else {
-                    for (var dc = 1; dc <= 4; dc++) {
+                    for (var dc = 1; dc <= 5; dc++) {
                       var rightCell = String(grid[r3][c3 + dc] || '').trim();
                       if (/^\d{6,}$/.test(rightCell)) {
                         poNum = rightCell;
@@ -1254,7 +1298,7 @@
                   }
                 }
                 if (!centerName && (cell.indexOf('물류센터') !== -1 || cell.indexOf('입고센터') !== -1)) {
-                  for (var dc2 = 1; dc2 <= 5; dc2++) {
+                  for (var dc2 = 1; dc2 <= 6; dc2++) {
                     var rc2 = String(grid[r3][c3 + dc2] || '').trim();
                     if (rc2 && rc2 !== ':') {
                       centerName = rc2;
@@ -1262,7 +1306,7 @@
                     }
                   }
                   if (!centerName && r3 + 1 < grid.length) {
-                    for (var dc3 = -1; dc3 <= 2; dc3++) {
+                    for (var dc3 = -2; dc3 <= 2; dc3++) {
                       var bc = String((grid[r3 + 1] && grid[r3 + 1][c3 + dc3]) || '').trim();
                       if (bc && bc.indexOf('센터') === -1) {
                         centerName = bc;
@@ -1272,7 +1316,7 @@
                   }
                 }
                 if (!expectedDate && cell.indexOf('입고예정일') !== -1) {
-                  for (var dc4 = 1; dc4 <= 5; dc4++) {
+                  for (var dc4 = 1; dc4 <= 6; dc4++) {
                     var rc4 = parseDateYMD(grid[r3][c3 + dc4]);
                     if (rc4) {
                       expectedDate = rc4;
@@ -1292,7 +1336,6 @@
               }
             }
 
-            // Find item table header in individual PO
             var itemHdrRow = -1;
             for (var r4 = 0; r4 < grid.length; r4++) {
               var t4 = grid[r4].join('|');
@@ -1358,7 +1401,6 @@
         return extracted;
       }
 
-      // Deduplicated merge into state.poRecords[brand]
       function upsertPoRecords(records) {
         var addedCount = 0;
         var updatedCount = 0;
@@ -1401,14 +1443,12 @@
           }
         }
 
-        // Sync aliases per brand (respecting deletedBrandAliases!)
         syncAliasesFromPoRecords('pupping');
         syncAliasesFromPoRecords('alzip');
 
         return { added: addedCount, updated: updatedCount };
       }
 
-      // Parse Sales / Ads report sheets if uploaded via Data Upload
       function parseSalesOrAdWorkbook(workbook) {
         var salesAdded = 0;
         var adsAdded = 0;
@@ -1422,7 +1462,7 @@
           var hdrIdx = -1;
           for (var r = 0; r < Math.min(grid.length, 10); r++) {
             var txt = grid[r].join('|');
-            if (txt.indexOf('발주번호') !== -1) break; // Handled by PO parser
+            if (txt.indexOf('발주번호') !== -1) break;
             if ((txt.indexOf('날짜') !== -1 || txt.indexOf('일자') !== -1) && (txt.indexOf('매출') !== -1 || txt.indexOf('광고비') !== -1)) {
               hdrIdx = r;
               break;
@@ -1487,7 +1527,6 @@
         return { salesAdded: salesAdded, adsAdded: adsAdded };
       }
 
-      // Extract Excel files recursively from nested ZIP buffers
       async function collectWorkbooksFromFiles(fileList) {
         var results = [];
         for (var i = 0; i < fileList.length; i++) {
@@ -1521,7 +1560,6 @@
         return results;
       }
 
-      // Main Upload Handler: mode === 'sales' (NEVER touches Shipment) vs mode === 'shipment' (Updates Shipment + Merges into Sales/PO)
       async function handleUploadedFiles(fileList, mode) {
         if (!state.isAdmin) {
           showToast('관리자 로그인 후 업로드할 수 있습니다.', 'error');
@@ -1559,7 +1597,6 @@
           if (allPoExtracted.length > 0) {
             upsertPoRecords(allPoExtracted);
 
-            // Auto-switch selectedMonth to latest imported PO month if current month has 0 records
             var latestDate = '';
             for (var k = 0; k < allPoExtracted.length; k++) {
               if (allPoExtracted[k].expectedDate > latestDate) {
@@ -1871,17 +1908,33 @@
       }
 
       /* =====================================================================
-         7. GITHUB PAGES ONE-CLICK DEPLOYMENT (With Embedded State Snapshot)
+         7. GITHUB PAGES ONE-CLICK DEPLOYMENT
       ===================================================================== */
+      function buildSnapshotJson(owner, repo, path, branch) {
+        return JSON.stringify({
+          brandAliases: state.brandAliases,
+          deletedBrandAliases: state.deletedBrandAliases,
+          centerAddressMap: state.centerAddressMap,
+          mailConfig: state.mailConfig,
+          githubConfig: { owner: owner, repo: repo, path: path, branch: branch }
+        });
+      }
+
       async function executeGithubDeploy() {
         var owner = document.getElementById('ghOwnerInput').value.trim();
         var repo = document.getElementById('ghRepoInput').value.trim();
         var path = document.getElementById('ghPathInput').value.trim() || 'index.html';
         var branch = document.getElementById('ghBranchInput').value.trim() || 'main';
         var token = document.getElementById('ghTokenInput').value.trim();
+        var pastedHtml = (document.getElementById('ghHtmlContentInput').value || '').trim();
 
         if (!owner || !repo || !token) {
           showToast('GitHub Owner, Repository, Personal Access Token을 모두 입력해 주세요.', 'error');
+          return;
+        }
+
+        if (pastedHtml && pastedHtml.indexOf('<html') === -1 && pastedHtml.indexOf('<!DOCTYPE') === -1 && pastedHtml.indexOf('<body') === -1) {
+          showToast('붙여넣은 코드가 완전한 HTML 문서가 아닙니다. 전체 HTML 코드를 복사해 붙여넣어 주세요.', 'error');
           return;
         }
 
@@ -1889,19 +1942,30 @@
         saveState();
 
         try {
-          // Update embedded snapshot in DOM before serializing full HTML
+          var snapshotJson = buildSnapshotJson(owner, repo, path, branch);
           var snapEl = document.getElementById('embeddedPersistedSnapshot');
           if (snapEl) {
-            snapEl.textContent = JSON.stringify({
-              brandAliases: state.brandAliases,
-              deletedBrandAliases: state.deletedBrandAliases,
-              centerAddressMap: state.centerAddressMap,
-              mailConfig: state.mailConfig,
-              githubConfig: { owner: owner, repo: repo, path: path, branch: branch }
-            });
+            snapEl.textContent = snapshotJson;
           }
 
-          var fullHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+          var fullHtml = '';
+          if (pastedHtml) {
+            var snapTag = '<script type="application/json" id="embeddedPersistedSnapshot">' + snapshotJson + '<\/script>';
+            if (/<script[^>]*id=["']embeddedPersistedSnapshot["'][^>]*>[\s\S]*?<\/script>/i.test(pastedHtml)) {
+              fullHtml = pastedHtml.replace(/<script[^>]*id=["']embeddedPersistedSnapshot["'][^>]*>[\s\S]*?<\/script>/i, function () {
+                return snapTag;
+              });
+            } else if (/<body[^>]*>/i.test(pastedHtml)) {
+              fullHtml = pastedHtml.replace(/(<body[^>]*>)/i, function (m) {
+                return m + '\n  ' + snapTag;
+              });
+            } else {
+              fullHtml = pastedHtml;
+            }
+          } else {
+            fullHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+          }
+
           var apiUrl = 'https://api.github.com/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(repo) + '/contents/' + path;
 
           var sha = null;
@@ -1916,7 +1980,6 @@
             sha = existingData.sha;
           }
 
-          // UTF-8 safe base64 encoding
           var utf8Bytes = new TextEncoder().encode(fullHtml);
           var binary = '';
           for (var i = 0; i < utf8Bytes.length; i++) {
@@ -1996,7 +2059,6 @@
           authBtn.textContent = '관리자 로그인';
         }
 
-        // Toggle admin-only buttons
         var adminBtns = document.querySelectorAll('.admin-only-btn');
         for (var i = 0; i < adminBtns.length; i++) {
           if (state.isAdmin) {
@@ -2006,7 +2068,6 @@
           }
         }
 
-        // Shipment pending count badge for active brand
         var shipCount = (state.shipmentRows[state.activeBrand] || []).length;
         var badgeEl = document.getElementById('shipmentBadge');
         if (badgeEl) {
@@ -2016,7 +2077,6 @@
             (isPupping ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700');
         }
 
-        // Active nav highlighting
         var navItems = document.querySelectorAll('.nav-item');
         for (var n = 0; n < navItems.length; n++) {
           var target = navItems[n].getAttribute('data-nav');
@@ -2033,7 +2093,7 @@
       }
 
       /* =====================================================================
-         9. VIEW RENDERERS (All Views Fully Implemented & Interactive)
+         9. VIEW RENDERERS
       ===================================================================== */
       function getMonthOptions() {
         var set = {};
@@ -2126,7 +2186,6 @@
           })
           .join('');
 
-        // Build calendar grid cells
         var firstDay = new Date(year, month - 1, 1).getDay();
         var daysInMonth = new Date(year, month, 0).getDate();
         var cellsHtml = '';
@@ -2194,7 +2253,6 @@
 
         container.innerHTML =
           '<div class="space-y-5">' +
-            '<!-- Title & Filters -->' +
             '<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">' +
               '<div>' +
                 '<h1 class="text-xl font-extrabold text-slate-900">월간 캘린더</h1>' +
@@ -2212,7 +2270,6 @@
               '</div>' +
             '</div>' +
 
-            '<!-- Status & Action Bar -->' +
             '<div class="bg-white rounded-2xl border border-slate-200/90 p-3.5 flex flex-wrap items-center justify-between gap-3 shadow-sm">' +
               '<div class="flex flex-wrap items-center gap-2.5">' +
                 (state.isAdmin
@@ -2229,7 +2286,6 @@
               '</div>' +
             '</div>' +
 
-            '<!-- Monthly 4 KPI Cards (Full Won Amount) -->' +
             '<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">' +
               '<div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-sm">' +
                 '<div class="text-xs font-semibold text-slate-500">총매출</div>' +
@@ -2253,7 +2309,6 @@
               '</div>' +
             '</div>' +
 
-            '<!-- Calendar Grid -->' +
             '<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
               '<div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">' +
                 '<h2 class="text-sm font-extrabold text-slate-900">' + year + '년 ' + month + '월</h2>' +
@@ -2281,7 +2336,6 @@
             '</div>' +
           '</div>';
 
-        // Attach Calendar Events
         document.getElementById('calendarMonthSelect').onchange = function (e) {
           state.selectedMonth = e.target.value;
           saveState();
@@ -2398,13 +2452,12 @@
       }
 
       /* =====================================================================
-         10. 매출 > 상품별 VIEW (Exact 4 Columns + Inbound-Only Date Filter)
+         10. 매출 > 상품별 VIEW
       ===================================================================== */
       function renderSalesProductView(container) {
         var brand = state.activeBrand;
         var pos = state.poRecords[brand] || [];
 
-        // Collect ONLY dates that actually have inbound amounts > 0
         var dateSet = {};
         for (var i = 0; i < pos.length; i++) {
           if (pos[i].expectedDate && (Number(pos[i].amount) || 0) > 0) {
@@ -2517,7 +2570,7 @@
       }
 
       /* =====================================================================
-         11. SHIPMENT VIEW (쉽먼트 발주 변환 — Cleaned Columns & Top Mail Btn)
+         11. SHIPMENT VIEW
       ===================================================================== */
       function renderShipmentView(container) {
         var brand = state.activeBrand;
@@ -2559,7 +2612,6 @@
 
         container.innerHTML =
           '<div class="space-y-5">' +
-            '<!-- Header & Top-Right Buttons -->' +
             '<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">' +
               '<div>' +
                 '<h1 class="text-xl font-extrabold text-slate-900">쉽먼트 발주 변환 (' + brandLabel + ')</h1>' +
@@ -2572,12 +2624,10 @@
               '</div>' +
             '</div>' +
 
-            '<!-- Upload Separation Banner -->' +
             '<div class="px-4 py-2.5 rounded-xl bg-blue-50/80 border border-blue-200/80 text-xs text-blue-800">' +
               'ℹ️ <strong>업로드 분리 안내:</strong> 상단 <strong>[데이터 업로드]</strong>로 올리는 매출·실적용 발주서는 이곳에 섞이지 않으며, 위 <strong>[쉽먼트 발주서 업로드]</strong>로 올린 파일만 택배 양식으로 변환되고 <strong>매출·입고 데이터에도 자동 합산</strong>됩니다.' +
             '</div>' +
 
-            '<!-- Summary Bar (Cleaned: 품목 행 / 총 제품 수량 / 출고요청일) -->' +
             '<div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center gap-8 shadow-sm">' +
               '<div>' +
                 '<div class="text-[11px] font-semibold text-slate-400">변환 품목 행</div>' +
@@ -2593,7 +2643,6 @@
               '</div>' +
             '</div>' +
 
-            '<!-- Shipment Table (Cleaned Columns: 거래처 / 성명(물류센터) / 전화번호 / 주소 / 품목명 / 삭제) -->' +
             '<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
               '<div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">' +
                 '<h2 class="text-xs font-extrabold text-slate-800">변환된 쉽먼트 택배 발주 내역 (' + rows.length + '건)</h2>' +
@@ -2666,13 +2715,12 @@
       }
 
       /* =====================================================================
-         12. 상품·약칭 관리 VIEW (Zero-Reappearance Deletion + Immediate Sync)
+         12. 상품·약칭 관리 VIEW
       ===================================================================== */
       function renderAliasesView(container) {
         var brand = state.activeBrand;
         var brandLabel = brand === 'pupping' ? '퍼핑' : '알집';
 
-        // Purge any deleted items first, then sync non-deleted items from PO records
         purgeDeletedAliasesFromState(brand);
         syncAliasesFromPoRecords(brand);
 
@@ -2736,14 +2784,12 @@
               '</div>' +
             '</div>' +
 
-            '<!-- Manual Add Bar -->' +
             '<div class="bg-white rounded-2xl border border-slate-200 p-4 grid grid-cols-1 lg:grid-cols-12 gap-3 shadow-sm">' +
               '<input type="text" id="manualRawProductInput" placeholder="쿠팡 원본 상품명 전체" class="lg:col-span-5 px-4 py-2 rounded-full border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />' +
               '<input type="text" id="manualShortAliasInput" placeholder="치환할 짧은 약칭" class="lg:col-span-5 px-4 py-2 rounded-full border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />' +
               '<button type="button" id="addManualAliasBtn" class="lg:col-span-2 px-4 py-2 rounded-full text-xs font-bold bg-blue-600 text-white hover:bg-blue-700 shadow-sm">+ 약칭 저장</button>' +
             '</div>' +
 
-            '<!-- Alias Table -->' +
             '<div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">' +
               '<div class="overflow-x-auto">' +
                 '<table class="w-full text-left border-collapse">' +
@@ -2762,7 +2808,6 @@
             '</div>' +
           '</div>';
 
-        // Search input (preserve cursor position)
         var searchEl = document.getElementById('aliasSearchInput');
         searchEl.oninput = function () {
           var pos = this.selectionStart;
@@ -2775,7 +2820,6 @@
           }
         };
 
-        // Manual Add
         document.getElementById('addManualAliasBtn').onclick = function () {
           var rawVal = document.getElementById('manualRawProductInput').value.trim();
           var shortVal = document.getElementById('manualShortAliasInput').value.trim();
@@ -2787,7 +2831,6 @@
           renderCurrentView();
         };
 
-        // Save All Visible Inputs
         document.getElementById('saveAllAliasesBtn').onclick = function () {
           var inputs = container.querySelectorAll('[data-alias-raw-enc]');
           for (var i = 0; i < inputs.length; i++) {
@@ -2800,7 +2843,6 @@
           showToast('전체 약칭이 저장되었으며 쉽먼트 발주 변환 시트에 반영되었습니다.', 'success');
         };
 
-        // Restore Deleted
         var restoreBtn = document.getElementById('restoreDeletedAliasesBtn');
         if (restoreBtn) {
           restoreBtn.onclick = function () {
@@ -2808,7 +2850,6 @@
           };
         }
 
-        // Row Save Buttons & Enter Key
         var saveBtns = container.querySelectorAll('[data-save-alias-idx]');
         for (var s = 0; s < saveBtns.length; s++) {
           saveBtns[s].onclick = function () {
@@ -2830,7 +2871,6 @@
           };
         }
 
-        // Row Delete (✕) Buttons — Immediate & Permanent Exclusion
         var delBtns = container.querySelectorAll('[data-del-raw-enc]');
         for (var d = 0; d < delBtns.length; d++) {
           delBtns[d].onclick = function () {
@@ -3322,7 +3362,6 @@
           return;
         }
 
-        // Default Ad Analytics Table View
         var adRowsHtml =
           ads.length === 0
             ? '<tr><td colspan="5" class="px-5 py-12 text-center text-xs text-slate-400">업로드된 쿠팡 광고 보고서 데이터가 없습니다. 상단 [데이터 업로드]로 광고 보고서를 업로드해 주세요.</td></tr>'
@@ -3440,6 +3479,7 @@
         document.getElementById('ghPathInput').value = state.githubConfig.path || 'index.html';
         document.getElementById('ghBranchInput').value = state.githubConfig.branch || 'main';
         document.getElementById('ghTokenInput').value = state.githubConfig.token || '';
+        document.getElementById('ghHtmlContentInput').value = '';
 
         var modal = document.getElementById('githubDeployModal');
         modal.classList.remove('hidden');
@@ -3447,7 +3487,6 @@
       }
 
       function bindGlobalEvents() {
-        // Brand Switcher
         document.getElementById('brandBtnAlzip').onclick = function () {
           state.activeBrand = 'alzip';
           saveState();
@@ -3461,20 +3500,17 @@
           renderCurrentView();
         };
 
-        // Sidebar Navigation
         var navBtns = document.querySelectorAll('.nav-item');
         for (var i = 0; i < navBtns.length; i++) {
           navBtns[i].onclick = function () {
             state.activeNav = this.getAttribute('data-nav');
             updateHeaderAndSidebar();
             renderCurrentView();
-            // Close mobile drawer if open
             document.getElementById('leftSidebar').classList.add('-translate-x-full');
             document.getElementById('sidebarBackdrop').classList.add('hidden');
           };
         }
 
-        // Collapsible Sidebar Groups
         var groupToggles = document.querySelectorAll('[data-group-toggle]');
         for (var g = 0; g < groupToggles.length; g++) {
           groupToggles[g].onclick = function () {
@@ -3484,7 +3520,6 @@
           };
         }
 
-        // Mobile Menu Drawer
         document.getElementById('mobileMenuBtn').onclick = function () {
           document.getElementById('leftSidebar').classList.remove('-translate-x-full');
           document.getElementById('sidebarBackdrop').classList.remove('hidden');
@@ -3494,7 +3529,6 @@
           document.getElementById('sidebarBackdrop').classList.add('hidden');
         };
 
-        // Global Data Upload (mode = 'sales' -> NEVER pollutes Shipment)
         document.getElementById('headerUploadBtn').onclick = function () {
           document.getElementById('globalUploadInput').click();
         };
@@ -3503,13 +3537,11 @@
           e.target.value = '';
         };
 
-        // Shipment PO Upload (mode = 'shipment' -> Converts to Shipment AND merges into Sales/PO)
         document.getElementById('shipmentPoUploadInput').onchange = function (e) {
           handleUploadedFiles(e.target.files, 'shipment');
           e.target.value = '';
         };
 
-        // Center Address Sheet Upload
         document.getElementById('centerAddressUploadInput').onchange = async function (e) {
           var files = e.target.files;
           if (!files || files.length === 0) return;
@@ -3528,7 +3560,6 @@
           e.target.value = '';
         };
 
-        // Header Buttons
         document.getElementById('headerGithubBtn').onclick = openGithubDeployModal;
         document.getElementById('headerSettingsBtn').onclick = openAdminSettingsModal;
         document.getElementById('authToggleBtn').onclick = function () {
@@ -3543,7 +3574,6 @@
           }
         };
 
-        // Admin Login Submit
         document.getElementById('confirmAdminLoginBtn').onclick = function () {
           var pw = document.getElementById('adminPasswordInput').value;
           if (pw === state.adminPassword) {
@@ -3562,7 +3592,6 @@
           if (e.key === 'Enter') document.getElementById('confirmAdminLoginBtn').click();
         };
 
-        // Admin Settings Actions
         document.getElementById('saveMailSettingsBtn').onclick = function () {
           state.mailConfig.webAppUrl = document.getElementById('settingMailWebAppUrl').value.trim();
           state.mailConfig.defaultRecipients = document.getElementById('settingDefaultRecipients').value.trim();
@@ -3573,9 +3602,7 @@
             if (parsedDir && typeof parsedDir === 'object') {
               state.mailConfig.staffDirectory = parsedDir;
             }
-          } catch (e) {
-            // Keep existing if invalid JSON
-          }
+          } catch (e) {}
           saveState();
           showToast('메일 및 관리자 환경 설정이 영구 저장되었습니다.', 'success');
         };
@@ -3620,13 +3647,35 @@
           showToast(c + ' 센터 주소가 추가되었습니다.', 'success');
         };
 
-        // Auto Mail Send Button
         document.getElementById('executeSendAutoMailBtn').onclick = executeSendAutoMail;
-
-        // GitHub Deploy Button
+        document.getElementById('ghSelectHtmlFileBtn').onclick = function () {
+          document.getElementById('ghHtmlFileInput').click();
+        };
+        document.getElementById('ghHtmlFileInput').onchange = function (e) {
+          var f = e.target.files && e.target.files[0];
+          if (!f) return;
+          var reader = new FileReader();
+          reader.onload = function (ev) {
+            document.getElementById('ghHtmlContentInput').value = String(ev.target.result || '');
+            showToast(f.name + ' HTML 코드를 불러왔습니다.', 'info');
+          };
+          reader.readAsText(f, 'UTF-8');
+          e.target.value = '';
+        };
+        document.getElementById('ghLoadCurrentCodeBtn').onclick = function () {
+          var owner = document.getElementById('ghOwnerInput').value.trim() || 'eclee7299';
+          var repo = document.getElementById('ghRepoInput').value.trim() || 'coupang_Jworld';
+          var path = document.getElementById('ghPathInput').value.trim() || 'index.html';
+          var branch = document.getElementById('ghBranchInput').value.trim() || 'main';
+          var snapEl = document.getElementById('embeddedPersistedSnapshot');
+          if (snapEl) {
+            snapEl.textContent = buildSnapshotJson(owner, repo, path, branch);
+          }
+          document.getElementById('ghHtmlContentInput').value = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+          showToast('현재 대시보드 HTML 코드를 입력창에 불러왔습니다.', 'info');
+        };
         document.getElementById('executeGithubDeployBtn').onclick = executeGithubDeploy;
 
-        // Close Modal Buttons
         var closeBtns = document.querySelectorAll('[data-close-modal]');
         for (var c = 0; c < closeBtns.length; c++) {
           closeBtns[c].onclick = function () {
@@ -3638,11 +3687,25 @@
             }
           };
         }
+
+        // Expose cloud state hook for optional Firestore module bridge
+        window.__applyCloudState = function (remoteData) {
+          if (!remoteData || typeof remoteData !== 'object') return;
+          if (remoteData.poRecords) state.poRecords = remoteData.poRecords;
+          if (remoteData.salesRecords) state.salesRecords = remoteData.salesRecords;
+          if (remoteData.adRecords) state.adRecords = remoteData.adRecords;
+          if (remoteData.promotions) state.promotions = remoteData.promotions;
+          if (remoteData.rebates) state.rebates = remoteData.rebates;
+          if (remoteData.brandAliases) state.brandAliases = remoteData.brandAliases;
+          if (remoteData.deletedBrandAliases) state.deletedBrandAliases = remoteData.deletedBrandAliases;
+          if (remoteData.centerAddressMap) state.centerAddressMap = remoteData.centerAddressMap;
+          purgeDeletedAliasesFromState('pupping');
+          purgeDeletedAliasesFromState('alzip');
+          updateHeaderAndSidebar();
+          renderCurrentView();
+        };
       }
 
-      /* =====================================================================
-         15. INITIALIZATION
-      ===================================================================== */
       function initApp() {
         loadState();
         bindGlobalEvents();
@@ -3657,6 +3720,59 @@
       }
     })();
   </script>
-<script id="embeddedPersistedSnapshot" type="application/json">{"addressSheetNameLoaded":"발주양식_날짜 입고.xls","centerAddressTable":[{"center":"안성8","phone":"070-5158-0095","addr":"경기도 안성시 일죽면 능국리 23-10, 836-4 우회전"},{"center":"서울","phone":"070-5038-6954","addr":"서울특별시 송파구 송파대로 55 E동 쿠팡서울물류센터 1층 10번 Dock"},{"center":"인천36","phone":"070-4779-6150","addr":"인천광역시 서구 북항로120번길 55 / 6층 7번 Dock"},{"center":"양산1","phone":"070-4452-8234","addr":"경상남도 양산시 물금읍 제방로 27 KIFT A동"},{"center":"창원1","phone":"070-4420-4468","addr":"경상남도 창원시 진해구 두동로 33 A동 5층"},{"center":"창원4","phone":"070-5167-2371","addr":"경상남도 창원시 진해구 두동남로 52 2층"},{"center":"동탄1","phone":"070-7771-6872","addr":"경기도 화성시 신동 703 동탄쿠팡물류센터 2층 1문"},{"center":"대구2","phone":"070-4915-9269","addr":"경상북도 칠곡군 지천면 연화리 700번지 영남복함물류 9동 쿠팡 제6물류센터"},{"center":"경기광주3","phone":"070-4732-1870","addr":"경기도 광주시 오포로 297번길 54, 2층"},{"center":"경기광주5","phone":"070-4786-7034","addr":"경기도 광주시 오포로297번길 35 3층"},{"center":"안산2","phone":"070-4754-8771","addr":"경기도 안산시 단원구 성곡동 796"},{"center":"이천2","phone":"070-5158-8142","addr":"경기도 이천시 마장면 이장로 329-38"},{"center":"안성4","phone":"070-4941-7302","addr":"경기도 안성시 죽산면 장능리 35-4 (녹배길 35)"},{"center":"목천1","phone":"070-4236-1598","addr":"충청남도 천안시 동남구 수신면 5산단로 185"},{"center":"안성5","phone":"070-7732-9074","addr":"경기도 안성시 원곡면 원곡물류단지 1로 61"},{"center":"천안2","phone":"070-7682-4286","addr":"충남 천안시 서북구 새터길 5"},{"center":"평택1","phone":"070-4106-8409","addr":"평택시 포승읍 만호리 666 BLK평택 물류센터 4층 408도크"},{"center":"대구6","phone":"070-5158-6437","addr":"경상북도 칠곡군 지천면 금호로 272 영남복합물류공사 8"},{"center":"호법","phone":"070-5154-6046","addr":"경기도 이천시 매곡리 977-5"},{"center":"인천13","phone":"070-5158-1350","addr":"인천광역시 서구 원창동 391-21 3F~6F"},{"center":"인천30","phone":"070-5159-0578","addr":"인천광역시 서구 거북로13, 5층"},{"center":"인천28","phone":"070-4741-9123","addr":"인천광역시 서구 북항로 120번길 55, B동 7F 30번 Dock"},{"center":"인천26","phone":"070-7824-4666","addr":"인천광역시 서구 북항로 120번길 55, 3F"},{"center":"이천1","phone":"070-4112-5205","addr":"경기도 이천시 부발읍 중부대로 1763번길 80-7 2층 접수처 초소"},{"center":"창원3","phone":"070-5154-9950","addr":"경상남도 창원시 진해구 두동로 34 302번 도크"},{"center":"전라광주4","phone":"070-4735-8079","addr":"광주광역시 광산구 연산동 1250"},{"center":"고양1","phone":"070-7730-9778","addr":"경기도 고양시 덕양구 권율대로 570 , 쿠팡 고양1 물류센터 3번 Gate"},{"center":"인천42","phone":"070-4747-2984","addr":"인천광역시 서구 봉수대로 370, 쿠팡42센터(A동) 7층 710"},{"center":"인천32","phone":"070-4747-2982","addr":"인천광역시 서구 봉수대로 370, 쿠팡32센터(B동) 6층 605"},{"center":"인천16","phone":"070-4754-0751","addr":"인천광역시 중구 항동7가 104-1"},{"center":"부천1","phone":"070-8898-8564","addr":"경기도 부천시 신흥로 511번길 80 켄달스퀘어 3F B동"},{"center":"대구3","phone":"070-5161-9378","addr":"대구 달성군 구지면 국가산단대로 46길 113"},{"center":"대구8","phone":"070-4756-9603","addr":"대구광역시 달성군 구지면 국가산단대로 46길 113, 5A-02도크 / 1A-06도크"},{"center":"인천4","phone":"070-4481-8846","addr":"인천 서구 오류동 1545-2 쿠팡 인천4물류센터"},{"center":"인천14","phone":"070-7824-4674","addr":"인천광역시 중구 축항대로 165번길 20, 쿠팡14센터 7층"},{"center":"이천4","phone":"070-5154-1564","addr":"경기도 이천시 부발읍 송온리 442 2층"}],"brandAliases":{"퍼핑":{"퍼핑 실리콘 식기 세트 라벤더 1세트":"실리콘 식기 세트 라벤더","퍼핑 실리콘 이지클린 식기매트 세이지":"식기매트 세이지","퍼핑 실리콘 휴대용 컵 레몬버터":"휴대용 컵 레몬버터","퍼핑 실리콘 휴대용 컵 세이지":"휴대용 컵 세이지","퍼핑 강아지 노즈워크장난감 트리":"노즈워크 트리","퍼핑 실리콘 테이프 무광 2개 폭 4cm x 길이 20m":"실리콘 테이프 무광 2개","퍼핑 근적외선 허그형 118g  1개":"근적외선 허그형","퍼핑 휴대용 컵 레몬버터 1개":"휴대용 컵 레몬버터","퍼핑 휴대용 컵 세이지 1개":"휴대용 컵 세이지","퍼핑 식기매트 세이지 1개":"식기매트 세이지","퍼핑 논슬립 펫스텝 세이지":"논슬립 펫스텝 세이지","퍼핑 멀티배변매트 대형":"멀티배변매트 대형","퍼핑 식기매트 레몬버터 1개":"식기매트 레몬버터","퍼핑 강아지 짐볼 세트 3kg  1세트":"짐볼 세트","퍼핑 펫매트 바닐라밀크 1세트 복도타입 + 러그타입 L":"펫매트 바닐라밀크 1세트 복도타입 + 러그타입 L","퍼핑 펫매트 코지코튼 1세트 복도타입 + 러그타입 L":"펫매트 코지코튼 1세트 복도타입 + 러그타입 L","퍼핑 모던디자인 펫매트 복도타입 + 러그타입 세트 바닐라밀크 1세트 러그타입(M / 200 x 140 cm), 복도타입(240 x 110 cm)":"모던디자인 펫매트 복도타입 + 러그타입 세트 바닐라밀크 1세트 러그타입(M / 200 x 140 cm), 복도타입(240 x 110 cm)","퍼핑 멀티펫스텝 베이지":"멀티펫스텝 베이지","퍼핑 펫매트 모던디자인 러그타입 2XL 바닐라밀크 1개 300*150cm":"펫매트 모던디자인 러그타입 2XL 바닐라밀크 1개 300*150cm","퍼핑 논슬립 펫스텝 1단 베이지 1개 80*40*13cm":"논슬립 펫스텝 1단 베이지 1개 80*40*13cm","퍼핑 반려동물 매트 복도타입 + 휴대용컵 세트 린넨그레이(매트), 로지(컵) 1세트 매트(240 x 110 cm), 컵(80 x 70 x 20 mm)":"반려동물 매트 복도타입 + 휴대용컵 세트 린넨그레이(매트), 로지(컵) 1세트 매트(240 x 110 cm), 컵(80 x 70 x 20 mm)","퍼핑 펫매트 러그타입 M 린넨베이지":"펫매트 러그타입 M 린넨베이지","퍼핑 펫매트 러그타입 M 데일리러그":"펫매트 러그타입 M 데일리러그","퍼핑 펫매트 러그타입 M 무드베이지":"펫매트 러그타입 M 무드베이지","퍼핑 반려동물 매트 복도타입 + 휴대용컵 세트 린넨화이트(매트), 로지(컵) 1세트 매트(240 x 110 cm), 컵(80 x 70 x 20 mm)":"반려동물 매트 복도타입 + 휴대용컵 세트 린넨화이트(매트), 로지(컵) 1세트 매트(240 x 110 cm), 컵(80 x 70 x 20 mm)","퍼핑 멀티펫스텝 세이지 1개 450*950*430mm":"멀티펫스텝 세이지 1개 450*950*430mm","퍼핑 강아지매트 폴딩타입 2단 말티즈":"강아지매트 폴딩타입 2단 말티즈","퍼핑 펫매트 러그타입 XL 린넨화이트 1개 300*110*0.6cm":"펫매트 러그타입 XL 린넨화이트 1개 300*110*0.6cm","퍼핑 펫매트 러그타입 XL 밀크 1개 300*110*0.6cm":"펫매트 러그타입 XL 밀크 1개 300*110*0.6cm","퍼핑 논슬립 펫스텝 1단 라이트그레이 1개 80*40*13cm":"논슬립 펫스텝 1단 라이트그레이 1개 80*40*13cm","퍼핑 펫매트 폴딩타입 1단 니트그레이":"펫매트 폴딩타입 1단 니트그레이","퍼핑 펫매트 러그타입 M 린넨그레이":"펫매트 러그타입 M 린넨그레이","퍼핑 펫매트 러그타입 린넨그레이 2XL(300 x 150 cm)":"펫매트 러그타입 린넨그레이 2XL(300 x 150 cm)","퍼핑 펫매트 러그타입 린넨베이지 2XL":"펫매트 러그타입 린넨베이지 2XL","퍼핑 모던디자인 펫매트 복도타입 + 러그타입 세트 린넨그레이 1세트 러그타입(M / 200 x 140 cm), 복도타입(240 x 110 cm)":"모던디자인 펫매트 복도타입 + 러그타입 세트 린넨그레이 1세트 러그타입(M / 200 x 140 cm), 복도타입(240 x 110 cm)","퍼핑 모던디자인 펫매트 복도타입 + 러그타입 세트 코지코튼 1세트 러그타입(M / 200 x 140 cm), 복도타입(240 x 110 cm)":"모던디자인 펫매트 복도타입 + 러그타입 세트 코지코튼 1세트 러그타입(M / 200 x 140 cm), 복도타입(240 x 110 cm)","퍼핑 모던디자인 펫매트 복도타입 + 러그타입 세트 밀크 1세트 러그타입(M / 200 x 140 cm), 복도타입(240 x 110 cm)":"모던디자인 펫매트 복도타입 + 러그타입 세트 밀크 1세트 러그타입(M / 200 x 140 cm), 복도타입(240 x 110 cm)","퍼핑 펫매트 러그타입 XL + 휴대용컵 로지 세트 린넨베이지 1세트 러그타입(300 x 110 cm), 휴대용컵(80 x 70 x 20 mm)":"펫매트 러그타입 XL + 휴대용컵 로지 세트 린넨베이지 1세트 러그타입(300 x 110 cm), 휴대용컵(80 x 70 x 20 mm)","퍼핑 펫매트 복도타입 린넨베이지, 240x110x0.6cm, 1개":"펫매트 복도타입 린넨베이지, 240x110x0.6cm,","퍼핑 펫매트 러그타입 린넨그레이 XL(300 x 110 cm)":"펫매트 러그타입 린넨그레이 XL(300 x 110 cm)","퍼핑 펫매트 바닐라밀크 1세트 러그타입 L + 휴대용컵 로지 매트(L / 240 x 140 cm), 컵(80 x 70 mm)":"펫매트 바닐라밀크 1세트 러그타입 L + 휴대용컵 로지 매트(L / 240 x 140 cm), 컵(80 x 70 mm)","퍼핑 펫매트 폴딩형 5단, 말티즈":"펫매트 폴딩형 5단, 말티즈","퍼핑 펫카시트 베이지":"펫카시트 베이지","퍼핑 클리어 울타리 10p 밀크 1세트 186*130*76.2":"클리어 울타리 10p 밀크 1세트 186*130*76.2","퍼핑 강아지매트 폴딩타입 2단 비숑":"강아지매트 폴딩타입 2단 비숑","퍼핑 펫매트 러그타입 XL 바닐라밀크 1개 300*110*0.6cm":"펫매트 러그타입 XL 바닐라밀크 1개 300*110*0.6cm","퍼핑 모듈 스텝 밀크 1개 58 x 50 x 28 cm":"모듈 스텝 밀크 1개 58 x 50 x 28 cm","퍼핑 모던디자인 펫매트 복도타입 + 러그타입 세트 린넨화이트 1세트 러그타입(M / 200 x 140 cm), 복도타입(240 x 110 cm)":"모던디자인 펫매트 복도타입 + 러그타입 세트 린넨화이트 1세트 러그타입(M / 200 x 140 cm), 복도타입(240 x 110 cm)"},"알집":{"알집 제로매트커버 어반밀크 240 x 140 x 4 cm":"제로매트커버 어반밀크 240 x 140 x 4 cm","알집 린넨 롤매트 500X110X1.5cm 베이지":"린넨 롤매트 500X110X1.5cm 베이지","알집 린넨 롤매트 100X140X1.5cm 그레이":"린넨 롤매트 100X140X1.5cm 그레이","알집 린넨 롤매트 200X110X2.2cm 그레이":"린넨 롤매트 200X110X2.2cm 그레이","알집 모던 롤매트 300X110X1.5cm 바닐라밀크":"모던 롤매트 300X110X1.5cm 바닐라밀크","알집 모던 롤매트 500X110X1.5cm 바닐라밀크":"모던 롤매트 500X110X1.5cm 바닐라밀크","알집 모던 롤매트 500X140X1.5cm 바닐라밀크":"모던 롤매트 500X140X1.5cm 바닐라밀크","알집 모던 롤매트 500X140X2.2cm 코지코튼":"모던 롤매트 500X140X2.2cm 코지코튼","알집매트 싱글매트, 바닐라밀키, 350 x 140 x 4 cm":"싱글매트, 바닐라밀키, 350 x 140 x 4 cm","알집 린넨 롤매트 700X110X1.5cm 그레이":"린넨 롤매트 700X110X1.5cm 그레이","알집 린넨 롤매트 200X140X1.5cm 그레이":"린넨 롤매트 200X140X1.5cm 그레이","알집매트 TPU시공매트 50x50x2.3cm, 코튼, 사이드, 4개":"TPU시공매트 50x50x2.3cm, 코튼, 사이드, 4개","알집 1단매트 50x140x4cm 어반문그레이":"1단매트 50x140x4cm 어반문그레이","알집매트 칼라 폴더매트 200X120 어반그레이핑크":"칼라 폴더매트 200X120 어반그레이핑크","알집 포레스트 벽매트, 버터, 67 * 67 cm, 3p":"포레스트 벽매트, 버터, 67 * 67 cm, 3p","알집 모던 롤매트 700X110X1.5cm 바닐라밀크":"모던 롤매트 700X110X1.5cm 바닐라밀크","알집 모던 롤매트 100X140X1.5cm 바닐라밀크":"모던 롤매트 100X140X1.5cm 바닐라밀크","알집 모던 롤매트 300X140X1.5cm 바닐라밀크":"모던 롤매트 300X140X1.5cm 바닐라밀크","알집 모던 롤매트 100X110X2.2cm 바닐라밀크":"모던 롤매트 100X110X2.2cm 바닐라밀크","알집 모던 롤매트 500X110X1.5cm 코지코튼":"모던 롤매트 500X110X1.5cm 코지코튼","알집 모던 롤매트 100X140X1.5cm 코지코튼":"모던 롤매트 100X140X1.5cm 코지코튼","알집 모던 거실매트 M 니트그레이 (200X140X1.2cm)":"모던 거실매트 M 니트그레이 (200X140X1.2cm)","알집 린넨 롤매트 100X110X1.5cm 베이지":"린넨 롤매트 100X110X1.5cm 베이지","알집 모던 롤매트 300X110X1.5cm 코지코튼":"모던 롤매트 300X110X1.5cm 코지코튼","알집매트 칼라폴더매트 320X140 어반그레이":"칼라폴더매트 320X140 어반그레이","알집 모던 롤매트 300X140X1.5cm 니트그레이":"모던 롤매트 300X140X1.5cm 니트그레이","알집 제로매트 240 x 140 x 4cm 바닐라밀키 [쿠팡단독]":"제로매트 240 x 140 x 4cm 바닐라밀키 [쿠팡단독]","알집 린넨 롤매트 300X110X2.2cm 린넨베이지":"린넨 롤매트 300X110X2.2cm 린넨베이지","알집 복도매트 110 4단 밀크 (110*400*4cm)":"복도매트 110 4단 밀크 (110*400*4cm)","알집 모던 롤매트 300X140X1.5cm 코지코튼":"모던 롤매트 300X140X1.5cm 코지코튼","알집매트 얌얌소파 당근 52 x 35 x 32 cm":"얌얌소파 당근 52 x 35 x 32 cm","알집 포레스트 벽매트, 혼합색상, 67 * 67 cm, 밀크2p+버터1p":"포레스트 벽매트, 혼합색상, 67 * 67 cm, 밀크2p+버터1p","알집 린넨 롤매트 300X110X1.5cm 그레이":"린넨 롤매트 300X110X1.5cm 그레이","알집 포레스트 벽매트, 혼합색상, 67 * 67 cm, 밀크2p+애플그린1p":"포레스트 벽매트, 혼합색상, 67 * 67 cm, 밀크2p+애플그린1p","알집 모던 롤매트 300X110X2.2cm 코지코튼":"모던 롤매트 300X110X2.2cm 코지코튼","알집매트 복도 제로매트 어반밀크 70 x 200 x 4 cm":"복도 제로매트 어반밀크 70 x 200 x 4 cm","알집 노블 시공매트 70x70x2.5cm, 화이트테라조, 센터, 6개":"노블 시공매트 70x70x2.5cm, 화이트테라조, 센터, 6개","알집 제로매트커버 어반밀크 320 x 140 x 4 cm":"제로매트커버 어반밀크 320 x 140 x 4 cm","알집 제로매트 220x140x4cm 바닐라밀키":"제로매트 220x140x4cm 바닐라밀키","알집 린넨 롤매트 200X110X1.5cm 그레이":"린넨 롤매트 200X110X1.5cm 그레이","알집 린넨 롤매트 400X140X2.2cm 베이지":"린넨 롤매트 400X140X2.2cm 베이지","알집 린넨 롤매트 600X140X2.2cm 베이지":"린넨 롤매트 600X140X2.2cm 베이지","알집매트 쉐베베 놀이방매트 L 쉐고미 (240X140X1.2cm)":"쉐베베 놀이방매트 L 쉐고미 (240X140X1.2cm)","알집 포레스트 벽매트, 그레이, 67 * 67 cm, 3p":"포레스트 벽매트, 그레이, 67 * 67 cm, 3p","알집 모던 롤매트 100X110X1.5cm 코지코튼":"모던 롤매트 100X110X1.5cm 코지코튼","알집 모던 롤매트 600X140X1.5cm 코지코튼":"모던 롤매트 600X140X1.5cm 코지코튼","알집매트 싱글매트, 어반밀크, 350 x 140 x 4 cm":"싱글매트, 어반밀크, 350 x 140 x 4 cm","알집 린넨 롤매트 300X140X2.2cm 린넨베이지":"린넨 롤매트 300X140X2.2cm 린넨베이지","알집 린넨 롤매트 300X110X1.5cm 베이지":"린넨 롤매트 300X110X1.5cm 베이지","알집 린넨 롤매트 400X110X1.5cm 베이지":"린넨 롤매트 400X110X1.5cm 베이지","알집 린넨 롤매트 400X110X2.2cm 그레이":"린넨 롤매트 400X110X2.2cm 그레이","알집 린넨 롤매트 100X110X2.2cm 베이지":"린넨 롤매트 100X110X2.2cm 베이지","알집 린넨 롤매트 200X140X2.2cm 그레이":"린넨 롤매트 200X140X2.2cm 그레이","알집매트 TPU시공매트 50x50x2.3cm, 코튼, 코너, 4개":"TPU시공매트 50x50x2.3cm, 코튼, 코너, 4개","알집 제로매트 200x140x4cm 샌드베이지":"제로매트 200x140x4cm 샌드베이지","알집 제로매트 240x140x4cm 샌드베이지":"제로매트 240x140x4cm 샌드베이지","복도제로매트 70X300 바닐라밀키":"복도제로매트 70X300 바닐라밀키","알집 더클래식 시공매트 70x70x2.5cm, 포그스톤, 사이드, 6개":"더클래식 시공매트 70x70x2.5cm, 포그스톤, 사이드, 6개","알집 제로매트 280x140x4cm 바닐라밀키":"제로매트 280x140x4cm 바닐라밀키","알집 모던 롤매트 700X140X1.5cm 바닐라밀크":"모던 롤매트 700X140X1.5cm 바닐라밀크","알집 린넨 롤매트 600X110X1.5cm 베이지":"린넨 롤매트 600X110X1.5cm 베이지","알집 모던 롤매트 500X110X2.2cm 바닐라밀크":"모던 롤매트 500X110X2.2cm 바닐라밀크","알집 모던 롤매트 700X110X2.2cm 바닐라밀크":"모던 롤매트 700X110X2.2cm 바닐라밀크","알집 모던 롤매트 300X140X2.2cm 바닐라밀크":"모던 롤매트 300X140X2.2cm 바닐라밀크","알집 더클래식 시공매트 70x70x2.5cm, 린넨코튼, 사이드, 6개":"더클래식 시공매트 70x70x2.5cm, 린넨코튼, 사이드, 6개","알집 린넨 롤매트 300X140X1.5cm 린넨베이지":"린넨 롤매트 300X140X1.5cm 린넨베이지","알집 린넨 롤매트 200X110X1.5cm 베이지":"린넨 롤매트 200X110X1.5cm 베이지","알집 린넨 롤매트 700X110X1.5cm 베이지":"린넨 롤매트 700X110X1.5cm 베이지","알집 린넨 롤매트 700X140X1.5cm 베이지":"린넨 롤매트 700X140X1.5cm 베이지","알집 린넨 롤매트 300X140X2.2cm 그레이":"린넨 롤매트 300X140X2.2cm 그레이","알집 제로매트, 어반밀크, 200x140x4cm":"제로매트, 어반밀크, 200x140x4cm","알집 제로매트, 어반밀크, 240x140x4cm":"제로매트, 어반밀크, 240x140x4cm","알집 더클래식 시공매트 70x70x2.5cm, 포그스톤, 센터, 6개":"더클래식 시공매트 70x70x2.5cm, 포그스톤, 센터, 6개","알집 제로매트 200x140x4cm 어반문그레이":"제로매트 200x140x4cm 어반문그레이","알집 제로매트 240x140x4cm 바닐라밀키":"제로매트 240x140x4cm 바닐라밀키","알집 노블 시공매트 70x70x2.5cm, 클래식샌드, 센터, 6개":"노블 시공매트 70x70x2.5cm, 클래식샌드, 센터, 6개","알집 복도매트 70 4단 밀크 (70*400*4cm)":"복도매트 70 4단 밀크 (70*400*4cm)","알집매트 울타리벽매트 80 x 2p + 40 세트 샌드베이지 1세트 200 x 70 x 4 cm":"울타리벽매트 80 x 2p + 40 세트 샌드베이지 1세트 200 x 70 x 4 cm","알집 모던 롤매트 300X110X2.2cm 바닐라밀크":"모던 롤매트 300X110X2.2cm 바닐라밀크","알집 모던 롤매트 500X140X2.2cm 바닐라밀크":"모던 롤매트 500X140X2.2cm 바닐라밀크","알집 모던 롤매트 500X140X1.5cm 코지코튼":"모던 롤매트 500X140X1.5cm 코지코튼","알집 린넨 롤매트 500X110X2.2cm 베이지":"린넨 롤매트 500X110X2.2cm 베이지","알집 복도매트 70 3단 밀크 (70*300*4cm)":"복도매트 70 3단 밀크 (70*300*4cm)","알집 모던 롤매트 100X140X2.2cm 코지코튼":"모던 롤매트 100X140X2.2cm 코지코튼","알집 린넨 롤매트 200X110X2.2cm 베이지":"린넨 롤매트 200X110X2.2cm 베이지","알집 더클래식 시공매트 70x70x2.5cm, 린넨코튼, 센터, 6개":"더클래식 시공매트 70x70x2.5cm, 린넨코튼, 센터, 6개","제로매트 커버 220X140 어반밀크":"제로매트 커버 220X140 어반밀크","알집 1단매트 55x140x4cm 어반문그레이":"1단매트 55x140x4cm 어반문그레이","알집 제로매트 200 x 140 x 4cm 바닐라밀키 [쿠팡단독]":"제로매트 200 x 140 x 4cm 바닐라밀키 [쿠팡단독]","알집 제로매트 220x140x4cm 샌드베이지":"제로매트 220x140x4cm 샌드베이지","알집 린넨 롤매트 200X140X1.5cm 베이지":"린넨 롤매트 200X140X1.5cm 베이지","알집매트 TPU시공매트 50x50x2.3cm, 스톤, 센터, 4개":"TPU시공매트 50x50x2.3cm, 스톤, 센터, 4개","알집 제로매트 220x140x4cm 어반문그레이":"제로매트 220x140x4cm 어반문그레이","알집매트 칼라폴더매트 240X140 모던그레이 (240*140*4cm)":"칼라폴더매트 240X140 모던그레이 (240*140*4cm)","알집 린넨 롤매트 700X110X2.2cm 린넨베이지":"린넨 롤매트 700X110X2.2cm 린넨베이지","알집 린넨 롤매트 500X140X1.5cm 베이지":"린넨 롤매트 500X140X1.5cm 베이지","알집 린넨 롤매트 600X110X2.2cm 베이지":"린넨 롤매트 600X110X2.2cm 베이지","알집매트 TPU시공매트 50x50x2.3cm, 스톤, 코너, 4개":"TPU시공매트 50x50x2.3cm, 스톤, 코너, 4개","알집 제로매트, 어반밀크, 200x120x4cm":"제로매트, 어반밀크, 200x120x4cm","알집매트 울타리벽매트 80 x 2p + 40 세트 바닐라밀키 1세트 200 x 70 x 4 cm":"울타리벽매트 80 x 2p + 40 세트 바닐라밀키 1세트 200 x 70 x 4 cm","알집 제로매트 240x140x4cm 어반문그레이":"제로매트 240x140x4cm 어반문그레이","알집 포레스트 벽매트, 밀크, 67 * 67 cm, 3p":"포레스트 벽매트, 밀크, 67 * 67 cm, 3p","알집 모던 거실매트 M 바닐라밀크 (200X140X1.2cm)":"모던 거실매트 M 바닐라밀크 (200X140X1.2cm)","알집 린넨 롤매트 400X140X1.5cm 베이지":"린넨 롤매트 400X140X1.5cm 베이지","알집 린넨 롤매트 100X140X2.2cm 베이지":"린넨 롤매트 100X140X2.2cm 베이지","알집 린넨 롤매트 200X140X2.2cm 베이지":"린넨 롤매트 200X140X2.2cm 베이지","알집 린넨 롤매트 500X140X2.2cm 베이지":"린넨 롤매트 500X140X2.2cm 베이지","알집 린넨 롤매트 700X140X2.2cm 베이지":"린넨 롤매트 700X140X2.2cm 베이지","알집 제로매트 200x120x4cm 샌드베이지":"제로매트 200x120x4cm 샌드베이지","알집 제로매트 280x140x4cm 샌드베이지":"제로매트 280x140x4cm 샌드베이지","제로매트 커버 200X120 어반밀크":"제로매트 커버 200X120 어반밀크","제로매트 커버 240X140 바닐라밀키":"제로매트 커버 240X140 바닐라밀키","알집 린넨 롤매트 100X140X1.5cm 베이지":"린넨 롤매트 100X140X1.5cm 베이지","알집 린넨 롤매트 400X140X2.2cm 그레이":"린넨 롤매트 400X140X2.2cm 그레이","알집 복도매트 120 3단 밀크 (120*300*4cm)":"복도매트 120 3단 밀크 (120*300*4cm)","알집 모던 거실매트 L 바닐라밀크 (240X140X1.2cm)":"모던 거실매트 L 바닐라밀크 (240X140X1.2cm)","알집 린넨 거실매트 L 코코넛우드 (240X140X1.2cm)":"린넨 거실매트 L 코코넛우드 (240X140X1.2cm)","알집 복도매트 120 4단 밀크 (120*400*4cm)":"복도매트 120 4단 밀크 (120*400*4cm)","알집 모던 거실매트 L 코지코튼 (240X140X1.2cm)":"모던 거실매트 L 코지코튼 (240X140X1.2cm)","알집 복도매트 70 2단 밀크 (70*200*4cm)":"복도매트 70 2단 밀크 (70*200*4cm)","알집 복도매트 110 2단 밀크 (110*200*4cm)":"복도매트 110 2단 밀크 (110*200*4cm)","알집매트 TPU시공매트 50x50x2.3cm, 스톤, 사이드, 4개":"TPU시공매트 50x50x2.3cm, 스톤, 사이드, 4개"}},"deletedBrandAliases":{"퍼핑":[],"알집":[]}}</script>
+
+  <!-- Isolated Firebase Firestore Real-Time Sync Bridge (Safe Fallback when Offline/Preview) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    try {
+      if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+        const firebaseConfig = JSON.parse(__firebase_config);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'pupping-ops';
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        const user = auth.currentUser;
+        if (user) {
+          const stateDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'dashboard_state', 'master');
+          let isApplyingRemote = false;
+
+          onSnapshot(
+            stateDocRef,
+            (snap) => {
+              if (snap.exists() && typeof window.__applyCloudState === 'function') {
+                isApplyingRemote = true;
+                window.__applyCloudState(snap.data());
+                isApplyingRemote = false;
+              }
+            },
+            (err) => {
+              console.warn('Firestore snapshot warning:', err);
+            }
+          );
+
+          window.__pushCloudState = async function (payload) {
+            if (isApplyingRemote || !auth.currentUser) return;
+            try {
+              await setDoc(stateDocRef, payload, { merge: true });
+            } catch (e) {
+              console.warn('Firestore save warning:', e);
+            }
+          };
+        }
+      }
+    } catch (e) {
+      // Sandbox or offline environment fallback: local storage remains active
+    }
+  </script>
 </body>
 </html>
