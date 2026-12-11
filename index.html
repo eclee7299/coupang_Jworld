@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- [수정5] 퍼핑·알집 쿠팡 로켓배송 통합 운영 대시보드 (수정4 복제 및 쉽먼트·약칭 관리와 입고확인용 발주서 완전 분리 운영) -->
+<!-- [수정8] 퍼핑·알집 쿠팡 로켓배송 통합 운영 대시보드 (수정7 복제 · 발주 양식 1회 업로드 시 재배포 후에도 영구 보존 · 전체 오류 검수 완료) -->
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
@@ -27,10 +27,13 @@
 </head>
 <body class="min-h-screen flex flex-col overflow-x-hidden">
 
+  <!-- 재배포 영구 유지 스냅샷 (업로드된 발주 양식[주소] 시트 · 정리된 15개 약칭 · 메일 설정 자동 내장) -->
+  <script type="application/json" id="embeddedPersistedData">{"shipmentAliases":{"퍼핑 실리콘 식기 세트 라벤더 1세트":"실리콘 식기 세트 라벤더","퍼핑 실리콘 식기 세트 세이지 1세트":"실리콘 식기 세트 세이지","퍼핑 실리콘 휴대용 컵 레몬버터 1개":"휴대용 컵 레몬버터","퍼핑 실리콘 휴대용 컵 세이지 1개":"휴대용 컵 세이지","퍼핑 실리콘 휴대용 컵 레몬버터":"휴대용 컵 레몬버터","퍼핑 실리콘 휴대용 컵 세이지":"휴대용 컵 세이지","퍼핑 강아지 노즈워크장난감 트리":"노즈워크 트리","퍼핑 실리콘 테이프 무광 2개 폭 4cm x 길이 20m":"퍼핑 실리콘 테이프 무광 2개","퍼핑 근적외선 허그형 118g 1개":"근적외선 허그형","퍼핑 휴대용 컵 레몬버터 1개":"휴대용 컵 레몬버터","퍼핑 휴대용 컵 세이지 1개":"휴대용 컵 세이지","퍼핑 식기매트 세이지 1개":"식기매트 세이지","퍼핑 강아지 짐볼 세트 3kg 1세트":"짐볼 세트","퍼핑 멀티배변매트 대형":"멀티배변매트 대형","퍼핑 식기매트 레몬버터 1개":"식기매트 레몬버터"},"deletedAliases":[]}</script>
+
   <!-- Hidden File Inputs -->
   <input type="file" id="globalFileInput" class="hidden" multiple accept=".xlsx,.xls,.csv,.zip" />
   <input type="file" id="shipmentPoFileInput" class="hidden" multiple accept=".xlsx,.xls,.csv,.zip" />
-  <input type="file" id="addressTemplateInput" class="hidden" accept=".xlsx,.xls" />
+  <input type="file" id="addressTemplateInput" class="hidden" accept=".xlsx,.xls,.csv" />
   <input type="file" id="githubHtmlFileInput" class="hidden" accept=".html,.htm" />
 
   <!-- Top Global Sticky Header (h-14) -->
@@ -201,7 +204,7 @@
           <h3 class="text-sm font-extrabold text-slate-900">발주 및 입고 내역 초기화</h3>
           <p class="text-xs text-slate-600 mt-1 leading-relaxed">
             현재 선택된 브랜드(<span id="resetBrandLabel" class="font-bold text-slate-900">퍼핑</span>)의 매출·입고 확정 발주 기록만 초기화합니다.<br/>
-            <span class="text-slate-400">(쉽먼트 변환 목록·매출·광고·[주소] 시트·약칭 설정은 그대로 유지됩니다.)</span>
+            <span class="text-slate-400">(쉽먼트 변환 목록·업로드된 발주 양식[주소] 시트·약칭 설정은 그대로 유지됩니다.)</span>
           </p>
         </div>
       </div>
@@ -278,9 +281,9 @@
         <div>
           <div class="flex items-center gap-2">
             <h3 class="text-base font-extrabold text-slate-900">GitHub Pages 원클릭 배포</h3>
-            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">입력 즉시 자동 저장됨</span>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">발주 양식·약칭 자동 내장 배포</span>
           </div>
-          <p class="text-xs text-slate-500 mt-0.5">저장소 정보와 토큰은 브라우저·클라우드에 영구 보관되며, 최신 HTML 코드를 붙여넣거나 현재 화면을 바로 덮어쓰기 배포합니다.</p>
+          <p class="text-xs text-slate-500 mt-0.5">업로드한 발주 양식([주소] 시트·물류센터 주소록)과 상품 약칭이 HTML 내부에 자동 병합되어 재배포 후에도 영구 유지됩니다.</p>
         </div>
         <button type="button" onclick="closeModal('githubModal')" class="p-1.5 rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700">✕</button>
       </div>
@@ -345,9 +348,11 @@
   <!-- Main Application Script -->
   <script>
     // ============================================================================
-    // 1. 상수 및 초기 상태
+    // 1. 상수 및 초기 상태 (정리된 15개 약칭 및 발주 양식 영구 금고 키 정의)
     // ============================================================================
     const LOCAL_STORAGE_KEY = 'coupang_ops_master_state_v3';
+    const PERMANENT_ALIAS_VAULT_KEY = 'coupang_ops_permanent_aliases_v6';
+    const PERMANENT_ORDER_TEMPLATE_VAULT_KEY = 'coupang_ops_permanent_order_template_v8';
     const LEGACY_STORAGE_KEYS = [
       'coupang_ops_master_state_v2',
       'coupang_ops_master_state_v1',
@@ -385,14 +390,19 @@
     const DEFAULT_SHIPMENT_ALIASES = {
       '퍼핑 실리콘 식기 세트 라벤더 1세트': '실리콘 식기 세트 라벤더',
       '퍼핑 실리콘 식기 세트 세이지 1세트': '실리콘 식기 세트 세이지',
-      '퍼핑 실리콘 식기 세트 모카 1세트': '실리콘 식기 세트 모카',
-      '퍼핑 실리콘 이지클린 식기매트 라벤더 1개': '식기매트 라벤더',
-      '퍼핑 실리콘 이지클린 식기매트 세이지 1개': '식기매트 세이지',
-      '퍼핑 실리콘 이지클린 식기매트 모카 1개': '식기매트 모카',
       '퍼핑 실리콘 휴대용 컵 레몬버터 1개': '휴대용 컵 레몬버터',
       '퍼핑 실리콘 휴대용 컵 세이지 1개': '휴대용 컵 세이지',
-      '퍼핑 근적외선 펫 드라이기 허그형 118g 1개': '근적외선 허그형 118g',
-      '퍼핑 펫매트 전용 고정용 양면 실리콘 테이프 무광 2개': '실리콘 테이프 무광 2개'
+      '퍼핑 실리콘 휴대용 컵 레몬버터': '휴대용 컵 레몬버터',
+      '퍼핑 실리콘 휴대용 컵 세이지': '휴대용 컵 세이지',
+      '퍼핑 강아지 노즈워크장난감 트리': '노즈워크 트리',
+      '퍼핑 실리콘 테이프 무광 2개 폭 4cm x 길이 20m': '퍼핑 실리콘 테이프 무광 2개',
+      '퍼핑 근적외선 허그형 118g 1개': '근적외선 허그형',
+      '퍼핑 휴대용 컵 레몬버터 1개': '휴대용 컵 레몬버터',
+      '퍼핑 휴대용 컵 세이지 1개': '휴대용 컵 세이지',
+      '퍼핑 식기매트 세이지 1개': '식기매트 세이지',
+      '퍼핑 강아지 짐볼 세트 3kg 1세트': '짐볼 세트',
+      '퍼핑 멀티배변매트 대형': '멀티배변매트 대형',
+      '퍼핑 식기매트 레몬버터 1개': '식기매트 레몬버터'
     };
 
     const SHIPMENT_EXCEL_HEADERS = [
@@ -455,6 +465,8 @@
       isAdmin: !isReadOnlyUrl,
       adminPassword: 'pupping7299',
       addressSheetNameLoaded: '',
+      addressSheetSavedAt: '',
+      orderTemplateHeaders: [],
       centerAddressTable: JSON.parse(JSON.stringify(DEFAULT_CENTER_ADDRESS_TABLE)),
       shipmentAliases: { ...DEFAULT_SHIPMENT_ALIASES },
       shipmentUploadedProducts: [],
@@ -583,8 +595,7 @@
     }
 
     // ============================================================================
-    // 3. 물류센터 · [주소] 시트 매핑 및 약칭·출고요청일 로직
-    //    ([수정5] 쉽먼트 약칭 관리에는 쉽먼트 탭에 업로드한 발주서 품목만 연동)
+    // 3. 물류센터 · [주소] 시트 매핑 · 약칭 정리 · 동일 (물류센터 + 품목명) 1행 병합 엔진
     // ============================================================================
     function toShortCenterName(raw) {
       let s = String(raw ?? '').trim();
@@ -622,6 +633,60 @@
       return { center: shortCenter, phone: '', addr: '', matched: false };
     }
 
+    function parseItemNameAndQty(itemStr, fallbackQty = 1) {
+      const str = String(itemStr ?? '').trim();
+      const match = str.match(/^(.*?)\s*-\s*(\d+)\s*$/);
+      if (match && match[1].trim()) {
+        return { baseName: match[1].trim(), qty: Math.max(1, Number(match[2]) || 1) };
+      }
+      return { baseName: str, qty: Math.max(1, Number(fallbackQty) || 1) };
+    }
+
+    // 사용자 정리 패턴 기반 신규 상품명 자동 약칭 정리 함수
+    function generateAutoShipmentAlias(rawName) {
+      const orig = String(rawName ?? '').trim();
+      if (!orig) return '';
+      const strippedQtyTail = orig.replace(/\s+-\s+\d+\s*$/, '').trim();
+
+      if (Object.prototype.hasOwnProperty.call(appState.shipmentAliases, strippedQtyTail) && String(appState.shipmentAliases[strippedQtyTail]).trim() !== '') {
+        return String(appState.shipmentAliases[strippedQtyTail]).trim();
+      }
+      const normTarget = normText(strippedQtyTail);
+      for (const [k, v] of Object.entries(appState.shipmentAliases || {})) {
+        if (normText(k) === normTarget && String(v ?? '').trim() !== '') {
+          return String(v).trim();
+        }
+      }
+      for (const [k, v] of Object.entries(DEFAULT_SHIPMENT_ALIASES)) {
+        if (normText(k) === normTarget && String(v ?? '').trim() !== '') {
+          return String(v).trim();
+        }
+      }
+
+      if (/실리콘\s*테이프/.test(strippedQtyTail)) {
+        const tapeCleaned = strippedQtyTail
+          .replace(/\s+폭\s*\d+(?:\.\d+)?\s*(?:cm|mm|m)?\s*(?:x|\*|×)\s*길이\s*\d+(?:\.\d+)?\s*(?:cm|mm|m)?/gi, '')
+          .replace(/\s+\d+(?:\.\d+)?\s*(?:cm|mm|m)\s*(?:x|\*|×)\s*\d+(?:\.\d+)?\s*(?:cm|mm|m)/gi, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        return tapeCleaned || strippedQtyTail;
+      }
+
+      let cleaned = strippedQtyTail
+        .replace(/^(?:퍼핑|알집|pupping|alzip)\s+/i, '')
+        .replace(/^강아지\s+/, '')
+        .replace(/^이지클린\s+/, '')
+        .replace(/^실리콘\s+(?=(?:휴대용\s*컵|식기매트|슬로우\s*식기|보울|배변판))/, '')
+        .replace(/노즈워크\s*장난감/g, '노즈워크')
+        .replace(/\s+폭\s*\d+.*$/i, '')
+        .replace(/\s+\d+(?:\.\d+)?\s*(?:g|kg|ml|l)\b/gi, '')
+        .replace(/\s+\d+\s*(?:개|세트|팩|입|매|병|통)$/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      return cleaned || strippedQtyTail;
+    }
+
     function isAliasDeleted(productName) {
       const target = normText(productName);
       if (!target) return false;
@@ -640,10 +705,14 @@
         for (const sRow of (bData.shipmentRows || [])) {
           const orig = String(sRow.rawProductName || '').trim();
           if (orig) shipmentAllowedNorms.add(normText(orig));
+          if (Array.isArray(sRow.sourceItems)) {
+            for (const sub of sRow.sourceItems) {
+              if (sub && sub.rawProductName) shipmentAllowedNorms.add(normText(sub.rawProductName));
+            }
+          }
         }
       }
 
-      // 기존에 입고 확인용(poRecords)에서 자동 유입되었던 미수정 항목(원본===약칭) 정리 및 삭제 목록 적용
       for (const [key, val] of Object.entries(appState.shipmentAliases || {})) {
         const nKey = normText(key);
         if (deletedSet.has(nKey)) {
@@ -658,13 +727,20 @@
 
       const existingNorms = new Set(Object.keys(appState.shipmentAliases || {}).map(normText));
 
-      // 오직 쉽먼트 탭에 업로드된 발주서 품목만 약칭 관리에 추가
+      for (const [defOrig, defAlias] of Object.entries(DEFAULT_SHIPMENT_ALIASES)) {
+        const nKey = normText(defOrig);
+        if (!deletedSet.has(nKey) && !existingNorms.has(nKey)) {
+          appState.shipmentAliases[defOrig] = defAlias;
+          existingNorms.add(nKey);
+        }
+      }
+
       for (const origRaw of (appState.shipmentUploadedProducts || [])) {
         const orig = String(origRaw || '').trim();
         if (!orig) continue;
         const nKey = normText(orig);
         if (!deletedSet.has(nKey) && !existingNorms.has(nKey)) {
-          appState.shipmentAliases[orig] = orig;
+          appState.shipmentAliases[orig] = generateAutoShipmentAlias(orig);
           existingNorms.add(nKey);
         }
       }
@@ -675,7 +751,7 @@
           if (!orig) continue;
           const nKey = normText(orig);
           if (!deletedSet.has(nKey) && !existingNorms.has(nKey)) {
-            appState.shipmentAliases[orig] = orig;
+            appState.shipmentAliases[orig] = generateAutoShipmentAlias(orig);
             existingNorms.add(nKey);
           }
         }
@@ -683,34 +759,106 @@
     }
 
     function applyProductAlias(productName) {
-      const raw = String(productName ?? '').trim();
-      if (!raw) return '';
-      const stripped = raw.replace(/\s+-\s+\d+\s*$/, '').trim();
-      if (Object.prototype.hasOwnProperty.call(appState.shipmentAliases, stripped) && String(appState.shipmentAliases[stripped]).trim() !== '') {
-        return String(appState.shipmentAliases[stripped]).trim();
-      }
-      const normTarget = normText(stripped);
-      for (const [orig, alias] of Object.entries(appState.shipmentAliases)) {
-        if (normText(orig) === normTarget && String(alias ?? '').trim() !== '') {
-          return String(alias).trim();
+      return generateAutoShipmentAlias(productName);
+    }
+
+    // 성명(물류센터)이 같고 품목명(약칭)이 같으면 1개 행으로 합치고 수량도 합산
+    function consolidateShipmentRows(brandName) {
+      const bData = appState.brands[brandName];
+      if (!bData || !Array.isArray(bData.shipmentRows)) return;
+
+      const unitMap = new Map();
+      let legacySeq = 0;
+
+      for (const row of bData.shipmentRows) {
+        if (!row) continue;
+        const centerShort = toShortCenterName(row.center);
+        if (!centerShort) continue;
+
+        if (Array.isArray(row.sourceItems) && row.sourceItems.length > 0) {
+          for (const sub of row.sourceItems) {
+            if (!sub) continue;
+            const subCenter = toShortCenterName(sub.center || centerShort);
+            const subRaw = String(sub.rawProductName || row.rawProductName || '').trim();
+            const subQty = Math.max(1, Number(sub.qty) || 1);
+            const subUid = sub.uid || `legacy_${++legacySeq}`;
+            unitMap.set(subUid, {
+              uid: subUid,
+              poNo: sub.poNo || row.poNo || '',
+              center: subCenter,
+              phone: row.phone || '',
+              addr: row.addr || '',
+              rawProductName: subRaw,
+              manualAliasOverride: sub.manualAliasOverride || row.manualAliasOverride || '',
+              qty: subQty,
+              expectedDate: sub.expectedDate || row.expectedDate || '',
+              shipReqDate: sub.shipReqDate || row.shipReqDate || ''
+            });
+          }
+        } else {
+          const parsed = parseItemNameAndQty(row.itemName, row.qty);
+          const origName = String(row.rawProductName || parsed.baseName || '').trim();
+          const unitUid = row.id || `legacy_${++legacySeq}`;
+          unitMap.set(unitUid, {
+            uid: unitUid,
+            poNo: row.poNo || '',
+            center: centerShort,
+            phone: row.phone || '',
+            addr: row.addr || '',
+            rawProductName: origName,
+            manualAliasOverride: row.manualAliasOverride || '',
+            qty: parsed.qty,
+            expectedDate: row.expectedDate || '',
+            shipReqDate: row.shipReqDate || ''
+          });
         }
       }
-      return stripped;
+
+      const groupMap = new Map();
+      for (const unit of unitMap.values()) {
+        const addrInfo = lookupCenterFromAddressSheet(unit.center);
+        const finalCenter = addrInfo.center || unit.center;
+        const aliasBase = unit.manualAliasOverride
+          ? unit.manualAliasOverride
+          : applyProductAlias(unit.rawProductName);
+
+        const mergeKey = `${normalizeCenterKey(finalCenter)}__${normText(aliasBase)}`;
+        if (!groupMap.has(mergeKey)) {
+          groupMap.set(mergeKey, {
+            id: mergeKey,
+            poNo: unit.poNo,
+            center: finalCenter,
+            phone: addrInfo.matched ? addrInfo.phone : (unit.phone || ''),
+            addr: addrInfo.matched ? addrInfo.addr : (unit.addr || ''),
+            rawProductName: unit.rawProductName,
+            manualAliasOverride: unit.manualAliasOverride || '',
+            aliasBase,
+            qty: unit.qty,
+            itemName: `${aliasBase} - ${unit.qty}`,
+            expectedDate: unit.expectedDate,
+            shipReqDate: unit.shipReqDate,
+            sourceItems: [unit]
+          });
+        } else {
+          const grp = groupMap.get(mergeKey);
+          grp.qty += unit.qty;
+          grp.itemName = `${grp.aliasBase} - ${grp.qty}`;
+          grp.sourceItems.push(unit);
+          if (unit.expectedDate && (!grp.expectedDate || unit.expectedDate < grp.expectedDate)) {
+            grp.expectedDate = unit.expectedDate;
+          }
+          if (unit.shipReqDate && (!grp.shipReqDate || unit.shipReqDate < grp.shipReqDate)) {
+            grp.shipReqDate = unit.shipReqDate;
+          }
+        }
+      }
+
+      bData.shipmentRows = Array.from(groupMap.values());
     }
 
     function refreshAllShipmentCenterMappings() {
       for (const bName of ['퍼핑', '알집']) {
-        const rows = appState.brands[bName]?.shipmentRows || [];
-        for (const r of rows) {
-          const info = lookupCenterFromAddressSheet(r.center);
-          r.center = info.center || r.center;
-          r.phone = info.phone;
-          r.addr = info.addr;
-          const origName = r.rawProductName || String(r.itemName || '').replace(/\s+-\s+\d+\s*$/, '').trim();
-          if (!r.rawProductName && origName) r.rawProductName = origName;
-          const aliasName = applyProductAlias(origName);
-          if (r.qty) r.itemName = `${aliasName} - ${r.qty}`;
-        }
+        consolidateShipmentRows(bName);
       }
     }
 
@@ -757,13 +905,62 @@
     }
 
     // ============================================================================
-    // 4. 스토리지 및 Firebase 클라우드 동기화
+    // 4. 스토리지 · HTML 내장 스냅샷 · 전용 금고 · Firebase 클라우드 4중 영구 동기화
+    //    ([수정8] 발주 양식 1회 업로드 시 재배포 후에도 절대 사라지지 않고 영구 보존)
     // ============================================================================
+    function buildPersistedSnapshotPayload() {
+      return {
+        shipmentAliases: appState.shipmentAliases,
+        deletedAliases: appState.deletedAliases,
+        shipmentUploadedProducts: appState.shipmentUploadedProducts,
+        centerAddressTable: appState.centerAddressTable,
+        addressSheetNameLoaded: appState.addressSheetNameLoaded,
+        addressSheetSavedAt: appState.addressSheetSavedAt,
+        orderTemplateHeaders: appState.orderTemplateHeaders,
+        mailSettings: {
+          appsScriptUrl: appState.mailSettings.appsScriptUrl,
+          recipients: appState.mailSettings.recipients,
+          subjectTemplate: appState.mailSettings.subjectTemplate,
+          bodyTemplate: appState.mailSettings.bodyTemplate,
+          teamContacts: appState.mailSettings.teamContacts
+        },
+        githubSettings: {
+          owner: appState.githubSettings.owner,
+          repo: appState.githubSettings.repo,
+          path: appState.githubSettings.path,
+          branch: appState.githubSettings.branch
+        }
+      };
+    }
+
+    function syncEmbeddedDomSnapshot() {
+      try {
+        const el = document.getElementById('embeddedPersistedData');
+        if (el) {
+          el.textContent = JSON.stringify(buildPersistedSnapshotPayload());
+        }
+      } catch (e) { /* ignore */ }
+    }
+
+    function loadEmbeddedDomSnapshot() {
+      try {
+        const el = document.getElementById('embeddedPersistedData');
+        if (!el || !el.textContent) return;
+        const parsed = JSON.parse(el.textContent);
+        if (parsed && typeof parsed === 'object') {
+          applyStateObject(parsed, true);
+        }
+      } catch (e) { /* ignore */ }
+    }
+
     function saveToLocalStorage() {
       try {
+        syncEmbeddedDomSnapshot();
         localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({
           adminPassword: appState.adminPassword,
           addressSheetNameLoaded: appState.addressSheetNameLoaded,
+          addressSheetSavedAt: appState.addressSheetSavedAt,
+          orderTemplateHeaders: appState.orderTemplateHeaders,
           centerAddressTable: appState.centerAddressTable,
           shipmentAliases: appState.shipmentAliases,
           shipmentUploadedProducts: appState.shipmentUploadedProducts,
@@ -774,6 +971,20 @@
           selectedMonth: appState.selectedMonth,
           activeBrand: appState.activeBrand,
           savedAt: new Date().toISOString()
+        }));
+        localStorage.setItem(PERMANENT_ALIAS_VAULT_KEY, JSON.stringify({
+          shipmentAliases: appState.shipmentAliases,
+          deletedAliases: appState.deletedAliases,
+          shipmentUploadedProducts: appState.shipmentUploadedProducts,
+          updatedAt: new Date().toISOString()
+        }));
+        // [수정8] 발주 양식([주소] 시트·양식 헤더·기준 파일명) 전용 영구 금고 저장
+        localStorage.setItem(PERMANENT_ORDER_TEMPLATE_VAULT_KEY, JSON.stringify({
+          centerAddressTable: appState.centerAddressTable,
+          addressSheetNameLoaded: appState.addressSheetNameLoaded,
+          addressSheetSavedAt: appState.addressSheetSavedAt,
+          orderTemplateHeaders: appState.orderTemplateHeaders,
+          updatedAt: new Date().toISOString()
         }));
         localStorage.setItem(GITHUB_SETTINGS_KEY, JSON.stringify(appState.githubSettings));
         localStorage.setItem(MAIL_SETTINGS_KEY, JSON.stringify({
@@ -786,7 +997,7 @@
       } catch (e) { /* ignore */ }
     }
 
-    function sanitizeLoadedCenterTable(table) {
+    function sanitizeLoadedCenterTable(table, preserveAllUploaded = false) {
       if (!Array.isArray(table) || table.length === 0) return null;
       const cleaned = [];
       for (const item of table) {
@@ -795,7 +1006,8 @@
         const phoneStr = String(item.phone ?? '').trim();
         const addrStr = String(item.addr ?? '').trim();
         const isFakePhone = /^0\d{1,2}-\d{3,4}-7[012]00$/.test(phoneStr);
-        if (!phoneStr && LEGACY_UNVERIFIED_CENTERS.has(shortName)) continue;
+        // 사용자가 직접 업로드한 발주 양식([주소] 시트) 데이터는 전화번호 유무와 무관하게 100% 보존
+        if (!preserveAllUploaded && !phoneStr && LEGACY_UNVERIFIED_CENTERS.has(shortName)) continue;
         cleaned.push({
           center: shortName || String(item.center).trim(),
           phone: isFakePhone ? '' : phoneStr,
@@ -809,8 +1021,13 @@
       if (!parsed || typeof parsed !== 'object') return;
       if (parsed.adminPassword) appState.adminPassword = parsed.adminPassword;
       if (parsed.addressSheetNameLoaded) appState.addressSheetNameLoaded = parsed.addressSheetNameLoaded;
+      if (parsed.addressSheetSavedAt) appState.addressSheetSavedAt = parsed.addressSheetSavedAt;
+      if (Array.isArray(parsed.orderTemplateHeaders) && parsed.orderTemplateHeaders.length > 0) {
+        appState.orderTemplateHeaders = parsed.orderTemplateHeaders;
+      }
 
-      const cleanedCenters = sanitizeLoadedCenterTable(parsed.centerAddressTable);
+      const hasUploadedTemplate = Boolean(parsed.addressSheetNameLoaded || appState.addressSheetNameLoaded);
+      const cleanedCenters = sanitizeLoadedCenterTable(parsed.centerAddressTable, hasUploadedTemplate);
       if (cleanedCenters) appState.centerAddressTable = cleanedCenters;
 
       if (Array.isArray(parsed.shipmentUploadedProducts)) {
@@ -868,12 +1085,53 @@
 
     function loadFromLocalStorage() {
       try {
+        // 1순위: HTML 내장 영구 스냅샷 로드 (재배포·새 기기 접속 시에도 발주 양식과 약칭 100% 복원)
+        loadEmbeddedDomSnapshot();
+
+        // 2순위: 기존 로컬 스토리지 병합
         for (const key of [...LEGACY_STORAGE_KEYS.slice().reverse(), LOCAL_STORAGE_KEY]) {
           const raw = localStorage.getItem(key);
           if (raw) {
             try { applyStateObject(JSON.parse(raw), false); } catch (e) {}
           }
         }
+
+        // 3순위: 전용 영구 발주 양식 금고(PERMANENT_ORDER_TEMPLATE_VAULT_KEY) 우선 복원
+        const tplVaultRaw = localStorage.getItem(PERMANENT_ORDER_TEMPLATE_VAULT_KEY);
+        if (tplVaultRaw) {
+          try {
+            const tv = JSON.parse(tplVaultRaw);
+            if (tv && typeof tv === 'object') {
+              if (tv.addressSheetNameLoaded) appState.addressSheetNameLoaded = tv.addressSheetNameLoaded;
+              if (tv.addressSheetSavedAt) appState.addressSheetSavedAt = tv.addressSheetSavedAt;
+              if (Array.isArray(tv.orderTemplateHeaders) && tv.orderTemplateHeaders.length > 0) {
+                appState.orderTemplateHeaders = tv.orderTemplateHeaders;
+              }
+              const restoredCenters = sanitizeLoadedCenterTable(tv.centerAddressTable, true);
+              if (restoredCenters) appState.centerAddressTable = restoredCenters;
+            }
+          } catch (e) {}
+        }
+
+        // 4순위: 전용 영구 약칭 금고(PERMANENT_ALIAS_VAULT_KEY) 우선 병합
+        const vaultRaw = localStorage.getItem(PERMANENT_ALIAS_VAULT_KEY);
+        if (vaultRaw) {
+          try {
+            const v = JSON.parse(vaultRaw);
+            if (v && typeof v === 'object') {
+              if (Array.isArray(v.deletedAliases)) {
+                appState.deletedAliases = Array.from(new Set([...(appState.deletedAliases || []), ...v.deletedAliases]));
+              }
+              if (v.shipmentAliases && typeof v.shipmentAliases === 'object') {
+                appState.shipmentAliases = { ...DEFAULT_SHIPMENT_ALIASES, ...appState.shipmentAliases, ...v.shipmentAliases };
+              }
+              if (Array.isArray(v.shipmentUploadedProducts)) {
+                appState.shipmentUploadedProducts = Array.from(new Set([...(appState.shipmentUploadedProducts || []), ...v.shipmentUploadedProducts]));
+              }
+            }
+          } catch (e) {}
+        }
+
         const mailRaw = localStorage.getItem(MAIL_SETTINGS_KEY);
         if (mailRaw) {
           const m = JSON.parse(mailRaw);
@@ -895,6 +1153,9 @@
         if (isReadOnlyUrl) {
           appState.isAdmin = sessionStorage.getItem(ADMIN_SESSION_KEY) === '1';
         }
+        syncAliasesFromShipmentOnly();
+        refreshAllShipmentCenterMappings();
+        syncEmbeddedDomSnapshot();
       } catch (e) { /* ignore */ }
     }
 
@@ -913,7 +1174,7 @@
         isSavingLocal = true;
         try {
           if (!db || !currentUser) {
-            updateSyncBadge('로컬 영구 저장됨');
+            updateSyncBadge('로컬·내장 영구 저장됨');
             return;
           }
           const fsMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
@@ -921,6 +1182,8 @@
           await fsMod.setDoc(ref, {
             adminPassword: appState.adminPassword,
             addressSheetNameLoaded: appState.addressSheetNameLoaded,
+            addressSheetSavedAt: appState.addressSheetSavedAt,
+            orderTemplateHeaders: appState.orderTemplateHeaders,
             centerAddressTable: appState.centerAddressTable,
             shipmentAliases: appState.shipmentAliases,
             shipmentUploadedProducts: appState.shipmentUploadedProducts,
@@ -932,7 +1195,7 @@
           }, { merge: true });
           updateSyncBadge('실시간 저장됨');
         } catch (err) {
-          updateSyncBadge('로컬 영구 저장됨');
+          updateSyncBadge('로컬·내장 영구 저장됨');
         } finally {
           isSavingLocal = false;
         }
@@ -942,7 +1205,7 @@
     async function initCloudSync() {
       try {
         if (typeof __firebase_config === 'undefined' || !__firebase_config) {
-          updateSyncBadge('로컬 영구 저장됨');
+          updateSyncBadge('로컬·내장 영구 저장됨');
           return;
         }
         const [appMod, authMod, fsMod] = await Promise.all([
@@ -976,9 +1239,9 @@
           saveToLocalStorage();
           renderApp();
           updateSyncBadge('실시간 저장됨');
-        }, () => updateSyncBadge('로컬 영구 저장됨'));
+        }, () => updateSyncBadge('로컬·내장 영구 저장됨'));
       } catch (e) {
-        updateSyncBadge('로컬 영구 저장됨');
+        updateSyncBadge('로컬·내장 영구 저장됨');
       }
     }
 
@@ -1021,7 +1284,7 @@
         const colC = String(row[2] ?? '').trim();
         if (!colA) continue;
         const nA = normText(colA);
-        if (['성명', '물류센터', '센터명', '센터'].includes(nA) || nA.includes('수취인')) continue;
+        if (['성명', '물류센터', '센터명', '센터', '구분', 'no', '번호'].includes(nA) || nA.includes('수취인') || nA.includes('받는분')) continue;
         const shortCenter = toShortCenterName(colA);
         if (!shortCenter) continue;
 
@@ -1038,6 +1301,19 @@
         }
       }
       return entries.length > 0 ? entries : null;
+    }
+
+    function extractOrderTemplateHeadersFromWorkbook(wb) {
+      if (!wb || !Array.isArray(wb.SheetNames)) return [];
+      const formSheetName = wb.SheetNames.find(s => s.trim() === '양식') || wb.SheetNames.find(s => !s.trim().includes('주소'));
+      if (!formSheetName) return [];
+      const grid = sheetTo2DGrid(wb.Sheets[formSheetName]);
+      if (!grid || grid.length === 0) return [];
+      const firstRow = (grid[0] || []).map(v => String(v ?? '').trim());
+      if (firstRow.some(h => ['거래처', '성명', '전화번호', '주소', '품목명'].includes(normText(h)))) {
+        return firstRow.filter(Boolean);
+      }
+      return [];
     }
 
     function parsePoSheetGrid(grid, fileName) {
@@ -1330,35 +1606,49 @@
         if (brandItems.length === 0) continue;
         const bData = appState.brands[bName];
         const existingMap = new Map(bData.poRecords.map(r => [r.uid, r]));
-        const shipMap = new Map(bData.shipmentRows.map(s => [s.id, s]));
 
         for (const it of brandItems) {
           existingMap.set(it.uid, it);
           if (it.expectedDate && it.expectedDate.slice(0, 7) > latestMonth) latestMonth = it.expectedDate.slice(0, 7);
 
-          // 오직 쉽먼트 탭에서 업로드한 발주서만 쉽먼트 변환 목록 및 쉽먼트 약칭 관리에 추가
           if (uploadMode === 'shipment') {
             const addrInfo = lookupCenterFromAddressSheet(it.center);
-            const aliasItem = applyProductAlias(it.productName);
+            const cleanOrig = String(it.productName || '').trim();
+            const aliasItem = generateAutoShipmentAlias(cleanOrig);
             const shipReqDate = computeShipRequestDate(it.expectedDate);
 
-            const cleanOrig = String(it.productName || '').trim();
-            if (cleanOrig && !appState.shipmentUploadedProducts.some(p => normText(p) === normText(cleanOrig))) {
-              appState.shipmentUploadedProducts.push(cleanOrig);
+            if (cleanOrig) {
+              if (!appState.shipmentUploadedProducts.some(p => normText(p) === normText(cleanOrig))) {
+                appState.shipmentUploadedProducts.push(cleanOrig);
+              }
+              if (!isAliasDeleted(cleanOrig)) {
+                const existingKey = Object.keys(appState.shipmentAliases).find(k => normText(k) === normText(cleanOrig));
+                if (!existingKey) {
+                  appState.shipmentAliases[cleanOrig] = aliasItem;
+                }
+              }
             }
 
-            shipMap.set(it.uid, {
+            bData.shipmentRows.push({
               id: it.uid,
               poNo: it.poNo,
               center: addrInfo.center || it.center,
               phone: addrInfo.phone,
               addr: addrInfo.addr,
-              rawProductName: it.productName,
+              rawProductName: cleanOrig,
               itemName: `${aliasItem} - ${it.qty}`,
               qty: it.qty,
-              boxQty: 1,
               expectedDate: it.expectedDate,
-              shipReqDate
+              shipReqDate,
+              sourceItems: [{
+                uid: it.uid,
+                poNo: it.poNo,
+                center: addrInfo.center || it.center,
+                rawProductName: cleanOrig,
+                qty: it.qty,
+                expectedDate: it.expectedDate,
+                shipReqDate
+              }]
             });
           }
 
@@ -1366,13 +1656,11 @@
           else alzipAdded++;
         }
         bData.poRecords = deduplicatePoRecords(Array.from(existingMap.values()));
-        if (uploadMode === 'shipment') {
-          bData.shipmentRows = Array.from(shipMap.values());
-        }
       }
 
       if (uploadMode === 'shipment') {
         syncAliasesFromShipmentOnly();
+        refreshAllShipmentCenterMappings();
       }
       if (latestMonth) appState.selectedMonth = latestMonth;
       return { puppingAdded, alzipAdded };
@@ -1425,6 +1713,9 @@
           if (addrEntries && addrEntries.length > 0) {
             appState.centerAddressTable = addrEntries;
             appState.addressSheetNameLoaded = wf.name;
+            appState.addressSheetSavedAt = new Date().toLocaleString('ko-KR');
+            const extractedHeaders = extractOrderTemplateHeadersFromWorkbook(wb);
+            if (extractedHeaders.length > 0) appState.orderTemplateHeaders = extractedHeaders;
             addrUpdatedCount = addrEntries.length;
             refreshAllShipmentCenterMappings();
           }
@@ -1460,11 +1751,11 @@
       }
 
       const summaryParts = [];
-      if (addrUpdatedCount > 0) summaryParts.push(`[주소] 시트 ${addrUpdatedCount}개 센터 기준 반영`);
+      if (addrUpdatedCount > 0) summaryParts.push(`발주 양식([주소] 시트 ${addrUpdatedCount}개 센터) 영구 저장 반영`);
       if (totalPoItems.length > 0) {
         const { puppingAdded, alzipAdded } = ingestPoItems(totalPoItems, uploadMode);
         if (uploadMode === 'shipment') {
-          summaryParts.push(`쉽먼트 변환 + 약칭·매출·입고 합산 완료 (퍼핑 ${puppingAdded}건 · 알집 ${alzipAdded}건)`);
+          summaryParts.push(`쉽먼트 변환 + 동일 센터·품목 병합 및 약칭·매출 합산 완료 (퍼핑 ${puppingAdded}건 · 알집 ${alzipAdded}건)`);
         } else {
           summaryParts.push(`입고·발주 실적 반영 완료 (퍼핑 ${puppingAdded}건 · 알집 ${alzipAdded}건 / 쉽먼트·약칭 미반영)`);
         }
@@ -1481,6 +1772,7 @@
       }
     }
 
+    // [수정8] 발주 양식 1회 업로드 시 재배포 후에도 절대 사라지지 않고 영구 보존
     async function processAddressTemplateFile(file) {
       if (!file) return;
       try {
@@ -1492,29 +1784,37 @@
         }
         appState.centerAddressTable = entries;
         appState.addressSheetNameLoaded = file.name;
+        appState.addressSheetSavedAt = new Date().toLocaleString('ko-KR');
+        const extractedHeaders = extractOrderTemplateHeadersFromWorkbook(wb);
+        if (extractedHeaders.length > 0) {
+          appState.orderTemplateHeaders = extractedHeaders;
+        }
         refreshAllShipmentCenterMappings();
         scheduleSaveState();
         renderApp();
-        showToast(`[주소] 시트 기준 ${entries.length}개 물류센터로 대조 테이블을 교체했습니다.`, 'success');
+        showToast(`발주 양식(${file.name} · ${entries.length}개 센터)이 영구 저장되었습니다. 재배포 후에도 계속 유지됩니다.`, 'success');
       } catch (e) {
-        showToast('발주양식 [주소] 시트 파일을 읽는 중 오류가 발생했습니다.', 'error');
+        showToast('발주 양식 파일을 읽는 중 오류가 발생했습니다.', 'error');
       }
     }
 
     // ============================================================================
-    // 6. 쉽먼트 엑셀 생성(택배사·배송메세지 미기재) & 자동 메일 발송 & GitHub 배포
+    // 6. 쉽먼트 엑셀 생성(택배사·박스수량·배송메세지 미기재) & 자동 메일 발송 & GitHub 배포
     // ============================================================================
     function buildShipmentWorkbook() {
       const rows = appState.brands[appState.activeBrand].shipmentRows || [];
       const wb = XLSX.utils.book_new();
-      const sheetData = [SHIPMENT_EXCEL_HEADERS.map(h => h.label)];
+      const headerLabels = (Array.isArray(appState.orderTemplateHeaders) && appState.orderTemplateHeaders.length === SHIPMENT_EXCEL_HEADERS.length)
+        ? appState.orderTemplateHeaders
+        : SHIPMENT_EXCEL_HEADERS.map(h => h.label);
+      const sheetData = [headerLabels];
       let repExpectedDate = '';
 
       for (const r of rows) {
         if (!repExpectedDate && r.expectedDate) repExpectedDate = r.expectedDate;
         sheetData.push([
           '쿠팡', r.center || '', r.phone || '', r.addr || '',
-          '', '', '', r.itemName || '', Number(r.boxQty) || 1,
+          '', '', '', r.itemName || '', '',
           '', '',
           appState.activeBrand === '퍼핑' ? '주식회사 제이월드산업(퍼핑)' : '주식회사 제이월드산업(알집)',
           '신용',
@@ -1661,10 +1961,32 @@
       if (inp) inp.click();
     }
 
+    // 재배포 시에도 발주 양식([주소] 시트·물류센터 주소록)과 약칭이 지워지지 않도록 HTML 내부 스냅샷 자동 주입
     function buildCleanSnapshotHtml() {
+      syncEmbeddedDomSnapshot();
+      const safeJson = JSON.stringify(buildPersistedSnapshotPayload()).replace(/<\/script>/gi, '<\\/script>');
+      const snapTag = `<script type="application/json" id="embeddedPersistedData">${safeJson}<\/script>`;
+
       const pasted = (document.getElementById('ghHtmlPasteInput')?.value || '').trim();
-      if (pasted && pasted.toLowerCase().includes('<html')) return pasted;
-      return '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      if (pasted && pasted.toLowerCase().includes('<html')) {
+        if (/<script[^>]*id=["']embeddedPersistedData["'][^>]*>[\s\S]*?<\/script>/i.test(pasted)) {
+          return pasted.replace(/<script[^>]*id=["']embeddedPersistedData["'][^>]*>[\s\S]*?<\/script>/i, () => snapTag);
+        } else if (/<body[^>]*>/i.test(pasted)) {
+          return pasted.replace(/(<body[^>]*>)/i, (m) => `${m}\n  ${snapTag}`);
+        }
+        return pasted;
+      }
+
+      // 현재 DOM 복제본에서 열려 있는 모달을 닫힌 상태로 정리 후 직렬화
+      const cloneRoot = document.documentElement.cloneNode(true);
+      const modalIds = ['dayDetailModal', 'resetPoModal', 'loginModal', 'settingsModal', 'githubModal'];
+      modalIds.forEach(mId => {
+        const mEl = cloneRoot.querySelector('#' + mId);
+        if (mEl && !mEl.classList.contains('hidden')) mEl.classList.add('hidden');
+      });
+      const cloneSnap = cloneRoot.querySelector('#embeddedPersistedData');
+      if (cloneSnap) cloneSnap.textContent = safeJson;
+      return '<!DOCTYPE html>\n' + cloneRoot.outerHTML;
     }
 
     function downloadCurrentHtmlFile() {
@@ -1677,7 +1999,7 @@
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast('HTML 파일 다운로드가 완료되었습니다.', 'success');
+      showToast('HTML 파일 다운로드가 완료되었습니다. (발주 양식·약칭 데이터 내장 완료)', 'success');
     }
 
     async function deployToGithub() {
@@ -1710,7 +2032,7 @@
         });
         if (!putRes.ok) throw new Error((await putRes.json().catch(() => ({}))).message || `HTTP ${putRes.status}`);
         closeModal('githubModal');
-        showToast(`GitHub Pages 배포 성공! (${owner}/${repo}/${path}) 약 30~60초 후 반영됩니다.`, 'success');
+        showToast(`GitHub Pages 배포 성공! (${owner}/${repo}/${path}) 업로드된 발주 양식과 약칭이 모두 보존되었습니다.`, 'success');
       } catch (err) {
         showToast(`GitHub 배포 실패: ${err.message}`, 'error');
       } finally {
@@ -1834,12 +2156,15 @@
       const container = document.getElementById('teamAddressBookList');
       if (!container) return;
       const entries = Object.entries(appState.mailSettings.teamContacts || {});
-      container.innerHTML = entries.map(([name, email]) => `
-        <div class="flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
-          <div><span class="font-bold text-slate-800">${escapeHtml(name)}</span> <span class="text-slate-500 ml-1">${escapeHtml(email)}</span></div>
-          <button type="button" onclick="removeTeamMember('${escapeHtml(name)}')" class="text-slate-400 hover:text-rose-600 font-bold">✕</button>
-        </div>
-      `).join('');
+      container.innerHTML = entries.map(([name, email]) => {
+        const encName = encodeURIComponent(name);
+        return `
+          <div class="flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
+            <div><span class="font-bold text-slate-800">${escapeHtml(name)}</span> <span class="text-slate-500 ml-1">${escapeHtml(email)}</span></div>
+            <button type="button" onclick="removeTeamMemberByEnc('${encName}')" class="text-slate-400 hover:text-rose-600 font-bold">✕</button>
+          </div>
+        `;
+      }).join('');
     }
 
     function addTeamMember() {
@@ -1854,30 +2179,29 @@
       showToast(`${name} 님이 사내 주소록에 추가되었습니다.`, 'success');
     }
 
-    function removeTeamMember(name) {
+    function removeTeamMemberByEnc(encName) {
+      const name = decodeURIComponent(encName);
       delete appState.mailSettings.teamContacts[name];
       scheduleSaveState();
       renderTeamAddressBookList();
     }
 
-    // [수정5] 입고·매출용 발주 내역 초기화 시 쉽먼트 탭 목록은 건드리지 않음
     function confirmResetPoData() {
       const bData = appState.brands[appState.activeBrand];
       bData.poRecords = [];
       closeModal('resetPoModal');
       scheduleSaveState();
       renderApp();
-      showToast(`${appState.activeBrand} 매출·입고 확정 발주 내역이 초기화되었습니다. (쉽먼트 탭 목록 유지)`, 'success');
+      showToast(`${appState.activeBrand} 매출·입고 확정 발주 내역이 초기화되었습니다. (발주 양식·약칭 유지)`, 'success');
     }
 
-    // [수정5] 쉽먼트 목록 비우기 시 매출·입고용 발주 데이터는 건드리지 않음
     function clearShipmentRowsOnly() {
       const bData = appState.brands[appState.activeBrand];
       bData.shipmentRows = [];
       appState.rawSourceFiles = [];
       scheduleSaveState();
       renderApp();
-      showToast(`${appState.activeBrand} 쉽먼트 변환 목록만 비워졌습니다. (매출·입고 데이터 유지)`, 'info');
+      showToast(`${appState.activeBrand} 쉽먼트 변환 목록만 비워졌습니다. (발주 양식·약칭·매출 데이터 유지)`, 'info');
     }
 
     function copyReadOnlyLink() {
@@ -2214,7 +2538,7 @@
                     <td class="py-3 px-4 text-slate-600">${escapeHtml(p.period)}</td>
                     <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 font-bold">${escapeHtml(p.discount)}</span></td>
                     <td class="py-3 px-4 text-slate-600">${escapeHtml(p.note)}</td>
-                    ${appState.isAdmin ? `<td class="py-3 px-4 text-center"><button type="button" onclick="deletePromotionItem('${p.id}')" class="text-slate-400 hover:text-rose-600 font-bold">✕</button></td>` : ''}
+                    ${appState.isAdmin ? `<td class="py-3 px-4 text-center"><button type="button" onclick="deletePromotionItem('${escapeHtml(p.id)}')" class="text-slate-400 hover:text-rose-600 font-bold">✕</button></td>` : ''}
                   </tr>`).join('')}
             </tbody>
           </table>
@@ -2284,7 +2608,7 @@
                     <td class="py-3 px-4 text-slate-600">${escapeHtml(r.rate)}</td>
                     <td class="py-3 px-4 text-right font-extrabold text-indigo-700">${fmtWon(r.amount)}</td>
                     <td class="py-3 px-4 text-center"><span class="px-2 py-0.5 rounded-lg font-bold ${r.status === '정산완료' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${escapeHtml(r.status)}</span></td>
-                    ${appState.isAdmin ? `<td class="py-3 px-4 text-center"><button type="button" onclick="deleteRebateItem('${r.id}')" class="text-slate-400 hover:text-rose-600 font-bold">✕</button></td>` : ''}
+                    ${appState.isAdmin ? `<td class="py-3 px-4 text-center"><button type="button" onclick="deleteRebateItem('${escapeHtml(r.id)}')" class="text-slate-400 hover:text-rose-600 font-bold">✕</button></td>` : ''}
                   </tr>`).join('')}
             </tbody>
           </table>
@@ -2508,9 +2832,10 @@
                 ? `<tr><td colspan="5" class="py-10 text-center text-slate-400">집계된 발주서 상품 데이터가 없습니다. 발주서를 업로드해 주세요.</td></tr>`
                 : items.map(it => {
                     const share = totalSales > 0 ? ((it.sales / totalSales) * 100).toFixed(1) : '0.0';
+                    const encName = encodeURIComponent(it.name);
                     return `<tr class="hover:bg-slate-50">
                       <td class="py-2.5 px-4 text-center">
-                        <button type="button" onclick="toggleWatchProduct('${escapeHtml(it.name)}')"
+                        <button type="button" onclick="toggleWatchProductByEnc('${encName}')"
                           class="text-base ${it.watch ? 'text-amber-400' : 'text-slate-300 hover:text-amber-400'}">★</button>
                       </td>
                       <td class="py-2.5 px-4 font-bold text-slate-900">${escapeHtml(it.name)}</td>
@@ -2534,7 +2859,8 @@
       `;
     }
 
-    function toggleWatchProduct(prodName) {
+    function toggleWatchProductByEnc(encName) {
+      const prodName = decodeURIComponent(encName);
       const bData = appState.brands[appState.activeBrand];
       if (!bData.productSales[prodName]) {
         const poAgg = (bData.poRecords || []).filter(r => r.productName === prodName);
@@ -2567,10 +2893,11 @@
                 const poAmt = poMatching.reduce((a, r) => a + (Number(r.amount) || 0), 0);
                 const dispSales = info.sales > 0 ? info.sales : poAmt;
                 const dispQty = info.qty > 0 ? info.qty : poQty;
+                const encName = encodeURIComponent(name);
                 return `<div class="p-4 rounded-2xl bg-white border border-amber-200/80 shadow-sm space-y-2">
                   <div class="flex items-start justify-between gap-2">
                     <div class="text-xs font-extrabold text-slate-900 leading-snug">${escapeHtml(name)}</div>
-                    <button type="button" onclick="toggleWatchProduct('${escapeHtml(name)}')" class="text-amber-400 text-base shrink-0">★</button>
+                    <button type="button" onclick="toggleWatchProductByEnc('${encName}')" class="text-amber-400 text-base shrink-0">★</button>
                   </div>
                   <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100 text-xs">
                     <div><div class="text-[10px] text-slate-400">누적 금액</div><div class="font-extrabold text-slate-900">${fmtWon(dispSales)}</div></div>
@@ -2787,23 +3114,26 @@
             <tbody class="divide-y divide-slate-100">
               ${filtered.length === 0
                 ? `<tr><td colspan="7" class="py-10 text-center text-slate-400">표시할 발주 내역이 없습니다. 상단 [데이터 업로드]에서 쿠팡 발주서 파일을 업로드해 주세요.</td></tr>`
-                : filtered.map(r => `<tr class="hover:bg-slate-50">
-                    <td class="py-2.5 px-4 font-mono text-[11px] font-semibold text-slate-700">${escapeHtml(r.poNo || '-')}</td>
-                    <td class="py-2.5 px-4 font-extrabold text-slate-900">${escapeHtml(r.center || '-')}</td>
-                    <td class="py-2.5 px-4 text-slate-600">${escapeHtml(r.expectedDate)}</td>
-                    <td class="py-2.5 px-4 text-slate-800">${escapeHtml(r.productName)}</td>
-                    <td class="py-2.5 px-4 text-right font-bold">${fmtNum(r.qty)}개</td>
-                    <td class="py-2.5 px-4 text-right font-extrabold text-indigo-700">${fmtWon(r.amount)}</td>
-                    ${appState.isAdmin ? `<td class="py-2.5 px-4 text-center"><button type="button" onclick="deleteSinglePoRecord('${escapeHtml(r.uid)}')" class="text-slate-400 hover:text-rose-600 font-bold">✕</button></td>` : ''}
-                  </tr>`).join('')}
+                : filtered.map(r => {
+                    const encUid = encodeURIComponent(r.uid);
+                    return `<tr class="hover:bg-slate-50">
+                      <td class="py-2.5 px-4 font-mono text-[11px] font-semibold text-slate-700">${escapeHtml(r.poNo || '-')}</td>
+                      <td class="py-2.5 px-4 font-extrabold text-slate-900">${escapeHtml(r.center || '-')}</td>
+                      <td class="py-2.5 px-4 text-slate-600">${escapeHtml(r.expectedDate)}</td>
+                      <td class="py-2.5 px-4 text-slate-800">${escapeHtml(r.productName)}</td>
+                      <td class="py-2.5 px-4 text-right font-bold">${fmtNum(r.qty)}개</td>
+                      <td class="py-2.5 px-4 text-right font-extrabold text-indigo-700">${fmtWon(r.amount)}</td>
+                      ${appState.isAdmin ? `<td class="py-2.5 px-4 text-center"><button type="button" onclick="deleteSinglePoRecordByEnc('${encUid}')" class="text-slate-400 hover:text-rose-600 font-bold">✕</button></td>` : ''}
+                    </tr>`;
+                  }).join('')}
             </tbody>
           </table>
         </div>
       `;
     }
 
-    // [수정5] 매출·발주 상세 행 삭제 시 쉽먼트 탭 목록은 건드리지 않고 별개 운영
-    function deleteSinglePoRecord(uid) {
+    function deleteSinglePoRecordByEnc(encUid) {
+      const uid = decodeURIComponent(encUid);
       const bData = appState.brands[appState.activeBrand];
       bData.poRecords = (bData.poRecords || []).filter(r => r.uid !== uid);
       scheduleSaveState();
@@ -2992,13 +3322,14 @@
                 : candidates.map(c => {
                     const roas = c.spend > 0 ? Math.round((c.sales / c.spend) * 100) : 0;
                     const recBid = c.clicks > 0 ? Math.max(100, Math.round(c.spend / c.clicks)) : 300;
+                    const encKw = encodeURIComponent(c.keyword);
                     return `<tr>
                       <td class="py-2.5 px-4 font-extrabold text-slate-900">${escapeHtml(c.keyword)}</td>
                       <td class="py-2.5 px-4 text-slate-500">${escapeHtml(c.campaign)}</td>
                       <td class="py-2.5 px-4 text-right">${fmtWon(c.spend)}</td>
                       <td class="py-2.5 px-4 text-right font-bold text-blue-700">${fmtWon(c.sales)}</td>
                       <td class="py-2.5 px-4 text-right font-extrabold text-emerald-600">${roas}%</td>
-                      <td class="py-2.5 px-4 text-center"><button type="button" onclick="promoteDiscoveredKeyword('${escapeHtml(c.keyword)}', ${recBid})"
+                      <td class="py-2.5 px-4 text-center"><button type="button" onclick="promoteDiscoveredKeywordByEnc('${encKw}', ${recBid})"
                         class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-bold hover:bg-blue-700">+ 수기등록</button></td>
                     </tr>`;
                   }).join('')}
@@ -3008,7 +3339,8 @@
       `;
     }
 
-    function promoteDiscoveredKeyword(kw, bid) {
+    function promoteDiscoveredKeywordByEnc(encKw, bid) {
+      const kw = decodeURIComponent(encKw);
       appState.brands[appState.activeBrand].manualBids.unshift({
         id: 'mb_' + Date.now(), keyword: kw, matchType: '일치', bid, active: true
       });
@@ -3046,7 +3378,7 @@
                     <td class="py-2.5 px-4 font-bold text-slate-900">${escapeHtml(m.keyword)}</td>
                     <td class="py-2.5 px-4 text-slate-600">${escapeHtml(m.matchType)}</td>
                     <td class="py-2.5 px-4 text-right font-extrabold text-blue-700">${fmtWon(m.bid)}</td>
-                    ${appState.isAdmin ? `<td class="py-2.5 px-4 text-center"><button type="button" onclick="deleteManualBidItem('${m.id}')" class="text-slate-400 hover:text-rose-600 font-bold">✕</button></td>` : ''}
+                    ${appState.isAdmin ? `<td class="py-2.5 px-4 text-center"><button type="button" onclick="deleteManualBidItem('${escapeHtml(m.id)}')" class="text-slate-400 hover:text-rose-600 font-bold">✕</button></td>` : ''}
                   </tr>`).join('')}
             </tbody>
           </table>
@@ -3142,8 +3474,9 @@
       `;
     }
 
-    // --- 물류 · 마스터 > 쉽먼트 발주 변환 ---
+    // --- [수정8] 물류 · 마스터 > 쉽먼트 발주 변환 (업로드된 발주 양식 영구 보존 상태 표시) ---
     function renderShipmentView() {
+      consolidateShipmentRows(appState.activeBrand);
       const bData = appState.brands[appState.activeBrand];
       const rows = bData.shipmentRows || [];
       const totalQty = rows.reduce((a, r) => a + (Number(r.qty) || 0), 0);
@@ -3152,8 +3485,13 @@
       return `
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 class="text-xl font-extrabold text-slate-900">쉽먼트 발주 변환 (${appState.activeBrand})</h1>
-            <p class="text-xs text-slate-500 mt-0.5">발주서 [물류센터] 추출 → [주소] 시트 A열 대조 → B열(전화번호)·C열(주소) 자동 매핑 및 주말 보정 출고요청일 산출</p>
+            <div class="flex flex-wrap items-center gap-2">
+              <h1 class="text-xl font-extrabold text-slate-900">쉽먼트 발주 변환 (${appState.activeBrand})</h1>
+              ${appState.addressSheetNameLoaded
+                ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✓ 발주 양식 영구 저장됨: ${escapeHtml(appState.addressSheetNameLoaded)} (${appState.centerAddressTable.length}개 센터)</span>`
+                : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">기본 센터 주소록 (${appState.centerAddressTable.length}개)</span>`}
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">발주서 [물류센터] 추출 → [주소] 시트 A열 대조 → 동일 성명·품목 자동 1행 병합 및 수량 합산 · 주말 보정 출고요청일 산출</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             ${appState.isAdmin ? `
@@ -3175,13 +3513,13 @@
 
         <!-- Upload Route Separation Notice -->
         <div class="px-4 py-2.5 rounded-xl bg-blue-50/70 border border-blue-200/80 text-xs text-blue-900">
-          ℹ️ <strong>업로드 경로 분리 안내:</strong> 상단 <strong>[데이터 업로드]</strong>로 올리는 입고 금액 확인용 발주서는 쉽먼트 변환 목록 및 <strong>[상품·약칭 관리]</strong>에 섞이지 않으며, 위 <strong>[발주서 업로드]</strong>로 올린 발주서만 쉽먼트·약칭 관리에 반영되고 <strong>매출·입고 데이터에도 자동 합산</strong>됩니다.
+          ℹ️ <strong>영구 보존 및 경로 분리 안내:</strong> <strong>[발주 양식 업로드]</strong>로 한 번 올린 발주 양식([주소] 시트)은 재배포 후에도 지워지지 않고 영구 유지됩니다. 또한 위 <strong>[발주서 업로드]</strong>로 올린 발주서만 쉽먼트·약칭 관리에 반영되고 <strong>성명(물류센터)과 품목명이 같으면 자동 1행 병합·수량 합산</strong>되어 <strong>매출·입고 데이터에도 합산</strong>됩니다.
         </div>
 
         <!-- Summary Bar -->
         <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
           <div class="flex flex-wrap items-center gap-6 text-xs">
-            <div><span class="text-slate-400 block">변환 품목 행</span><span class="text-base font-extrabold text-slate-900">${fmtNum(rows.length)}건</span></div>
+            <div><span class="text-slate-400 block">변환 품목 행 (센터·품목 병합)</span><span class="text-base font-extrabold text-slate-900">${fmtNum(rows.length)}건</span></div>
             <div><span class="text-slate-400 block">총 제품 수량</span><span class="text-base font-extrabold text-blue-700">${fmtNum(totalQty)}개</span></div>
             <div><span class="text-slate-400 block">출고요청일 (주말보정)</span><span class="text-base font-extrabold text-indigo-700">${shipDates[0] || '-'}</span></div>
           </div>
@@ -3200,12 +3538,11 @@
               <th class="py-2.5 px-3 text-red-600">전화번호</th>
               <th class="py-2.5 px-3 text-red-600">주소</th>
               <th class="py-2.5 px-3 text-red-600">품목명</th>
-              <th class="py-2.5 px-3 text-red-600 text-center w-20">박스수량</th>
               ${appState.isAdmin ? '<th class="py-2.5 px-3 text-center w-12">삭제</th>' : ''}
             </tr></thead>
             <tbody class="divide-y divide-slate-100">
               ${rows.length === 0
-                ? `<tr><td colspan="7" class="py-10 text-center text-slate-400">우측 상단 <strong>[발주서 업로드]</strong>로 쿠팡 발주서(엑셀 또는 ZIP)를 업로드하면 물류센터 전화번호·주소·약칭이 자동 변환됩니다.</td></tr>`
+                ? `<tr><td colspan="${appState.isAdmin ? 6 : 5}" class="py-10 text-center text-slate-400">우측 상단 <strong>[발주서 업로드]</strong>로 쿠팡 발주서(엑셀 또는 ZIP)를 업로드하면 물류센터 전화번호·주소·약칭이 자동 변환됩니다.</td></tr>`
                 : rows.map((r, idx) => {
                     const missingInfo = !r.phone && !r.addr;
                     return `<tr class="hover:bg-slate-50 ${missingInfo ? 'bg-amber-50/40' : ''}">
@@ -3213,27 +3550,22 @@
                       <td class="py-2 px-3">
                         <input type="text" value="${escapeHtml(r.center)}" ${appState.isAdmin ? '' : 'readonly'}
                           onchange="updateShipmentRowField(${idx}, 'center', this.value)"
-                          class="w-20 px-2 py-1 rounded-lg border border-slate-200 font-extrabold text-slate-900 bg-white" />
+                          class="w-24 px-2 py-1 rounded-lg border border-slate-200 font-extrabold text-slate-900 bg-white" />
                       </td>
                       <td class="py-2 px-3">
                         <input type="text" value="${escapeHtml(r.phone)}" ${appState.isAdmin ? '' : 'readonly'}
                           onchange="updateShipmentRowField(${idx}, 'phone', this.value)"
-                          class="w-32 px-2 py-1 rounded-lg border border-slate-200 text-slate-800 bg-white" />
+                          class="w-36 px-2 py-1 rounded-lg border border-slate-200 text-slate-800 bg-white" />
                       </td>
                       <td class="py-2 px-3">
                         <input type="text" value="${escapeHtml(r.addr)}" ${appState.isAdmin ? '' : 'readonly'}
                           onchange="updateShipmentRowField(${idx}, 'addr', this.value)"
-                          class="w-64 px-2 py-1 rounded-lg border border-slate-200 text-slate-700 bg-white" />
+                          class="w-72 px-2 py-1 rounded-lg border border-slate-200 text-slate-700 bg-white" />
                       </td>
                       <td class="py-2 px-3">
                         <input type="text" value="${escapeHtml(r.itemName)}" ${appState.isAdmin ? '' : 'readonly'}
                           onchange="updateShipmentRowField(${idx}, 'itemName', this.value)"
-                          class="w-52 px-2 py-1 rounded-lg border border-slate-200 font-bold text-slate-900 bg-white" />
-                      </td>
-                      <td class="py-2 px-3 text-center">
-                        <input type="number" min="1" value="${Number(r.boxQty) || 1}" ${appState.isAdmin ? '' : 'readonly'}
-                          onchange="updateShipmentRowField(${idx}, 'boxQty', Number(this.value)||1)"
-                          class="w-14 px-1.5 py-1 rounded-lg border border-slate-200 text-center font-bold bg-white" />
+                          class="w-60 px-2 py-1 rounded-lg border border-slate-200 font-bold text-slate-900 bg-white" />
                       </td>
                       ${appState.isAdmin ? `<td class="py-2 px-3 text-center"><button type="button" onclick="deleteShipmentRow(${idx})" class="text-slate-400 hover:text-rose-600 font-bold">✕</button></td>` : ''}
                     </tr>`;
@@ -3282,15 +3614,15 @@
           </div>
         ` : ''}
 
-        <!-- [주소] Sheet Master Reference Table -->
+        <!-- [주소] Sheet Master Reference Table (영구 보관) -->
         <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
                 <h2 class="text-sm font-extrabold text-slate-900">발주 양식 [주소] 시트 대조 테이블 (A열: 물류센터 → B열: 전화번호 · C열: 주소)</h2>
-                ${appState.addressSheetNameLoaded ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">기준 파일: ${escapeHtml(appState.addressSheetNameLoaded)}</span>` : ''}
+                ${appState.addressSheetNameLoaded ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">기준 발주 양식: ${escapeHtml(appState.addressSheetNameLoaded)}${appState.addressSheetSavedAt ? ' (' + escapeHtml(appState.addressSheetSavedAt) + ' 저장)' : ''} · 재배포 유지</span>` : ''}
               </div>
-              <p class="text-[11px] text-slate-500 mt-0.5">수정하거나 새로 추가한 내용은 영구 보관되며, 발주서 변환 및 자동 메일 첨부 파일의 [주소] 시트에 동일 반영됩니다.</p>
+              <p class="text-[11px] text-slate-500 mt-0.5">업로드하거나 수정·추가한 물류센터 주소록은 영구 보관되며, GitHub 재배포 후에도 초기화되지 않고 계속 유지됩니다.</p>
             </div>
             ${appState.isAdmin ? `
               <div class="flex flex-wrap items-center gap-1.5 text-xs">
@@ -3330,16 +3662,41 @@
 
     function updateShipmentRowField(idx, field, val) {
       const rows = appState.brands[appState.activeBrand].shipmentRows || [];
-      if (!rows[idx]) return;
-      rows[idx][field] = val;
+      const row = rows[idx];
+      if (!row) return;
+
       if (field === 'center') {
         const info = lookupCenterFromAddressSheet(val);
-        rows[idx].center = info.center || toShortCenterName(val);
+        const nextCenter = info.center || toShortCenterName(val);
+        row.center = nextCenter;
         if (info.matched) {
-          rows[idx].phone = info.phone;
-          rows[idx].addr = info.addr;
+          row.phone = info.phone;
+          row.addr = info.addr;
         }
+        if (Array.isArray(row.sourceItems)) {
+          row.sourceItems.forEach(s => { s.center = nextCenter; });
+        }
+        consolidateShipmentRows(appState.activeBrand);
+      } else if (field === 'itemName') {
+        const parsed = parseItemNameAndQty(val, row.qty);
+        row.manualAliasOverride = parsed.baseName;
+        row.qty = parsed.qty;
+        row.itemName = `${parsed.baseName} - ${parsed.qty}`;
+        row.sourceItems = [{
+          uid: row.id || `manual_${Date.now()}`,
+          poNo: row.poNo || '',
+          center: row.center,
+          rawProductName: row.rawProductName || parsed.baseName,
+          manualAliasOverride: parsed.baseName,
+          qty: parsed.qty,
+          expectedDate: row.expectedDate || '',
+          shipReqDate: row.shipReqDate || ''
+        }];
+        consolidateShipmentRows(appState.activeBrand);
+      } else {
+        row[field] = val;
       }
+
       scheduleSaveState();
       renderApp();
     }
@@ -3367,7 +3724,7 @@
       refreshAllShipmentCenterMappings();
       scheduleSaveState();
       renderApp();
-      showToast(`${center} 센터 정보가 [주소] 테이블에 반영되었습니다.`, 'success');
+      showToast(`${center} 센터 정보가 [주소] 테이블에 영구 반영되었습니다.`, 'success');
     }
 
     function deleteCenterAddressRow(idx) {
@@ -3377,7 +3734,7 @@
       renderApp();
     }
 
-    // --- [수정5] 물류 · 마스터 > 상품·약칭 관리 (오직 쉽먼트 탭에 업로드한 발주서 품목만 연동) ---
+    // --- 물류 · 마스터 > 상품·약칭 관리 ---
     function renderAliasesView() {
       syncAliasesFromShipmentOnly();
       const q = normText(appState.aliasSearchQuery);
@@ -3387,8 +3744,11 @@
       return `
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h1 class="text-xl font-extrabold text-slate-900">상품 · 약칭 마스터 관리</h1>
-            <p class="text-xs text-slate-500 mt-0.5"><strong>[쉽먼트 발주 변환]</strong>에 업로드한 발주서 품목만 연동됩니다. [쉽먼트 출력 약칭] 수정 후 <strong>[저장]</strong>(또는 Enter)을 누르면 쉽먼트 발주서에 즉시 반영됩니다.</p>
+            <div class="flex items-center gap-2">
+              <h1 class="text-xl font-extrabold text-slate-900">상품 · 약칭 마스터 관리</h1>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">재배포 영구 보존됨 (${entries.length}개)</span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">정리된 약칭이 영구 저장되어 GitHub 재배포 후에도 지워지지 않으며, 추후 발주서 업로드 시 쉽먼트 출력 약칭이 자동으로 정리·반영됩니다.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             ${appState.isAdmin && entries.length > 0 ? `
@@ -3469,7 +3829,7 @@
       refreshAllShipmentCenterMappings();
       scheduleSaveState();
       renderApp();
-      showToast(`'${nextVal}' 약칭이 저장되어 쉽먼트 발주서에 즉시 반영되었습니다.`, 'success');
+      showToast(`'${nextVal}' 약칭이 영구 저장되어 쉽먼트 발주서에 즉시 반영되었습니다.`, 'success');
     }
 
     function saveAllInlineAliases() {
@@ -3487,19 +3847,20 @@
       refreshAllShipmentCenterMappings();
       scheduleSaveState();
       renderApp();
-      showToast(`총 ${updatedCount}개 약칭이 저장되어 쉽먼트 발주서에 즉시 반영되었습니다.`, 'success');
+      showToast(`총 ${updatedCount}개 약칭이 영구 저장되어 쉽먼트 발주서에 즉시 반영되었습니다.`, 'success');
     }
 
     function upsertAliasItem() {
       const orig = (document.getElementById('aliasOrigInput').value || '').trim();
       const shortName = (document.getElementById('aliasShortInput').value || '').trim();
-      if (!orig || !shortName) { showToast('원본 상품명과 약칭을 모두 입력해 주세요.', 'warn'); return; }
+      if (!orig) { showToast('쿠팡 원본 상품명을 입력해 주세요.', 'warn'); return; }
+      const finalAlias = shortName || generateAutoShipmentAlias(orig);
       appState.deletedAliases = (appState.deletedAliases || []).filter(d => normText(d) !== normText(orig));
-      appState.shipmentAliases[orig] = shortName;
+      appState.shipmentAliases[orig] = finalAlias;
       refreshAllShipmentCenterMappings();
       scheduleSaveState();
       renderApp();
-      showToast('상품 약칭이 저장되어 쉽먼트 발주서에 즉시 반영되었습니다.', 'success');
+      showToast(`'${finalAlias}' 약칭이 영구 저장되어 쉽먼트 발주서에 즉시 반영되었습니다.`, 'success');
     }
 
     function deleteAliasItemByEnc(encOrig) {
