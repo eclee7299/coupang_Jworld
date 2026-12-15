@@ -116,6 +116,10 @@
             <button type="button" data-nav="sales_top10" onclick="navigateTo('sales_top10')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">상승·하락 TOP10</button>
             <button type="button" data-nav="sales_compare" onclick="navigateTo('sales_compare')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">동기간 비교</button>
             <button type="button" data-nav="sales_po" onclick="navigateTo('sales_po')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">발주</button>
+            <button type="button" data-nav="cost_margin" onclick="navigateTo('cost_margin')" class="nav-item w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
+              <span>품목별 원가</span>
+              <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">단가·비율</span>
+            </button>
           </div>
         </div>
 
@@ -147,10 +151,6 @@
               <span id="sidebarShipmentBadge" class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-100 text-blue-700">0</span>
             </button>
             <button type="button" data-nav="aliases" onclick="navigateTo('aliases')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">상품·약칭 관리</button>
-            <button type="button" data-nav="cost_margin" onclick="navigateTo('cost_margin')" class="nav-item w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
-              <span>품목별 원가 · 수수료율</span>
-              <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">단가·비율</span>
-            </button>
           </div>
         </div>
       </div>
@@ -1181,10 +1181,6 @@
         <textarea id="ghHtmlPasteInput" rows="7" oninput="updateGithubPasteStatus()" placeholder="여기에 전체 HTML 코드(&lt;!DOCTYPE html&gt; ... &lt;/html&gt;)를 붙여넣으신 뒤 아래 [코드로 바로 배포] 버튼을 누르세요." class="w-full px-3 py-2 rounded-xl border border-slate-300 font-mono text-[11px] leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-500"></textarea>
         <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
           <span id="ghPasteStatusBar" class="text-[11px] font-semibold text-slate-500">현재 입력된 코드 없음 — 코드를 붙여넣으면 [코드로 바로 배포]할 수 있습니다.</span>
-          <label class="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer select-none">
-            <input id="ghMergeCurrentDataChk" type="checkbox" class="rounded border-slate-300 text-blue-600 focus:ring-blue-500">
-            <span>붙여넣은 코드에 현재 브라우저 데이터 덮어쓰기</span>
-          </label>
         </div>
       </div>
 
@@ -3196,8 +3192,7 @@
     function buildCleanSnapshotHtml(preferPasted = true) {
       const pasted = preferPasted ? (document.getElementById('ghHtmlPasteInput')?.value || '').trim() : '';
       if (pasted) {
-        const shouldMerge = Boolean(document.getElementById('ghMergeCurrentDataChk')?.checked);
-        if (shouldMerge && pasted.toLowerCase().includes('<html')) {
+        if (pasted.toLowerCase().includes('<html')) {
           syncEmbeddedDomSnapshot();
           const safeJson = JSON.stringify(buildPersistedSnapshotPayload()).replace(/<\/script>/gi, '<\\/script>');
           const snapTag = `<script type="application/json" id="embeddedPersistedData">${safeJson}<\/script>`;
