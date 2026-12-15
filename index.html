@@ -2083,25 +2083,39 @@
         if (!preserveAllUploaded && !phoneStr && LEGACY_UNVERIFIED_CENTERS.has(shortName)) continue;
         cleaned.push({
           center: shortName || String(item.center).trim(),
-          phone: isFakePhone ? '' : phoneStr,
+          phone: !preserveAllUploaded && isFakePhone ? '' : phoneStr,
           addr: addrStr
         });
       }
       return cleaned.length > 0 ? cleaned : null;
     }
 
+    function templateTimestamp(value) {
+      const raw = String(value || '');
+      const m = raw.match(/^(\d{4})\.\s*(\d{1,2})\.\s*(\d{1,2})\.\s*(오전|오후)\s*(\d{1,2}):(\d{2}):(\d{2})/);
+      if (m) return new Date(+m[1], +m[2]-1, +m[3], (+m[5]%12)+(m[4]==='오후'?12:0), +m[6], +m[7]).getTime();
+      return Date.parse(raw) || 0;
+    }
+
+    function applyOrderTemplateSnapshot(parsed) {
+      const currentUploaded = Boolean(appState.addressSheetNameLoaded);
+      const incomingUploaded = Boolean(parsed.addressSheetNameLoaded);
+      if (currentUploaded && !incomingUploaded) return;
+      if (currentUploaded && incomingUploaded && templateTimestamp(parsed.addressSheetSavedAt) < templateTimestamp(appState.addressSheetSavedAt)) return;
+      const centers = sanitizeLoadedCenterTable(parsed.centerAddressTable, incomingUploaded);
+      if (!centers) return;
+      appState.centerAddressTable = centers;
+      if (incomingUploaded) {
+        appState.addressSheetNameLoaded = parsed.addressSheetNameLoaded;
+        appState.addressSheetSavedAt = parsed.addressSheetSavedAt || '';
+        appState.orderTemplateHeaders = Array.isArray(parsed.orderTemplateHeaders) ? parsed.orderTemplateHeaders : [];
+      }
+    }
+
     function applyStateObject(parsed, isRemote = false) {
       if (!parsed || typeof parsed !== 'object') return;
       if (parsed.adminPassword) appState.adminPassword = parsed.adminPassword;
-      if (parsed.addressSheetNameLoaded) appState.addressSheetNameLoaded = parsed.addressSheetNameLoaded;
-      if (parsed.addressSheetSavedAt) appState.addressSheetSavedAt = parsed.addressSheetSavedAt;
-      if (Array.isArray(parsed.orderTemplateHeaders) && parsed.orderTemplateHeaders.length > 0) {
-        appState.orderTemplateHeaders = parsed.orderTemplateHeaders;
-      }
-
-      const hasUploadedTemplate = Boolean(parsed.addressSheetNameLoaded || appState.addressSheetNameLoaded);
-      const cleanedCenters = sanitizeLoadedCenterTable(parsed.centerAddressTable, hasUploadedTemplate);
-      if (cleanedCenters) appState.centerAddressTable = cleanedCenters;
+      applyOrderTemplateSnapshot(parsed);
 
       if (Array.isArray(parsed.shipmentUploadedProducts)) {
         appState.shipmentUploadedProducts = Array.from(new Set([...(appState.shipmentUploadedProducts || []), ...parsed.shipmentUploadedProducts]));
@@ -2179,13 +2193,7 @@
           try {
             const tv = JSON.parse(tplVaultRaw);
             if (tv && typeof tv === 'object') {
-              if (tv.addressSheetNameLoaded) appState.addressSheetNameLoaded = tv.addressSheetNameLoaded;
-              if (tv.addressSheetSavedAt) appState.addressSheetSavedAt = tv.addressSheetSavedAt;
-              if (Array.isArray(tv.orderTemplateHeaders) && tv.orderTemplateHeaders.length > 0) {
-                appState.orderTemplateHeaders = tv.orderTemplateHeaders;
-              }
-              const restoredCenters = sanitizeLoadedCenterTable(tv.centerAddressTable, true);
-              if (restoredCenters) appState.centerAddressTable = restoredCenters;
+              applyOrderTemplateSnapshot(tv);
             }
           } catch (e) {}
         }
@@ -2789,7 +2797,6 @@
       }
 
       let totalPoItems = [];
-      let addrUpdatedCount = 0;
       let salesRows = 0;
       let adRows = 0;
       const newSourceBatch = [];
@@ -2797,17 +2804,6 @@
       for (const wf of workFiles) {
         try {
           const wb = XLSX.read(wf.bytes, { type: 'array', cellDates: false });
-          const addrEntries = parseAddressSheetFromWorkbook(wb);
-          if (addrEntries && addrEntries.length > 0) {
-            appState.centerAddressTable = addrEntries;
-            appState.addressSheetNameLoaded = wf.name;
-            appState.addressSheetSavedAt = new Date().toLocaleString('ko-KR');
-            const extractedHeaders = extractOrderTemplateHeadersFromWorkbook(wb);
-            if (extractedHeaders.length > 0) appState.orderTemplateHeaders = extractedHeaders;
-            addrUpdatedCount = addrEntries.length;
-            refreshAllShipmentCenterMappings();
-          }
-
           let isPoFile = false;
           for (const sName of wb.SheetNames) {
             if (sName.trim() === '주소' || sName.trim() === '양식') continue;
@@ -2846,7 +2842,6 @@
       }
 
       const summaryParts = [];
-      if (addrUpdatedCount > 0) summaryParts.push(`발주 양식([주소] 시트 ${addrUpdatedCount}개 센터) 영구 저장 반영`);
       if (totalPoItems.length > 0) {
         const { puppingAdded, alzipAdded } = ingestPoItems(totalPoItems, uploadMode);
         if (uploadMode === 'shipment') {
@@ -2859,7 +2854,7 @@
       if (adRows > 0) summaryParts.push(`광고 ${adRows}행 반영`);
 
       if (summaryParts.length === 0) {
-        showToast('인식 가능한 발주서·[주소] 시트·매출·광고 데이터를 찾지 못했습니다.', 'warn');
+        showToast('인식 가능한 발주서·매출·광고 데이터를 찾지 못했습니다. 발주 양식은 전용 버튼으로 업로드해 주세요.', 'warn');
       } else {
         scheduleSaveState();
         renderApp();
@@ -2878,11 +2873,9 @@
         }
         appState.centerAddressTable = entries;
         appState.addressSheetNameLoaded = sanitizeExcelText(file.name);
-        appState.addressSheetSavedAt = new Date().toLocaleString('ko-KR');
+        appState.addressSheetSavedAt = new Date().toISOString();
         const extractedHeaders = extractOrderTemplateHeadersFromWorkbook(wb);
-        if (extractedHeaders.length > 0) {
-          appState.orderTemplateHeaders = extractedHeaders;
-        }
+        appState.orderTemplateHeaders = extractedHeaders;
         refreshAllShipmentCenterMappings();
         scheduleSaveState();
         renderApp();
@@ -3184,7 +3177,7 @@
 
     function copyCurrentHtmlCodeToClipboard() {
       const ta = document.getElementById('ghHtmlPasteInput');
-      const code = (ta && ta.value.trim()) ? ta.value.trim() : buildCurrentPageHtmlString();
+      const code = buildCleanSnapshotHtml(true);
       copyTextToClipboard(code);
       showToast(`전체 HTML 코드(${code.length.toLocaleString('ko-KR')}자)가 클립보드에 복사되었습니다.`, 'success');
     }
@@ -5693,8 +5686,7 @@
       document.body.addEventListener('drop', (e) => {
         e.preventDefault();
         if (e.dataTransfer?.files?.length) {
-          const mode = appState.activeView === 'shipment' ? 'shipment' : 'sales';
-          processUploadedFiles(e.dataTransfer.files, mode);
+          processUploadedFiles(e.dataTransfer.files, 'sales');
         }
       });
     });
