@@ -115,6 +115,7 @@
             <button type="button" data-nav="sales_watch" onclick="navigateTo('sales_watch')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">관심품목</button>
             <button type="button" data-nav="sales_top10" onclick="navigateTo('sales_top10')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">상승·하락 TOP10</button>
             <button type="button" data-nav="sales_compare" onclick="navigateTo('sales_compare')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">동기간 비교</button>
+            <button type="button" data-nav="ops_quality" onclick="navigateTo('ops_quality')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">업무 검증 · 손익</button>
             <button type="button" data-nav="sales_po" onclick="navigateTo('sales_po')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">발주</button>
             <button type="button" data-nav="cost_margin" onclick="navigateTo('cost_margin')" class="nav-item w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
               <span>품목별 원가</span>
@@ -1333,6 +1334,8 @@
       shipmentUploadedProducts: [],
       deletedAliases: [],
       rawSourceFiles: [],
+      ops: { batches: [], logs: [], issues: [], deletedCosts: [], months: {}, costHistory: [] },
+      shipDateFilter: '', adPeriodFilter: 'ALL',
       brands: {
         '퍼핑': createEmptyBrandData(),
         '알집': createEmptyBrandData()
@@ -1676,8 +1679,8 @@
             const subQty = Math.max(1, Number(sub.qty) || 1);
             const subUid = sub.uid || `legacy_${++legacySeq}`;
             unitMap.set(subUid, {
-              uid: subUid,
-              poNo: sub.poNo || row.poNo || '',
+              uid: subUid, sku: sub.sku || row.sku || '',
+              poNo: sub.poNo || row.poNo || '', lineOccur: sub.lineOccur || 1, sourceFile: sub.sourceFile || '',
               center: subCenter,
               phone: row.phone || '',
               addr: row.addr || '',
@@ -1693,8 +1696,8 @@
           const origName = String(row.rawProductName || parsed.baseName || '').trim();
           const unitUid = row.id || `legacy_${++legacySeq}`;
           unitMap.set(unitUid, {
-            uid: unitUid,
-            poNo: row.poNo || '',
+            uid: unitUid, sku: row.sku || '',
+            poNo: row.poNo || '', lineOccur: row.lineOccur || 1, sourceFile: row.sourceFile || '',
             center: centerShort,
             phone: row.phone || '',
             addr: row.addr || '',
@@ -1715,11 +1718,11 @@
           ? unit.manualAliasOverride
           : applyProductAlias(unit.rawProductName);
 
-        const mergeKey = `${normalizeCenterKey(finalCenter)}__${normText(aliasBase)}`;
+        const mergeKey = `${normalizeCenterKey(finalCenter)}__${normText(aliasBase)}__${unit.expectedDate || ''}__${unit.shipReqDate || ''}__${unit.sku || normText(unit.rawProductName)}`;
         if (!groupMap.has(mergeKey)) {
           groupMap.set(mergeKey, {
             id: mergeKey,
-            poNo: unit.poNo,
+            poNo: unit.poNo, sku: unit.sku || '',
             center: finalCenter,
             phone: addrInfo.matched ? addrInfo.phone : (unit.phone || ''),
             addr: addrInfo.matched ? addrInfo.addr : (unit.addr || ''),
@@ -1766,11 +1769,16 @@
       return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
     }
 
-    function detectBrandByProduct(productText) {
-      const t = String(productText ?? '').toLowerCase();
-      return (t.includes('퍼핑') || t.includes('pupping')) ? '퍼핑' : '알집';
+    function detectBrandByProduct(productText, sku = '') {
+      const code = String(sku || '').trim().toUpperCase();
+      const bySku = SKU_COST_META.find(v => v.sku === code);
+      if (bySku) return bySku.brand;
+      const t = String(productText ?? '').normalize('NFKC').toLowerCase();
+      if (t.includes('퍼핑') || t.includes('pupping')) return '퍼핑';
+      if (t.includes('알집') || t.includes('alzip')) return '알집';
+      const exact = ['퍼핑','알집'].filter(b => findSkuCostMeta(b,productText) || appState.itemCosts.some(it=>it.brand===b && optionNameKey(it.name)===optionNameKey(productText)));
+      return exact.length===1 ? exact[0] : '';
     }
-
     function extractDateYMD(raw) {
       if (raw === null || raw === undefined || raw === '') return '';
       if (typeof raw === 'number' && raw > 35000 && raw < 65000) {
@@ -1908,7 +1916,7 @@
           if (rawIt.updatedAt) target.updatedAt = rawIt.updatedAt;
         }
       }
-      return Array.from(baseMap.values());
+      return Array.from(baseMap.values()).filter(it => !(appState.ops?.deletedCosts || []).includes(it.id));
     }
 
     function calcUnitFeeRateMetrics(unitPriceVatInc, costVatInc) {
@@ -2047,14 +2055,14 @@
         }
       }
       if (best) {
-        return { costVatInc: Number(best.costVatInc) || 0, unitPriceVatInc: Number(best.unitPriceVatInc) || 0, matchedName: best.name, matched: true };
+        return { costVatInc: Number(best.costVatInc) || 0, unitPriceVatInc: Number(best.unitPriceVatInc) || 0, matchedName: best.name, matched: Number(best.costVatInc) > 0 };
       }
       return { costVatInc: 0, unitPriceVatInc: 0, matchedName: '', matched: false };
     }
 
     function computePoRecordProfit(brandName, record) {
       const qty = Number(record.qty) || 0;
-      const inboundVatInc = Number(record.amount) || 0;
+      const inboundVatInc = Number(record.amount) || 0; // 최신 원가를 모든 입고월에 동일하게 사용
       const supplyAmount = inboundVatInc / 1.1; // 공급가액 (VAT별도)
       const costInfo = lookupItemCostVatInc(brandName, record.productName, record.sku);
       const unitCostVatInc = costInfo.costVatInc;
@@ -2062,8 +2070,8 @@
       const totalCostVatExc = unitCostVatExc * qty;
       const feeRatePct = Number(appState.feeRates?.[brandName]) || 0;
       const feeAmount = supplyAmount * (feeRatePct / 100);
-      const grossProfit = supplyAmount - totalCostVatExc - feeAmount;
-      const grossMarginPct = supplyAmount > 0 ? (grossProfit / supplyAmount) * 100 : 0;
+      const grossProfit = costInfo.matched && unitCostVatInc > 0 && inboundVatInc > 0 ? supplyAmount - totalCostVatExc - feeAmount : null;
+      const grossMarginPct = grossProfit !== null && supplyAmount > 0 ? (grossProfit / supplyAmount) * 100 : null;
 
       return {
         qty,
@@ -2077,7 +2085,7 @@
         grossProfit,
         grossMarginPct,
         matchedCostName: costInfo.matchedName,
-        costMatched: costInfo.matched
+        costMatched: costInfo.matched && unitCostVatInc > 0, profitConfirmed: grossProfit !== null
       };
     }
 
@@ -2120,6 +2128,7 @@
 
     function buildPersistedSnapshotPayload() {
       return {
+        deletedCostIds: appState.ops.deletedCosts,
         shipmentAliases: appState.shipmentAliases,
         deletedAliases: appState.deletedAliases,
         shipmentUploadedProducts: appState.shipmentUploadedProducts,
@@ -2177,6 +2186,7 @@
           mailSettings: appState.mailSettings,
           githubSettings: publicGithubSettings(),
           brands: appState.brands,
+          ops: appState.ops,
           selectedMonth: appState.selectedMonth,
           activeBrand: appState.activeBrand,
           savedAt: new Date().toISOString()
@@ -2199,6 +2209,7 @@
         localStorage.setItem(PERMANENT_COST_VAULT_KEY, JSON.stringify({
           itemCosts: appState.itemCosts,
           feeRates: appState.feeRates,
+          deletedCostIds: appState.ops.deletedCosts,
           updatedAt: new Date().toISOString()
         }));
         saveGithubLocalSettings();
@@ -2209,7 +2220,8 @@
           bodyTemplate: appState.mailSettings.bodyTemplate,
           teamContacts: appState.mailSettings.teamContacts
         }));
-      } catch (e) { /* ignore */ }
+      return true;
+      } catch (e) { updateSyncBadge('로컬 저장 실패 · 백업 필요'); return false; }
     }
 
     function sanitizeLoadedCenterTable(table, preserveAllUploaded = false) {
@@ -2255,6 +2267,8 @@
 
     function applyStateObject(parsed, isRemote = false) {
       if (!parsed || typeof parsed !== 'object') return;
+      if (parsed.ops && typeof parsed.ops === 'object') appState.ops = { ...appState.ops, ...parsed.ops };
+      if (Array.isArray(parsed.deletedCostIds)) appState.ops.deletedCosts = [...new Set([...appState.ops.deletedCosts, ...parsed.deletedCostIds])];
       if (parsed.adminPassword) appState.adminPassword = parsed.adminPassword;
       applyOrderTemplateSnapshot(parsed);
 
@@ -2362,6 +2376,7 @@
           try {
             const cv = JSON.parse(costVaultRaw);
             if (cv && typeof cv === 'object') {
+              if (Array.isArray(cv.deletedCostIds)) appState.ops.deletedCosts = [...new Set([...appState.ops.deletedCosts, ...cv.deletedCostIds])];
               if (Array.isArray(cv.itemCosts) && cv.itemCosts.length > 0) appState.itemCosts = mergeItemCostsWithDefaults(cv.itemCosts);
               if (cv.feeRates && typeof cv.feeRates === 'object') appState.feeRates = { '퍼핑': 0, '알집': 0, ...cv.feeRates };
             }
@@ -2382,6 +2397,7 @@
         if (isReadOnlyUrl) {
           appState.isAdmin = sessionStorage.getItem(ADMIN_SESSION_KEY) === '1';
         }
+        appState.itemCosts = appState.itemCosts.filter(it => !appState.ops.deletedCosts.includes(it.id));
         appState.activeView = 'calendar';
         syncAliasesFromShipmentOnly();
         refreshAllShipmentCenterMappings();
@@ -2396,15 +2412,15 @@
 
     function scheduleSaveState() {
       lastLocalMutationAt = Date.now();
-      saveToLocalStorage();
-      updateSyncBadge('저장 중...');
+      const localSaved = saveToLocalStorage();
+      updateSyncBadge(localSaved ? '저장 중...' : '로컬 저장 실패 · 백업 필요');
 
       if (saveTimer) clearTimeout(saveTimer);
       saveTimer = setTimeout(async () => {
         isSavingLocal = true;
         try {
           if (!db || !currentUser) {
-            updateSyncBadge('로컬·내장 영구 저장됨');
+            updateSyncBadge(localSaved ? '브라우저 저장됨' : '저장 실패 · 백업 필요');
             return;
           }
           const fsMod = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
@@ -2423,11 +2439,12 @@
             mailSettings: appState.mailSettings,
             githubSettings: { ...publicGithubSettings(), token: fsMod.deleteField() },
             brandsJson: JSON.stringify(appState.brands),
+            ops: appState.ops,
             updatedAt: new Date().toISOString()
           }, { merge: true });
           updateSyncBadge('실시간 저장됨');
         } catch (err) {
-          updateSyncBadge('로컬·내장 영구 저장됨');
+          updateSyncBadge(localSaved ? '브라우저 저장됨 · 클라우드 미연결' : '저장 실패 · 백업 필요');
         } finally {
           isSavingLocal = false;
         }
@@ -2651,7 +2668,7 @@
       const colCenter = findCol(l => l === '물류센터' || l === '센터' || l === '납품센터');
       const colExpected = findCol(l => l.includes('입고예정일'));
       const colStatus = findCol(l => l.includes('발주상태') || l === '상태' || l.includes('발주유형'));
-      const colSku = findCol(l => l === '상품코드' || l === 'sku' || l === '상품바코드' || l === '바코드');
+      const colSku = findCol(l => l === '상품코드' || l === '품목코드' || l === 'sku' || l === '상품바코드' || l === '바코드');
       const colProduct = findCol(l => l === '상품명' || l === '품목명' || l.includes('상품명'));
 
       const colDeliverableQty = findCol(l => l.includes('업체납품가능수량') || l.includes('업체가능납품수량') || l.includes('납품가능수량'));
@@ -2689,26 +2706,24 @@
         const productName = String(row[colProduct] ?? '').trim();
         if (!productName || normText(productName) === '상품명') continue;
 
-        if (colStatus >= 0) {
-          const st = normText(row[colStatus]);
-          if (st.includes('발주취소') || st === '취소') continue;
-        }
+        const st = colStatus >= 0 ? normText(row[colStatus]) : '';
+        const cancelled = st === '취소' || st === '발주취소' || st.includes('취소완료') || st.includes('취소확정');
 
         let qty = 0;
         if (colDeliverableQty >= 0) {
           qty = parseNum(row[colDeliverableQty]);
-          if (!(qty > 0)) continue;
+          if (!(qty > 0) && !cancelled && !(String(row[colDeliverableQty] ?? '').trim() !== '' && qty === 0 && carryPoNo)) continue;
         } else if (colConfirmQty >= 0 && String(row[colConfirmQty] ?? '').trim() !== '') {
           qty = parseNum(row[colConfirmQty]);
-          if (!(qty > 0)) continue;
+          if (!(qty > 0) && !cancelled && !(qty === 0 && carryPoNo)) continue;
         } else if (colOrderQty >= 0) {
           qty = parseNum(row[colOrderQty]);
-          if (!(qty > 0)) continue;
+          if (!(qty > 0) && !cancelled) continue;
         } else {
           continue;
         }
 
-        if (!carryExpectedDate) continue;
+        if (!carryExpectedDate && !(carryPoNo && (cancelled || qty === 0))) continue;
 
         let amount = 0;
         if (colOrderGroupPurchase >= 0) {
@@ -2727,15 +2742,14 @@
 
         const sku = colSku >= 0 ? String(row[colSku] ?? '').trim().replace(/\.0$/, '') : '';
         const centerOnly = toShortCenterName(carryCenter);
-        const brand = SKU_COST_META.find(v => v.sku === sku.toUpperCase())?.brand || detectBrandByProduct(`${productName} ${sku}`);
-
-        const baseOccurKey = `${carryPoNo || fileName}__${centerOnly}__${carryExpectedDate}__${normText(productName)}`;
-        occurCounter[baseOccurKey] = (occurCounter[baseOccurKey] || 0) + 1;
-        const lineOccur = occurCounter[baseOccurKey];
-        const uid = `${carryPoNo || 'NOPO'}__${centerOnly}__${carryExpectedDate}__${normText(productName)}__${lineOccur}`;
+        const brand = detectBrandByProduct(productName, sku);
+        const identity = poIdentity({brand,poNo:carryPoNo,center:centerOnly,sku,productName,expectedDate:carryExpectedDate,sourceFile:fileName});
+        occurCounter[identity] = (occurCounter[identity] || 0) + 1;
+        const lineOccur = occurCounter[identity];
+        const uid = identity + '__' + lineOccur;
 
         parsedItems.push({
-          brand, uid, lineOccur,
+          brand, uid, lineOccur, cancelled: cancelled || qty === 0,
           poNo: carryPoNo || '',
           center: centerOnly,
           expectedDate: carryExpectedDate,
@@ -2747,164 +2761,78 @@
       return parsedItems.length > 0 ? parsedItems : null;
     }
 
-    function parseSalesOrAdGrid(grid) {
-      if (!Array.isArray(grid) || grid.length < 2) return null;
-      let headerIdx = -1;
-      for (let r = 0; r < Math.min(grid.length, 15); r++) {
-        const joined = (grid[r] || []).map(normText).join('|');
-        if ((joined.includes('날짜') || joined.includes('일자') || joined.includes('기간') || joined.includes('상품명') || joined.includes('캠페인')) &&
-            (joined.includes('매출') || joined.includes('광고비') || joined.includes('판매') || joined.includes('클릭'))) {
-          headerIdx = r;
-          break;
+    function parseSalesOrAdGrid(grid, source='직접입력') {
+      if(!Array.isArray(grid)||grid.length<2)return null;
+      const hi=grid.slice(0,20).findIndex(row=>{
+        const h=row.map(normText).join('|');
+        return /날짜|일자|기준일|상품명|품목명|캠페인/.test(h)&&/매출|광고비|판매|클릭|공급가액/.test(h);
+      });
+      if(hi<0)return null;
+      const h=grid[hi].map(normText), col=(...names)=>h.findIndex(x=>names.some(n=>x===n)), inc=(...names)=>h.findIndex(x=>names.some(n=>x.includes(n)));
+      const date=inc('날짜','일자','기준일'), prod=inc('상품명','품목명','옵션명','노출상품명'), code=col('sku','품목코드','상품코드'), camp=inc('캠페인명','캠페인'), kw=inc('키워드','검색어'), spend=inc('광고비','집행광고비','소진비용'), asales=inc('전환매출'), sales=inc('순매출','총매출','매출액','판매금액','결제금액'), qty=col('순판매수량','판매수량','주문수량','수량'), nc=inc('신규고객','신규구매자'), cl=inc('클릭수','클릭'), im=inc('노출수','노출'), amt=inc('합계(vat포함)'), supply=inc('공급가액');
+      const isAd=spend>=0||camp>=0, isInbound=!isAd&&code>=0&&amt>=0&&supply>=0&&prod>=0;
+      if(!isAd&&!isInbound&&sales<0)return null;
+      const type=isAd?'ad':isInbound?'inbound':'sales', rows=[]; let confirmBrand=null;
+      const get=(r,i)=>i>=0?r[i]:'', num=(r,i)=>parseNum(get(r,i));
+      for(const r of grid.slice(hi+1)){
+        if(!r||r.some(v=>/^(합계|소계|총계|총합계)$/.test(normText(v))))continue;
+        const dt=extractDateYMD(get(r,date)), name=String(get(r,prod)||'').trim(), sku=String(get(r,code)||'').trim(), cn=String(get(r,camp)||'').trim(), keyword=String(get(r,kw)||'').trim();
+        if(!dt&&!name&&!cn)continue;
+        let brand=detectBrandByProduct(name||cn,sku)||(!name&&!cn?appState.activeBrand:'');
+        if(!brand && type!=='inbound' && typeof confirm==='function'){
+          if(confirmBrand===null)confirmBrand=confirm('브랜드명이 없는 보고서 항목을 현재 선택 브랜드 ['+appState.activeBrand+']로 반영하시겠습니까? 다른 브랜드가 섞여 있으면 취소하세요.');
+          if(confirmBrand)brand=appState.activeBrand;
         }
+        if(!brand){addOpsIssue('브랜드 미분류',name||cn,source);continue;}
+        if(type==='inbound'&&(!dt||!sku||!name))continue;
+        if(type==='sales'&&sales>=0&&String(get(r,sales)??'').trim()==='')continue;
+        if(type==='ad'&&spend>=0&&String(get(r,spend)??'').trim()==='')continue;
+        rows.push({brand,dt,name,sku,cn,keyword,sales:type==='inbound'?num(r,amt):num(r,sales),supply:num(r,supply),qty:num(r,qty),newCustomers:num(r,nc),spend:num(r,spend),adSales:asales>=0?num(r,asales):num(r,sales),clicks:num(r,cl),impressions:num(r,im)});
       }
-      if (headerIdx === -1) return null;
-
-      const headers = (grid[headerIdx] || []).map(normText);
-      const findIdx = (kwList) => headers.findIndex(h => kwList.some(k => h.includes(k)));
-
-      const idxDate = findIdx(['날짜', '일자', '기준일']);
-      const idxProd = findIdx(['상품명', '옵션명', '노출상품명']);
-      const idxCamp = findIdx(['캠페인명', '캠페인']);
-      const idxKw = findIdx(['키워드', '검색어']);
-      const idxAdSpend = findIdx(['광고비', '집행광고비', '소진비용']);
-      const idxAdSales = findIdx(['전환매출', '광고전환매출', '총전환매출']);
-      const idxSales = findIdx(['순매출', '총매출', '매출액', '판매금액', '결제금액']);
-      const idxQty = findIdx(['순판매수량', '판매수량', '주문수량', '수량']);
-      const idxNewCust = findIdx(['신규고객', '신규구매자']);
-      const idxClicks = findIdx(['클릭수', '클릭']);
-      const idxImpr = findIdx(['노출수', '노출']);
-
-      const isAdSheet = idxAdSpend >= 0 || idxCamp >= 0;
-      let count = 0;
-
-      for (let r = headerIdx + 1; r < grid.length; r++) {
-        const row = grid[r] || [];
-        const dt = idxDate >= 0 ? extractDateYMD(row[idxDate]) : '';
-        const prodName = idxProd >= 0 ? String(row[idxProd] ?? '').trim() : '';
-        const campName = idxCamp >= 0 ? String(row[idxCamp] ?? '').trim() : '';
-
-        if (!dt && !prodName && !campName) continue;
-        if (row.some(c => ['합계', '총계', '소계'].includes(normText(c)))) continue;
-
-        const targetBrand = (prodName || campName) ? detectBrandByProduct(`${prodName} ${campName}`) : appState.activeBrand;
-        const bData = appState.brands[targetBrand];
-
-        if (isAdSheet) {
-          const spend = idxAdSpend >= 0 ? parseNum(row[idxAdSpend]) : 0;
-          const adSales = idxAdSales >= 0 ? parseNum(row[idxAdSales]) : (idxSales >= 0 ? parseNum(row[idxSales]) : 0);
-          const clicks = idxClicks >= 0 ? parseNum(row[idxClicks]) : 0;
-          const impr = idxImpr >= 0 ? parseNum(row[idxImpr]) : 0;
-          const kw = idxKw >= 0 ? String(row[idxKw] ?? '').trim() : '';
-
-          if (dt) {
-            if (!bData.dailyMetrics[dt]) bData.dailyMetrics[dt] = { sales: 0, adSales: 0, adSpend: 0, newCustomers: 0 };
-            bData.dailyMetrics[dt].adSpend += spend;
-            bData.dailyMetrics[dt].adSales += adSales;
-          }
-          if (campName) {
-            if (!bData.adCampaigns[campName]) bData.adCampaigns[campName] = { spend: 0, sales: 0, clicks: 0, impressions: 0 };
-            bData.adCampaigns[campName].spend += spend;
-            bData.adCampaigns[campName].sales += adSales;
-            bData.adCampaigns[campName].clicks += clicks;
-            bData.adCampaigns[campName].impressions += impr;
-          }
-          if (kw) {
-            bData.adKeywords.push({ campaign: campName || '기본 캠페인', keyword: kw, spend, sales: adSales, clicks, impressions: impr, bid: 0 });
-          }
-          count++;
-        } else {
-          const sales = idxSales >= 0 ? parseNum(row[idxSales]) : 0;
-          const qty = idxQty >= 0 ? parseNum(row[idxQty]) : 0;
-          const newCust = idxNewCust >= 0 ? parseNum(row[idxNewCust]) : 0;
-
-          if (dt) {
-            if (!bData.dailyMetrics[dt]) bData.dailyMetrics[dt] = { sales: 0, adSales: 0, adSpend: 0, newCustomers: 0 };
-            bData.dailyMetrics[dt].sales += sales;
-            bData.dailyMetrics[dt].newCustomers += newCust;
-          }
-          if (prodName) {
-            if (!bData.productSales[prodName]) bData.productSales[prodName] = { sales: 0, qty: 0, watch: false, byDate: {} };
-            bData.productSales[prodName].sales += sales;
-            bData.productSales[prodName].qty += qty;
-            if (dt) bData.productSales[prodName].byDate[dt] = (bData.productSales[prodName].byDate[dt] || 0) + sales;
-          }
-          count++;
-        }
-      }
-      return count > 0 ? { type: isAdSheet ? 'ad' : 'sales', count } : null;
+      if(!rows.length)return null;
+      const accepted=putReportBatch(type,source,rows);
+      return {type,count:accepted?rows.length:0};
     }
-
     function ingestPoItems(items, uploadMode = 'sales') {
-      let puppingAdded = 0;
-      let alzipAdded = 0;
-      let latestMonth = '';
-
-      for (const bName of ['퍼핑', '알집']) {
-        const brandItems = items.filter(it => it.brand === bName);
-        if (brandItems.length === 0) continue;
-        const bData = appState.brands[bName];
-        const existingMap = new Map(bData.poRecords.map(r => [r.uid, r]));
-
-        for (const it of brandItems) {
-          existingMap.set(it.uid, it);
-          if (it.expectedDate && it.expectedDate.slice(0, 7) > latestMonth) latestMonth = it.expectedDate.slice(0, 7);
-
-          if (uploadMode === 'shipment') {
-            const addrInfo = lookupCenterFromAddressSheet(it.center);
-            const cleanOrig = String(it.productName || '').trim();
-            const aliasItem = generateAutoShipmentAlias(cleanOrig);
-            const shipReqDate = computeShipRequestDate(it.expectedDate);
-
-            if (cleanOrig) {
-              if (!appState.shipmentUploadedProducts.some(p => normText(p) === normText(cleanOrig))) {
-                appState.shipmentUploadedProducts.push(cleanOrig);
-              }
-              if (!isAliasDeleted(cleanOrig)) {
-                const existingKey = Object.keys(appState.shipmentAliases).find(k => normText(k) === normText(cleanOrig));
-                if (!existingKey) {
-                  appState.shipmentAliases[cleanOrig] = aliasItem;
-                }
-              }
-            }
-
-            bData.shipmentRows.push({
-              id: it.uid,
-              poNo: it.poNo,
-              center: addrInfo.center || it.center,
-              phone: addrInfo.phone,
-              addr: addrInfo.addr,
-              rawProductName: cleanOrig,
-              itemName: `${aliasItem} - ${it.qty}`,
-              qty: it.qty,
-              expectedDate: it.expectedDate,
-              shipReqDate,
-              sourceItems: [{
-                uid: it.uid,
-                poNo: it.poNo,
-                center: addrInfo.center || it.center,
-                rawProductName: cleanOrig,
-                qty: it.qty,
-                expectedDate: it.expectedDate,
-                shipReqDate
-              }]
-            });
+      let puppingAdded=0, alzipAdded=0, latestMonth='', cancelledCount=0, rejected=0;
+      for (const it of items) {
+        if (!it.brand) { addOpsIssue('브랜드 미분류', it.productName, it.sourceFile); rejected++; continue; }
+        const b = appState.brands[it.brand];
+        if (!b) continue;
+        const key = poRecordKey(it);
+        const matches = r => poRecordKey({...r,brand:it.brand}) === key ||
+          (it.poNo && r.poNo === it.poNo && normalizeCenterKey(r.center) === normalizeCenterKey(it.center) &&
+           optionNameKey(r.productName || r.rawProductName) === optionNameKey(it.productName) &&
+           (!r.sku || !it.sku || r.sku === it.sku) && (r.lineOccur || 1)===(it.lineOccur||1));
+        b.poRecords = b.poRecords.filter(r=>!matches(r));
+        if (!it.cancelled && it.qty>0 && it.expectedDate) {
+          b.poRecords.push({...it,uid:key});
+          if(it.brand==='퍼핑')puppingAdded++; else alzipAdded++;
+          if(it.expectedDate.slice(0,7)>latestMonth)latestMonth=it.expectedDate.slice(0,7);
+        } else cancelledCount++;
+        if(uploadMode!=='shipment')continue;
+        // Only dedicated shipment uploads change this list, including cancellation and date corrections.
+        const units=[];
+        for(const row of b.shipmentRows || []) {
+          const source = row.sourceItems?.length ? row.sourceItems : [{...row,uid:row.id,rawProductName:row.rawProductName||parseItemNameAndQty(row.itemName,row.qty).baseName}];
+          for(const sub of source) {
+            if(sub.uid===key || matches({...sub,productName:sub.rawProductName,brand:it.brand}))continue;
+            units.push({...sub,id:sub.uid,phone:row.phone,addr:row.addr,itemName:(sub.manualAliasOverride||applyProductAlias(sub.rawProductName))+' - '+sub.qty,sourceItems:[sub]});
           }
-
-          if (bName === '퍼핑') puppingAdded++;
-          else alzipAdded++;
         }
-        bData.poRecords = deduplicatePoRecords(Array.from(existingMap.values()));
+        b.shipmentRows=units;
+        if(it.cancelled || !(it.qty>0) || !it.expectedDate)continue;
+        const addrInfo=lookupCenterFromAddressSheet(it.center), cleanOrig=String(it.productName||'').trim(), aliasItem=generateAutoShipmentAlias(cleanOrig);
+        if(cleanOrig && !appState.shipmentUploadedProducts.some(p=>normText(p)===normText(cleanOrig)))appState.shipmentUploadedProducts.push(cleanOrig);
+        if(cleanOrig && !isAliasDeleted(cleanOrig) && !Object.keys(appState.shipmentAliases).some(p=>normText(p)===normText(cleanOrig)))appState.shipmentAliases[cleanOrig]=aliasItem;
+        const sub={uid:key,poNo:it.poNo,sku:it.sku,lineOccur:it.lineOccur,center:addrInfo.center||it.center,rawProductName:cleanOrig,qty:it.qty,expectedDate:it.expectedDate,shipReqDate:computeShipRequestDate(it.expectedDate),sourceFile:it.sourceFile};
+        b.shipmentRows.push({...sub,id:key,phone:addrInfo.phone,addr:addrInfo.addr,itemName:aliasItem+' - '+it.qty,sourceItems:[sub]});
       }
-
-      if (uploadMode === 'shipment') {
-        syncAliasesFromShipmentOnly();
-        refreshAllShipmentCenterMappings();
-      }
-      if (latestMonth) appState.selectedMonth = latestMonth;
-      return { puppingAdded, alzipAdded };
+      for(const bName of ['퍼핑','알집'])appState.brands[bName].poRecords=deduplicatePoRecords(appState.brands[bName].poRecords);
+      if(uploadMode==='shipment'){syncAliasesFromShipmentOnly();refreshAllShipmentCenterMappings();}
+      if(latestMonth)appState.selectedMonth=latestMonth;
+      return {puppingAdded,alzipAdded,cancelledCount,rejected};
     }
-
     async function extractExcelBuffersFromZip(arrayBuffer, prefix = '') {
       const results = [];
       const zip = await JSZip.loadAsync(arrayBuffer, { decodeFileName: decodeZipFileNameBytes });
@@ -2941,25 +2869,28 @@
       let totalPoItems = [];
       let salesRows = 0;
       let adRows = 0;
+      let inboundRows = 0;
       const newSourceBatch = [];
 
       for (const wf of workFiles) {
         try {
           const wb = XLSX.read(wf.bytes, { type: 'array', cellDates: false });
           let isPoFile = false;
+          const attachmentItems=[];
           for (const sName of wb.SheetNames) {
             if (sName.trim() === '주소' || sName.trim() === '양식') continue;
             const grid = sheetTo2DGrid(wb.Sheets[sName]);
             const poItems = parsePoSheetGrid(grid, wf.name);
             if (poItems && poItems.length > 0) {
-              totalPoItems.push(...poItems);
+              totalPoItems.push(...poItems); attachmentItems.push(...poItems);
               isPoFile = true;
               continue;
             }
             if (uploadMode === 'sales') {
-              const saResult = parseSalesOrAdGrid(grid);
+              const saResult = parseSalesOrAdGrid(grid, wf.name+'::'+sName);
               if (saResult) {
                 if (saResult.type === 'ad') adRows += saResult.count;
+                else if (saResult.type === 'inbound') inboundRows += saResult.count;
                 else salesRows += saResult.count;
               }
             }
@@ -2967,12 +2898,12 @@
 
           if (uploadMode === 'shipment' && isPoFile) {
             newSourceBatch.push({
-              name: wf.name,
+              name: wf.name, brands:[...new Set(attachmentItems.map(i=>i.brand).filter(Boolean))], dates:[...new Set(attachmentItems.map(i=>i.expectedDate).filter(Boolean))], items:attachmentItems.map(i=>({brand:i.brand,date:i.expectedDate,key:poRecordKey(i)})),
               mimeType: getMimeTypeByFileName(wf.name),
               base64: cleanBase64String(uint8ToBase64(wf.bytes))
             });
           }
-        } catch (err) { /* skip unreadable sheet */ }
+        } catch (err) { addOpsIssue('파일 읽기 실패',wf.name,'형식 확인 필요'); }
       }
 
       if (uploadMode === 'shipment' && newSourceBatch.length > 0) {
@@ -2981,11 +2912,13 @@
           appState.rawSourceFiles = appState.rawSourceFiles.filter(rf => rf.name !== item.name);
           appState.rawSourceFiles.push(item);
         }
+        persistShipmentAttachments();
       }
 
       const summaryParts = [];
       if (totalPoItems.length > 0) {
-        const { puppingAdded, alzipAdded } = ingestPoItems(totalPoItems, uploadMode);
+        const { puppingAdded, alzipAdded, cancelledCount, rejected } = ingestPoItems(totalPoItems, uploadMode);
+        if(cancelledCount||rejected)summaryParts.push('취소/0수량 '+cancelledCount+'건 · 미분류 '+rejected+'건');
         if (uploadMode === 'shipment') {
           summaryParts.push(`쉽먼트 변환 + 동일 센터·품목 병합 및 약칭·매출 합산 완료 (퍼핑 ${puppingAdded}건 · 알집 ${alzipAdded}건)`);
         } else {
@@ -2994,9 +2927,12 @@
       }
       if (salesRows > 0) summaryParts.push(`매출 ${salesRows}행 반영`);
       if (adRows > 0) summaryParts.push(`광고 ${adRows}행 반영`);
+      if (inboundRows > 0) summaryParts.push(`납품 원본 ${inboundRows}행 별도 대조표 반영`);
 
+      addOpsLog('업로드', files.map(f=>f.name).join(', '), summaryParts.join(' / ') || '중복 또는 인식 실패 확인');
       if (summaryParts.length === 0) {
-        showToast('인식 가능한 발주서·매출·광고 데이터를 찾지 못했습니다. 발주 양식은 전용 버튼으로 업로드해 주세요.', 'warn');
+        scheduleSaveState();
+        showToast('새로 반영할 내역이 없습니다. 중복 차단·미분류 여부를 업무 검증 탭에서 확인해 주세요.', 'warn');
       } else {
         scheduleSaveState();
         renderApp();
@@ -3031,7 +2967,8 @@
     // 6. 쉽먼트 엑셀 생성(무결성 검증) & 자동 메일 발송 & GitHub 배포
     // ============================================================================
     function buildShipmentWorkbook() {
-      const rows = appState.brands[appState.activeBrand].shipmentRows || [];
+      const rows = selectedShipmentRows();
+      if (!rows.length) throw new Error('입고일별 발주 내역이 없습니다.');
       const wb = XLSX.utils.book_new();
       const rawHeaders = (Array.isArray(appState.orderTemplateHeaders) && appState.orderTemplateHeaders.length === SHIPMENT_EXCEL_HEADERS.length)
         ? appState.orderTemplateHeaders
@@ -3156,8 +3093,9 @@
         showToast('관리자 환경 설정에서 Google Apps Script 웹 앱 URL을 먼저 입력해 주세요.', 'warn');
         return;
       }
-      const rows = appState.brands[appState.activeBrand].shipmentRows || [];
-      if (rows.length === 0) { showToast('발송할 쉽먼트 발주 내역이 없습니다.', 'warn'); return; }
+      const rows = selectedShipmentRows();
+      if (rows.length === 0) { showToast('입고일을 선택하고 발송할 내역을 확인해 주세요.', 'warn'); return; }
+      if(rows.some(r=>!r.addr || !r.phone)){showToast('주소 또는 전화번호가 비어 있는 물류센터를 확인해 주세요.','warn');return;}
       const toList = resolveRecipientEmails(appState.mailSettings.recipients);
       if (toList.length === 0) { showToast('유효한 수신자 이메일 또는 사내 주소록 이름이 없습니다.', 'error'); return; }
 
@@ -3177,7 +3115,7 @@
           }
         ];
 
-        for (const rf of (appState.rawSourceFiles || [])) {
+        for (const rf of selectedShipmentAttachments(rows)) {
           const cleanB64 = cleanBase64String(rf.base64);
           if (!cleanB64) continue;
           const cleanFileName = sanitizeExcelText(rf.name);
@@ -3192,23 +3130,27 @@
         const subject = applyMailTemplateVars(appState.mailSettings.subjectTemplate, rows);
         const body = applyMailTemplateVars(appState.mailSettings.bodyTemplate, rows);
 
-        await fetch(url, {
+        if(attachments.length===1 && !confirm('선택한 입고일/브랜드에 정확히 대응하는 원본 첨부가 없습니다. 변환 양식만 발송할까요? 원본은 필요 시 별도로 확인해 주세요.'))return;
+        if(!confirm('선택한 입고일의 발주서 '+attachments.length+'개를 '+toList.length+'명에게 발송 요청하시겠습니까?')) return;
+        const result = await fetch(url, {
           method: 'POST',
           mode: 'no-cors',
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           body: JSON.stringify({ to: toList.join(','), subject, body, attachments })
         });
+        // Opaque Apps Script response cannot prove delivery. Never retry automatically.
+        if(result.type !== 'opaque' && !result.ok) throw new Error('Mail request failed');
 
         appState.mailSettings.sentLogs.unshift({
           sentAt: new Date().toLocaleString('ko-KR'),
           to: toList.join(', '),
           subject,
-          fileCount: attachments.length
+          fileCount: attachments.length, status: '발송 요청 · 결과 미확인'
         });
         appState.mailSettings.sentLogs = appState.mailSettings.sentLogs.slice(0, 15);
         scheduleSaveState();
         renderApp();
-        showToast(`자동 메일 발송 요청 완료! (수신: ${toList.length}명 · 정상 첨부 ${attachments.length}개)`, 'success');
+        showToast(`메일 발송 요청 완료 (수신 ${toList.length}명 · 첨부 ${attachments.length}개). 실제 발송 결과는 Gmail에서 확인해 주세요.`, 'info');
       } catch (err) {
         showToast('메일 발송 중 네트워크 오류가 발생했습니다.', 'error');
       }
@@ -3245,12 +3187,14 @@
     }
 
     function updateGithubField(field, val) {
+      if(!appState.isAdmin)return;
       if (!['owner', 'repo', 'path', 'branch', 'token'].includes(field)) return;
       appState.githubSettings[field] = String(val ?? '').trim();
       try { saveGithubLocalSettings(); } catch (e) {}
     }
 
     function saveGithubSettingsOnly() {
+      if(!appState.isAdmin)return;
       try {
         saveGithubLocalSettings();
       } catch (e) {
@@ -3392,6 +3336,7 @@
     }
 
     async function deployToGithub(usePastedCode = true) {
+      if(!appState.isAdmin)return;
       const { owner, repo, path, branch, token } = appState.githubSettings;
       if (!owner || !repo || !path || !token) {
         showToast('GitHub Owner, Repository, 파일 경로, Personal Access Token을 모두 입력해 주세요.', 'warn');
@@ -3533,6 +3478,7 @@
     }
 
     function updateAdminPassword() {
+      if(!appState.isAdmin)return;
       const nextPass = (document.getElementById('newAdminPassInput').value || '').trim();
       if (nextPass.length < 4) { showToast('비밀번호는 4자 이상으로 입력해 주세요.', 'warn'); return; }
       appState.adminPassword = nextPass;
@@ -3547,6 +3493,7 @@
     }
 
     function saveMailSettings() {
+      if(!appState.isAdmin)return;
       appState.mailSettings.appsScriptUrl = (document.getElementById('appsScriptUrlInput').value || '').trim();
       scheduleSaveState();
       showToast('Google Apps Script 메일 웹 앱 URL이 영구 저장되었습니다.', 'success');
@@ -3557,7 +3504,7 @@
       if (!container) return;
       const entries = Object.entries(appState.mailSettings.teamContacts || {});
       container.innerHTML = entries.map(([name, email]) => {
-        const encName = encodeURIComponent(name);
+        const encName = encodeURIComponent(name).replace(/'/g,'%27');
         return `
           <div class="flex items-center justify-between px-3 py-1.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs">
             <div><span class="font-bold text-slate-800">${escapeHtml(name)}</span> <span class="text-slate-500 ml-1">${escapeHtml(email)}</span></div>
@@ -3587,6 +3534,7 @@
     }
 
     function confirmResetPoData() {
+      if(!appState.isAdmin)return;
       const bData = appState.brands[appState.activeBrand];
       bData.poRecords = [];
       closeModal('resetPoModal');
@@ -3596,9 +3544,11 @@
     }
 
     function clearShipmentRowsOnly() {
+      if(!appState.isAdmin || !confirm('현재 브랜드의 쉽먼트 목록만 비우시겠습니까?'))return;
       const bData = appState.brands[appState.activeBrand];
       bData.shipmentRows = [];
-      appState.rawSourceFiles = [];
+      appState.rawSourceFiles = appState.rawSourceFiles.filter(r=>!(r.brands||[]).includes(appState.activeBrand));
+      persistShipmentAttachments();
       scheduleSaveState();
       renderApp();
       showToast(`${appState.activeBrand} 쉽먼트 변환 목록만 비워졌습니다. (발주 양식·약칭·매출 데이터 유지)`, 'info');
@@ -3608,7 +3558,7 @@
       const base = window.location.origin + window.location.pathname;
       const link = `${base}?view=1`;
       copyTextToClipboard(link);
-      showToast('팀원 공유용 읽기 전용 링크(?view=1)가 복사되었습니다.', 'success');
+      showToast('조회용 링크가 복사되었습니다. 화면 편집 제한이며 실제 접근권한은 별도 서버 설정이 필요합니다.', 'success');
     }
 
     // ============================================================================
@@ -3650,10 +3600,11 @@
         totalCostVatExc += p.totalCostVatExc;
         feeAmount += p.feeAmount;
         grossProfit += p.grossProfit;
-        if (!p.costMatched) unmatchedCount++;
+        if (!p.profitConfirmed) unmatchedCount++;
         inboundDaySet.add(r.expectedDate);
       }
-      const grossMarginPct = supplyAmount > 0 ? (grossProfit / supplyAmount) * 100 : 0;
+      const grossMarginPct = supplyAmount > 0 && !unmatchedCount ? (grossProfit / supplyAmount) * 100 : null;
+      if (unmatchedCount) grossProfit = null;
       const feeRatePct = Number(appState.feeRates?.[brandName]) || 0;
       return {
         sales, adSales, adSpend, newCust, salesDays,
@@ -3673,7 +3624,8 @@
       const daySupplyTotal = enriched.reduce((a, x) => a + x.calc.supplyAmount, 0);
       const dayCostTotal = enriched.reduce((a, x) => a + x.calc.totalCostVatExc, 0);
       const dayFeeTotal = enriched.reduce((a, x) => a + x.calc.feeAmount, 0);
-      const dayProfitTotal = enriched.reduce((a, x) => a + x.calc.grossProfit, 0);
+      const dayIncomplete = enriched.some(x=>!x.calc.profitConfirmed);
+      const dayProfitTotal = enriched.reduce((a, x) => a + (x.calc.grossProfit ?? 0), 0);
       const dayMarginPct = daySupplyTotal > 0 ? (dayProfitTotal / daySupplyTotal) * 100 : 0;
       const dayPoQty = enriched.reduce((a, x) => a + x.calc.qty, 0);
       const feeRatePct = Number(appState.feeRates?.[bName]) || 0;
@@ -3696,12 +3648,12 @@
           </div>
           <div class="p-3 rounded-xl ${dayProfitTotal >= 0 ? 'bg-emerald-50/70 border-emerald-200' : 'bg-rose-50/70 border-rose-200'} border">
             <div class="text-[11px] font-bold ${dayProfitTotal >= 0 ? 'text-emerald-700' : 'text-rose-700'}">출고일 매출 총 이익금</div>
-            <div class="text-sm font-extrabold ${dayProfitTotal >= 0 ? 'text-emerald-950' : 'text-rose-900'} mt-1">${dayPoTotal ? fmtWon(dayProfitTotal) : '미집계'}</div>
+            <div class="text-sm font-extrabold ${dayProfitTotal >= 0 ? 'text-emerald-950' : 'text-rose-900'} mt-1">${dayIncomplete ? '미확정' : dayPoTotal ? fmtWon(dayProfitTotal) : '미집계'}</div>
             <div class="text-[10px] text-slate-500 mt-0.5">VAT별도 통일 기준</div>
           </div>
           <div class="p-3 rounded-xl ${dayMarginPct >= 0 ? 'bg-blue-50/70 border-blue-200' : 'bg-rose-50/70 border-rose-200'} border">
             <div class="text-[11px] font-bold ${dayMarginPct >= 0 ? 'text-blue-700' : 'text-rose-700'}">출고일 매출 총 이익률</div>
-            <div class="text-sm font-extrabold ${dayMarginPct >= 0 ? 'text-blue-950' : 'text-rose-900'} mt-1">${daySupplyTotal > 0 ? dayMarginPct.toFixed(1) + '%' : '미집계'}</div>
+            <div class="text-sm font-extrabold ${dayMarginPct >= 0 ? 'text-blue-950' : 'text-rose-900'} mt-1">${dayIncomplete ? '미확정' : daySupplyTotal > 0 ? dayMarginPct.toFixed(1) + '%' : '미집계'}</div>
             <div class="text-[10px] text-blue-600 mt-0.5">총이익금 ÷ 공급가액</div>
           </div>
         </div>
@@ -3727,14 +3679,14 @@
                       <td class="py-2 px-3 text-slate-700">
                         <div class="font-semibold">${escapeHtml(p.productName)}</div>
                         <div class="text-[10px] ${c.costMatched ? 'text-emerald-600' : 'text-amber-700 font-bold'}">
-                          ${c.costMatched ? '✓ 매칭: ' + escapeHtml(c.matchedCostName) : '⚠ 원가 미등록 (0원 계산됨)'}
+                          ${c.costMatched ? '✓ 매칭: ' + escapeHtml(c.matchedCostName) : '⚠ 원가 미확인 (손익 미확정)'}
                         </div>
                       </td>
                       <td class="py-2 px-3 text-right font-bold whitespace-nowrap">${fmtNum(c.qty)}개</td>
                       <td class="py-2 px-3 text-right text-slate-700 whitespace-nowrap">${fmtWon(c.supplyAmount)}</td>
                       <td class="py-2 px-3 text-right font-mono text-slate-600 whitespace-nowrap">${c.unitCostVatInc > 0 ? fmtWon(c.unitCostVatInc) : '-'}</td>
-                      <td class="py-2 px-3 text-right font-extrabold whitespace-nowrap ${c.grossProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${fmtWon(c.grossProfit)}</td>
-                      <td class="py-2 px-3 text-right font-extrabold whitespace-nowrap ${c.grossMarginPct >= 0 ? 'text-blue-700' : 'text-rose-600'}">${c.supplyAmount > 0 ? c.grossMarginPct.toFixed(1) + '%' : '-'}</td>
+                      <td class="py-2 px-3 text-right font-extrabold whitespace-nowrap ${c.grossProfit >= 0 ? 'text-emerald-700' : 'text-rose-600'}">${c.profitConfirmed ? fmtWon(c.grossProfit) : '미확정'}</td>
+                      <td class="py-2 px-3 text-right font-extrabold whitespace-nowrap ${c.grossMarginPct >= 0 ? 'text-blue-700' : 'text-rose-600'}">${c.profitConfirmed ? c.grossMarginPct.toFixed(1) + '%' : '미확정'}</td>
                     </tr>`;
                   }).join('')}
                 </tbody>
@@ -3772,12 +3724,13 @@
         const calc = computePoRecordProfit(bName, r);
         poByDate[r.expectedDate].amount += calc.inboundVatInc;
         poByDate[r.expectedDate].supply += calc.supplyAmount;
-        poByDate[r.expectedDate].profit += calc.grossProfit;
+        poByDate[r.expectedDate].profit += calc.grossProfit ?? 0;
+        poByDate[r.expectedDate].incomplete = (poByDate[r.expectedDate].incomplete || 0) + (calc.profitConfirmed ? 0 : 1);
         poByDate[r.expectedDate].qty += calc.qty;
         poByDate[r.expectedDate].count++;
       }
 
-      let cumInbound = 0, cumSupply = 0, cumProfit = 0;
+      let cumInbound = 0, cumSupply = 0, cumProfit = 0, cumIncomplete = 0;
       const cells = [];
       for (let i = 0; i < firstDayDow; i++) {
         cells.push(`<div class="min-h-[112px] bg-slate-50/60 border-b border-r border-slate-100"></div>`);
@@ -3792,6 +3745,8 @@
         cumInbound += poInfo.amount;
         cumSupply += poInfo.supply;
         cumProfit += poInfo.profit;
+        cumIncomplete += poInfo.incomplete || 0;
+        const incomplete = appState.calendarMode==='cumulative' ? cumIncomplete : poInfo.incomplete;
 
         const dispInbound = appState.calendarMode === 'cumulative' ? cumInbound : poInfo.amount;
         const dispSupply = appState.calendarMode === 'cumulative' ? cumSupply : poInfo.supply;
@@ -3816,11 +3771,11 @@
               </div>
               <div class="flex justify-between items-center gap-1 pt-0.5 border-t border-slate-100">
                 <span class="text-slate-500 font-semibold shrink-0">총이익</span>
-                <span class="font-extrabold text-[10px] tracking-tight whitespace-nowrap ${dispInbound > 0 ? (dispProfit >= 0 ? 'text-emerald-700' : 'text-rose-600') : 'text-slate-300'}">${dispInbound > 0 ? fmtWon(dispProfit) : '-'}</span>
+                <span class="font-extrabold text-[10px] tracking-tight whitespace-nowrap ${dispInbound > 0 ? (dispProfit >= 0 ? 'text-emerald-700' : 'text-rose-600') : 'text-slate-300'}">${incomplete ? '미확정' : dispInbound > 0 ? fmtWon(dispProfit) : '-'}</span>
               </div>
               <div class="flex justify-between items-center gap-1">
                 <span class="text-slate-500 font-semibold shrink-0">이익률</span>
-                <span class="font-extrabold text-[10px] tracking-tight whitespace-nowrap ${dispInbound > 0 ? (dispMargin >= 0 ? 'text-blue-700' : 'text-rose-600') : 'text-slate-300'}">${dispSupply > 0 ? dispMargin.toFixed(1) + '%' : '-'}</span>
+                <span class="font-extrabold text-[10px] tracking-tight whitespace-nowrap ${dispInbound > 0 ? (dispMargin >= 0 ? 'text-blue-700' : 'text-rose-600') : 'text-slate-300'}">${incomplete ? '미확정' : dispSupply > 0 ? dispMargin.toFixed(1) + '%' : '-'}</span>
               </div>
             </div>
           </div>
@@ -3899,7 +3854,7 @@
             <div class="flex items-center justify-between text-xs font-bold ${sum.grossProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}">
               <span>${Number(monthStr)}월 매출 총 이익금</span><span class="px-2 py-0.5 rounded-lg ${sum.grossProfit >= 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'} text-[11px]">VAT별도 기준</span>
             </div>
-            <div class="text-xl font-extrabold ${sum.grossProfit >= 0 ? 'text-emerald-950' : 'text-rose-900'} mt-2">${sum.inboundAmount > 0 ? fmtWon(sum.grossProfit) : '미집계'}</div>
+            <div class="text-xl font-extrabold ${sum.grossProfit >= 0 ? 'text-emerald-950' : 'text-rose-900'} mt-2">${sum.unmatchedCount ? '미확정' : sum.inboundAmount > 0 ? fmtWon(sum.grossProfit) : '미집계'}</div>
             <div class="text-[11px] text-slate-500 mt-0.5">공급가액 - 원가(VAT별도) - 수수료</div>
           </div>
 
@@ -3907,7 +3862,7 @@
             <div class="flex items-center justify-between text-xs font-bold ${sum.grossMarginPct >= 0 ? 'text-blue-700' : 'text-rose-700'}">
               <span>${Number(monthStr)}월 매출 총 이익률</span><span class="px-2 py-0.5 rounded-lg ${sum.grossMarginPct >= 0 ? 'bg-blue-50 text-blue-700' : 'bg-rose-50 text-rose-700'} text-[11px]">${Number(monthStr)}월 누적</span>
             </div>
-            <div class="text-xl font-extrabold ${sum.grossMarginPct >= 0 ? 'text-blue-950' : 'text-rose-900'} mt-2">${sum.supplyAmount > 0 ? sum.grossMarginPct.toFixed(1) + '%' : '미집계'}</div>
+            <div class="text-xl font-extrabold ${sum.grossMarginPct >= 0 ? 'text-blue-950' : 'text-rose-900'} mt-2">${sum.unmatchedCount ? '미확정' : sum.supplyAmount > 0 ? sum.grossMarginPct.toFixed(1) + '%' : '미집계'}</div>
             <div class="text-[11px] text-blue-600 mt-0.5">월 매출 총 이익금 ÷ 월 공급가액</div>
           </div>
         </div>
@@ -3962,13 +3917,15 @@
             <input id="promoPeriod" type="text" placeholder="진행 기간 (예: 2026-12-10 ~ 12-12)" class="px-3 py-2 rounded-xl border border-slate-300" />
             <input id="promoDiscount" type="text" placeholder="할인율/혜택 (예: 25% + 2천원 쿠폰)" class="px-3 py-2 rounded-xl border border-slate-300" />
             <input id="promoNote" type="text" placeholder="대상 SKU 및 비고" class="px-3 py-2 rounded-xl border border-slate-300" />
+            <input id="promoMonth" type="month" value="${appState.selectedMonth}" class="px-3 py-2 rounded-xl border border-slate-300"/>
+            <input id="promoAmount" type="number" min="0" placeholder="회사 부담금(VAT별도, 선택)" class="px-3 py-2 rounded-xl border border-slate-300"/>
             <button type="button" onclick="addPromotionItem()" class="px-4 py-2 rounded-xl font-extrabold bg-blue-600 hover:bg-blue-700 text-white">+ 프로모션 등록</button>
           </div>
         ` : ''}
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <table class="w-full text-left border-collapse text-xs">
             <thead><tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-extrabold">
-              <th class="py-3 px-4">프로모션명</th><th class="py-3 px-4">진행 기간</th><th class="py-3 px-4">할인/쿠폰 조건</th><th class="py-3 px-4">비고</th>
+              <th class="py-3 px-4">프로모션명</th><th class="py-3 px-4">진행 기간</th><th class="py-3 px-4">할인/쿠폰 조건</th><th class="py-3 px-4">비고</th><th class="py-3 px-4">귀속월 · 부담금(VAT별도)</th>
               ${appState.isAdmin ? '<th class="py-3 px-4 text-center w-16">삭제</th>' : ''}
             </tr></thead>
             <tbody class="divide-y divide-slate-100">
@@ -3978,7 +3935,7 @@
                     <td class="py-3 px-4 font-bold text-slate-900">${escapeHtml(p.title)}</td>
                     <td class="py-3 px-4 text-slate-600">${escapeHtml(p.period)}</td>
                     <td class="py-3 px-4"><span class="px-2 py-0.5 rounded-lg bg-blue-50 text-blue-700 font-bold">${escapeHtml(p.discount)}</span></td>
-                    <td class="py-3 px-4 text-slate-600">${escapeHtml(p.note)}</td>
+                    <td class="py-3 px-4 text-slate-600">${escapeHtml(p.note)}</td><td class="py-3 px-4">${escapeHtml(p.month||"-")} · ${typeof p.amount==="number"?fmtWon(p.amount):"미확정"}</td>
                     ${appState.isAdmin ? `<td class="py-3 px-4 text-center"><button type="button" onclick="deletePromotionItem('${escapeHtml(p.id)}')" class="text-slate-400 hover:text-rose-600 font-bold">✕</button></td>` : ''}
                   </tr>`).join('')}
             </tbody>
@@ -3988,11 +3945,15 @@
     }
 
     function addPromotionItem() {
+      if(!appState.isAdmin)return;
       const title = (document.getElementById('promoTitle').value || '').trim();
       if (!title) { showToast('프로모션명을 입력해 주세요.', 'warn'); return; }
+      const rawPromo=document.getElementById('promoAmount')?.value||'';
+      if(rawPromo!==''&&(!(Number(rawPromo)>=0)||!Number.isFinite(Number(rawPromo)))){showToast('부담금을 확인해 주세요.','warn');return;}
       appState.brands[appState.activeBrand].promotions.unshift({
         id: 'pr_' + Date.now(),
         title,
+        month: document.getElementById('promoMonth')?.value || appState.selectedMonth, amount:rawPromo===''?null:Number(rawPromo),
         period: (document.getElementById('promoPeriod').value || '').trim() || '-',
         discount: (document.getElementById('promoDiscount').value || '').trim() || '-',
         note: (document.getElementById('promoNote').value || '').trim() || '-'
@@ -4003,6 +3964,7 @@
     }
 
     function deletePromotionItem(id) {
+      if(!appState.isAdmin)return;
       const bData = appState.brands[appState.activeBrand];
       bData.promotions = bData.promotions.filter(p => p.id !== id);
       scheduleSaveState();
@@ -4058,6 +4020,7 @@
     }
 
     function addRebateItem() {
+      if(!appState.isAdmin)return;
       const title = (document.getElementById('rebTitle').value || '').trim();
       const amount = parseNum(document.getElementById('rebAmount').value);
       if (!title) { showToast('리베이트 항목명을 입력해 주세요.', 'warn'); return; }
@@ -4075,6 +4038,7 @@
     }
 
     function deleteRebateItem(id) {
+      if(!appState.isAdmin)return;
       const bData = appState.brands[appState.activeBrand];
       bData.rebates = bData.rebates.filter(r => r.id !== id);
       scheduleSaveState();
@@ -4221,22 +4185,24 @@
       for (const r of filteredPos) {
         const name = String(r.productName || '').trim();
         if (!name) continue;
-        if (!aggMap.has(name)) {
-          aggMap.set(name, {
-            name,
+        const meta=findSkuCostMeta(appState.activeBrand,name,r.sku), key=meta?.sku||String(r.sku||'')||optionNameKey(name);
+        if (!aggMap.has(key)) {
+          aggMap.set(key, {
+            name:meta?.name||name,
+            sku:meta?.sku||r.sku||'',
             qty: 0,
             sales: 0,
-            watch: Boolean(bData.productSales?.[name]?.watch)
+            watch: Object.entries(bData.productSales||{}).some(([n,v])=>v.watch&&sameProduct(appState.activeBrand,r,n))
           });
         }
-        const entry = aggMap.get(name);
+        const entry = aggMap.get(key);
         entry.qty += Number(r.qty) || 0;
         entry.sales += Number(r.amount) || 0;
       }
 
       const q = normText(appState.productSearchQuery);
       let items = Array.from(aggMap.values());
-      if (q) items = items.filter(it => normText(it.name).includes(q));
+      if (q) items = items.filter(it => normText(it.name+' '+(it.sku||'')).includes(q));
       items.sort((a, b) => appState.productSortBy === 'qty' ? (b.qty - a.qty) : (b.sales - a.sales));
       const totalSales = items.reduce((a, it) => a + (Number(it.sales) || 0), 0);
       const totalQty = items.reduce((a, it) => a + (Number(it.qty) || 0), 0);
@@ -4266,14 +4232,14 @@
           <table class="w-full text-left border-collapse text-xs">
             <thead><tr class="bg-slate-50 border-b border-slate-200 font-extrabold text-slate-600">
               <th class="py-3 px-4 w-12 text-center">관심</th><th class="py-3 px-4">상품명</th>
-              <th class="py-3 px-4 text-right">판매수량</th><th class="py-3 px-4 text-right">누적 매출액</th><th class="py-3 px-4 text-right">매출 비중</th>
+              <th class="py-3 px-4 text-right">판매수량</th><th class="py-3 px-4 text-right">누적 납품금액</th><th class="py-3 px-4 text-right">매출 비중</th>
             </tr></thead>
             <tbody class="divide-y divide-slate-100">
               ${items.length === 0
                 ? `<tr><td colspan="5" class="py-10 text-center text-slate-400">집계된 발주서 상품 데이터가 없습니다. 발주서를 업로드해 주세요.</td></tr>`
                 : items.map(it => {
                     const share = totalSales > 0 ? ((it.sales / totalSales) * 100).toFixed(1) : '0.0';
-                    const encName = encodeURIComponent(it.name);
+                    const encName = encodeURIComponent(it.name).replace(/'/g,'%27');
                     return `<tr class="hover:bg-slate-50">
                       <td class="py-2.5 px-4 text-center">
                         <button type="button" onclick="toggleWatchProductByEnc('${encName}')"
@@ -4301,6 +4267,7 @@
     }
 
     function toggleWatchProductByEnc(encName) {
+      if(!appState.isAdmin)return;
       const prodName = decodeURIComponent(encName);
       const bData = appState.brands[appState.activeBrand];
       if (!bData.productSales[prodName]) {
@@ -4329,12 +4296,12 @@
             </div>`
           : `<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               ${watched.map(([name, info]) => {
-                const poMatching = (bData.poRecords || []).filter(r => r.productName === name || normText(r.productName).includes(normText(name).slice(0, 10)));
+                const poMatching = (bData.poRecords || []).filter(r => sameProduct(appState.activeBrand, r, name));
                 const poQty = poMatching.reduce((a, r) => a + (Number(r.qty) || 0), 0);
                 const poAmt = poMatching.reduce((a, r) => a + (Number(r.amount) || 0), 0);
                 const dispSales = info.sales > 0 ? info.sales : poAmt;
                 const dispQty = info.qty > 0 ? info.qty : poQty;
-                const encName = encodeURIComponent(name);
+                const encName = encodeURIComponent(name).replace(/'/g,'%27');
                 return `<div class="p-4 rounded-2xl bg-white border border-amber-200/80 shadow-sm space-y-2">
                   <div class="flex items-start justify-between gap-2">
                     <div class="text-xs font-extrabold text-slate-900 leading-snug">${escapeHtml(name)}</div>
@@ -4356,15 +4323,15 @@
     function renderSalesTop10View() {
       const bData = appState.brands[appState.activeBrand];
       const ranked = Object.entries(bData.productSales || {}).map(([name, info]) => {
-        const dates = Object.keys(info.byDate || {}).sort();
-        const mid = Math.floor(dates.length / 2);
-        const prevSum = dates.slice(0, mid).reduce((a, d) => a + (info.byDate[d] || 0), 0);
-        const currSum = dates.slice(mid).reduce((a, d) => a + (info.byDate[d] || 0), 0);
-        const diff = dates.length >= 2 ? (currSum - prevSum) : info.sales;
+        const [aStart,aEnd,bStart,bEnd] = comparisonWindows();
+        const dates = Object.keys(info.byDate || {});
+        const prevSum = dates.filter(d=>d>=aStart&&d<=aEnd).reduce((a,d)=>a+info.byDate[d],0);
+        const currSum = dates.filter(d=>d>=bStart&&d<=bEnd).reduce((a,d)=>a+info.byDate[d],0);
+        const diff = currSum-prevSum;
         return { name, sales: info.sales, qty: info.qty, diff };
       });
-      const rising = [...ranked].sort((a, b) => b.diff - a.diff).slice(0, 10);
-      const falling = [...ranked].sort((a, b) => a.diff - b.diff).slice(0, 10);
+      const rising = ranked.filter(r=>r.diff>0).sort((a, b) => b.diff - a.diff).slice(0, 10);
+      const falling = ranked.filter(r=>r.diff<0).sort((a, b) => a.diff - b.diff).slice(0, 10);
 
       const renderList = (arr, isUp) => arr.length === 0
         ? `<div class="p-8 text-center text-xs text-slate-400">비교할 상품 매출 데이터가 없습니다.</div>`
@@ -4381,7 +4348,7 @@
       return `
         <div>
           <h1 class="text-xl font-extrabold text-slate-900">상승 · 하락 TOP 10 (${appState.activeBrand})</h1>
-          <p class="text-xs text-slate-500 mt-0.5">전반기 대비 후반기 매출 변동폭 기준 급상승 · 급하락 상위 10개 품목</p>
+          <p class="text-xs text-slate-500 mt-0.5">선택 월 마지막 14일 vs 직전 14일 동일 기간 비교</p>
         </div>
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div class="bg-white rounded-2xl border border-emerald-200/80 shadow-sm overflow-hidden">
@@ -4400,10 +4367,9 @@
     function renderSalesCompareView() {
       const bData = appState.brands[appState.activeBrand];
       const allDates = Object.keys(bData.dailyMetrics || {}).sort();
-      const sA = appState.compareStartA || allDates[0] || `${appState.selectedMonth}-01`;
-      const eA = appState.compareEndA || allDates[Math.floor(allDates.length / 2)] || `${appState.selectedMonth}-15`;
-      const sB = appState.compareStartB || allDates[Math.floor(allDates.length / 2) + 1] || `${appState.selectedMonth}-16`;
-      const eB = appState.compareEndB || allDates[allDates.length - 1] || `${appState.selectedMonth}-28`;
+      const [dA,dE,dB,dF]=comparisonWindows();
+      const sA = appState.compareStartA || dA, eA=appState.compareEndA||dE, sB=appState.compareStartB||dB, eB=appState.compareEndB||dF;
+      const equalPeriod = (Date.parse(eA)-Date.parse(sA)) === (Date.parse(eB)-Date.parse(sB)) && eA>=sA && eB>=sB;
 
       const calcRange = (start, end) => {
         let sales = 0, adSales = 0, adSpend = 0, newCust = 0, inbound = 0;
@@ -4451,6 +4417,7 @@
           </div>
         </div>
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          ${equalPeriod?'':'<p class="p-3 text-amber-700">비교 기간 일수가 다릅니다. 증감 비교를 비활성화합니다.</p>'}
           <table class="w-full text-left border-collapse text-xs">
             <thead><tr class="bg-slate-50 border-b border-slate-200 font-extrabold text-slate-600">
               <th class="py-3 px-4">지표</th><th class="py-3 px-4 text-right">기준 기간(A)</th><th class="py-3 px-4 text-right">비교 기간(B)</th>
@@ -4464,8 +4431,8 @@
                   <td class="py-3 px-4 font-bold text-slate-900">${m.label}</td>
                   <td class="py-3 px-4 text-right text-slate-600">${m.fmt(m.vA)}</td>
                   <td class="py-3 px-4 text-right font-extrabold text-slate-900">${m.fmt(m.vB)}</td>
-                  <td class="py-3 px-4 text-right font-bold ${diff >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${diff >= 0 ? '+' : ''}${m.fmt(diff)}</td>
-                  <td class="py-3 px-4 text-right font-bold ${diff >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${pct === '-' ? '-' : (Number(pct) >= 0 ? '+' + pct + '%' : pct + '%')}</td>
+                  <td class="py-3 px-4 text-right font-bold ${diff >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${equalPeriod ? (diff>=0?'+':'')+m.fmt(diff) : '-'}</td>
+                  <td class="py-3 px-4 text-right font-bold ${diff >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${!equalPeriod || pct === '-' ? '-' : (Number(pct) >= 0 ? '+' + pct + '%' : pct + '%')}</td>
                 </tr>`;
               }).join('')}
             </tbody>
@@ -4574,6 +4541,7 @@
     }
 
     function deleteSinglePoRecordByEnc(encUid) {
+      if(!appState.isAdmin)return;
       const uid = decodeURIComponent(encUid);
       const bData = appState.brands[appState.activeBrand];
       bData.poRecords = (bData.poRecords || []).filter(r => r.uid !== uid);
@@ -4584,10 +4552,10 @@
     // --- 광고 세부 8개 탭 ---
     function renderAdCampaignView() {
       const bData = appState.brands[appState.activeBrand];
-      const camps = Object.entries(bData.adCampaigns || {}).map(([name, info]) => ({ name, ...info }));
+      const camps = Object.entries(scopedCampaigns(bData)).map(([name, info]) => ({ name, ...info }));
       return `
         <div>
-          <h1 class="text-xl font-extrabold text-slate-900">광고 캠페인 현황 (${appState.activeBrand})</h1>
+          <h1 class="text-xl font-extrabold text-slate-900">광고 캠페인 현황 (${appState.activeBrand})</h1>${adPeriodSelector()}
           <p class="text-xs text-slate-500 mt-0.5">쿠팡 광고 보고서 기반 캠페인별 광고비 · 전환매출 · ROAS · 클릭률(CTR) 분석</p>
         </div>
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
@@ -4620,14 +4588,14 @@
 
     function renderAdBudgetView() {
       const bData = appState.brands[appState.activeBrand];
-      const camps = Object.entries(bData.adCampaigns || {}).map(([name, info]) => {
+      const camps = Object.entries(scopedCampaigns(bData)).map(([name, info]) => {
         const roas = info.spend > 0 ? Math.round((info.sales / info.spend) * 100) : 0;
         const advice = roas >= 500 ? '고효율 (예산 증액 권장)' : (roas >= 250 ? '적정 유지' : '저효율 (무전환 SKU 제외 권장)');
         return { name, ...info, roas, advice };
       });
       return `
         <div>
-          <h1 class="text-xl font-extrabold text-slate-900">광고 예산 효율 진단 (${appState.activeBrand})</h1>
+          <h1 class="text-xl font-extrabold text-slate-900">광고 예산 효율 진단 (${appState.activeBrand})</h1>${adPeriodSelector()}
           <p class="text-xs text-slate-500 mt-0.5">캠페인별 ROAS 구간(500%+ 고효율 기준)에 따른 일예산 재배분 권고안</p>
         </div>
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
@@ -4698,7 +4666,7 @@
 
     function renderAdKwGroupView() {
       const bData = appState.brands[appState.activeBrand];
-      const kws = bData.adKeywords || [];
+      const kws = scopedKeywords(bData);
       const groups = {
         '브랜드 핵심 키워드': { spend: 0, sales: 0, count: 0 },
         '고효율 전환 키워드 (ROAS 400%+)': { spend: 0, sales: 0, count: 0 },
@@ -4717,7 +4685,7 @@
       }
       return `
         <div>
-          <h1 class="text-xl font-extrabold text-slate-900">키워드 그룹 분석 (${appState.activeBrand})</h1>
+          <h1 class="text-xl font-extrabold text-slate-900">키워드 그룹 분석 (${appState.activeBrand})</h1>${adPeriodSelector()}
           <p class="text-xs text-slate-500 mt-0.5">성격·효율별 키워드 군집 성과 요약 (총 ${fmtNum(kws.length)}개 키워드 행 기준)</p>
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -4742,13 +4710,13 @@
     function renderAdKwDiscoverView() {
       const bData = appState.brands[appState.activeBrand];
       const existingSet = new Set((bData.manualBids || []).map(m => normText(m.keyword)));
-      const candidates = (bData.adKeywords || [])
+      const candidates = scopedKeywords(bData)
         .filter(k => (k.sales || 0) > 0 && !existingSet.has(normText(k.keyword)))
         .sort((a, b) => b.sales - a.sales)
         .slice(0, 20);
       return `
         <div>
-          <h1 class="text-xl font-extrabold text-slate-900">추가 키워드 발굴 (${appState.activeBrand})</h1>
+          <h1 class="text-xl font-extrabold text-slate-900">추가 키워드 발굴 (${appState.activeBrand})</h1>${adPeriodSelector()}
           <p class="text-xs text-slate-500 mt-0.5">전환 매출이 검증되었으나 수기 입찰가에 미등록된 고효율 키워드 후보군</p>
         </div>
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
@@ -4763,7 +4731,7 @@
                 : candidates.map(c => {
                     const roas = c.spend > 0 ? Math.round((c.sales / c.spend) * 100) : 0;
                     const recBid = c.clicks > 0 ? Math.max(100, Math.round(c.spend / c.clicks)) : 300;
-                    const encKw = encodeURIComponent(c.keyword);
+                    const encKw = encodeURIComponent(c.keyword).replace(/'/g,'%27');
                     return `<tr>
                       <td class="py-2.5 px-4 font-extrabold text-slate-900">${escapeHtml(c.keyword)}</td>
                       <td class="py-2.5 px-4 text-slate-500">${escapeHtml(c.campaign)}</td>
@@ -4781,7 +4749,9 @@
     }
 
     function promoteDiscoveredKeywordByEnc(encKw, bid) {
+      if(!appState.isAdmin)return;
       const kw = decodeURIComponent(encKw);
+      if(appState.brands[appState.activeBrand].manualBids.some(m=>normText(m.keyword)===normText(kw)))return;
       appState.brands[appState.activeBrand].manualBids.unshift({
         id: 'mb_' + Date.now(), keyword: kw, matchType: '일치', bid, active: true
       });
@@ -4828,6 +4798,7 @@
     }
 
     function addManualBidItem() {
+      if(!appState.isAdmin)return;
       const kw = (document.getElementById('mbKeyword').value || '').trim();
       const bid = parseNum(document.getElementById('mbBid').value) || 300;
       if (!kw) { showToast('키워드를 입력해 주세요.', 'warn'); return; }
@@ -4839,6 +4810,7 @@
     }
 
     function deleteManualBidItem(id) {
+      if(!appState.isAdmin)return;
       const bData = appState.brands[appState.activeBrand];
       bData.manualBids = bData.manualBids.filter(m => m.id !== id);
       scheduleSaveState();
@@ -4847,8 +4819,9 @@
 
     function renderAdSimUpView() {
       const sum = getBrandMonthlySummary(appState.activeBrand, appState.selectedMonth);
-      const baseSpend = sum.adSpend || 2400000;
-      const baseSales = sum.adSales || 12000000;
+      if(!(sum.adSpend>0)) return '<div class="p-6 rounded-2xl bg-white border text-sm">선택 월 광고비 실적이 없어 시뮬레이션을 계산할 수 없습니다.</div>';
+      const baseSpend = sum.adSpend;
+      const baseSales = sum.adSales;
       const upRate = appState.simUpPercent / 100;
       const effFactor = appState.simUpEfficiency / 100;
       const addSpend = baseSpend * upRate;
@@ -4886,8 +4859,9 @@
 
     function renderAdSimDownView() {
       const sum = getBrandMonthlySummary(appState.activeBrand, appState.selectedMonth);
-      const baseSpend = sum.adSpend || 2400000;
-      const baseSales = sum.adSales || 12000000;
+      if(!(sum.adSpend>0)) return '<div class="p-6 rounded-2xl bg-white border text-sm">선택 월 광고비 실적이 없어 시뮬레이션을 계산할 수 없습니다.</div>';
+      const baseSpend = sum.adSpend;
+      const baseSales = sum.adSales;
       const downRate = appState.simDownPercent / 100;
       const savedSpend = baseSpend * downRate;
       const lostSales = baseSales * downRate * 0.55;
@@ -4922,7 +4896,9 @@
       const rows = bData.shipmentRows || [];
       const totalQty = rows.reduce((a, r) => a + (Number(r.qty) || 0), 0);
       const shipDates = Array.from(new Set(rows.map(r => r.shipReqDate).filter(Boolean))).sort();
-      const repDateCompact = (rows[0]?.expectedDate || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
+      const shipInboundDates=[...new Set(rows.map(r=>r.expectedDate).filter(Boolean))].sort();
+      if(!shipInboundDates.includes(appState.shipDateFilter))appState.shipDateFilter=shipInboundDates.length===1?shipInboundDates[0]:'';
+      const repDateCompact = (appState.shipDateFilter || rows[0]?.expectedDate || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
       const previewExcelName = `발주양식_${repDateCompact} 입고.xlsx`;
 
       return `
@@ -4934,9 +4910,10 @@
                 ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✓ 발주 양식 영구 저장됨: ${escapeHtml(appState.addressSheetNameLoaded)} (${appState.centerAddressTable.length}개 센터)</span>`
                 : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">기본 센터 주소록 (${appState.centerAddressTable.length}개)</span>`}
             </div>
-            <p class="text-xs text-slate-500 mt-0.5">발주서 [물류센터] 추출 → [주소] 시트 A열 대조 → 동일 성명·품목 자동 1행 병합 및 수량 합산 · 주말 보정 출고요청일 산출</p>
+            <p class="text-xs text-slate-500 mt-0.5">발주서 [물류센터] 추출 → [주소] 시트 A열 대조 → 동일 센터·품목·입고일 기준 병합 및 수량 합산 · 주말 보정 출고요청일 산출</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            <select class="px-2 py-2 rounded-lg border text-xs" onchange="appState.shipDateFilter=this.value;renderApp()"><option value="">입고일 선택</option>${shipInboundDates.map(d=>`<option value="${d}" ${d===appState.shipDateFilter?'selected':''}>${d}</option>`).join('')}</select>
             ${appState.isAdmin ? `
               <button type="button" onclick="triggerShipmentUpload()"
                 class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-blue-600 hover:bg-blue-700 text-white shadow-sm">
@@ -4950,6 +4927,7 @@
                 class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">
                 자동 메일 발송
               </button>
+              <button type="button" onclick="downloadSelectedShipment()" class="px-3.5 py-2 rounded-xl text-xs font-bold border bg-white">입고일별 양식 다운로드</button>
             ` : ''}
           </div>
         </div>
@@ -4962,7 +4940,7 @@
         <!-- Summary Bar -->
         <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
           <div class="flex flex-wrap items-center gap-6 text-xs">
-            <div><span class="text-slate-400 block">변환 품목 행 (센터·품목 병합)</span><span class="text-base font-extrabold text-slate-900">${fmtNum(rows.length)}건</span></div>
+            <div><span class="text-slate-400 block">변환 품목 행 (센터·품목·입고일 병합)</span><span class="text-base font-extrabold text-slate-900">${fmtNum(rows.length)}건</span></div>
             <div><span class="text-slate-400 block">총 제품 수량</span><span class="text-base font-extrabold text-blue-700">${fmtNum(totalQty)}개</span></div>
             <div><span class="text-slate-400 block">출고요청일 (주말보정)</span><span class="text-base font-extrabold text-indigo-700">${shipDates[0] || '-'}</span></div>
           </div>
@@ -4980,7 +4958,7 @@
               <th class="py-2.5 px-3 text-red-600">성명(물류센터)</th>
               <th class="py-2.5 px-3 text-red-600">전화번호</th>
               <th class="py-2.5 px-3 text-red-600">주소</th>
-              <th class="py-2.5 px-3 text-red-600">품목명</th>
+              <th class="py-2.5 px-3 text-red-600">품목명</th><th class="py-2.5 px-3">입고일</th>
               ${appState.isAdmin ? '<th class="py-2.5 px-3 text-center w-12">삭제</th>' : ''}
             </tr></thead>
             <tbody class="divide-y divide-slate-100">
@@ -5009,7 +4987,7 @@
                         <input type="text" value="${escapeHtml(r.itemName)}" ${appState.isAdmin ? '' : 'readonly'}
                           onchange="updateShipmentRowField(${idx}, 'itemName', this.value)"
                           class="w-60 px-2 py-1 rounded-lg border border-slate-200 font-bold text-slate-900 bg-white" />
-                      </td>
+                      </td><td class="py-2 px-3 whitespace-nowrap text-xs">${escapeHtml(r.expectedDate || "-")}</td>
                       ${appState.isAdmin ? `<td class="py-2 px-3 text-center"><button type="button" onclick="deleteShipmentRow(${idx})" class="text-slate-400 hover:text-rose-600 font-bold">✕</button></td>` : ''}
                     </tr>`;
                   }).join('')}
@@ -5022,7 +5000,7 @@
           <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-3 text-xs">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <span class="font-extrabold text-slate-900">자동 메일 발송 설정 (변환 엑셀 + 원본 발주서 동시 첨부)</span>
-              <span class="text-[11px] font-semibold text-blue-700">첨부 예정: ${escapeHtml(previewExcelName)} + 원본 발주서 ${appState.rawSourceFiles.length}개</span>
+              <span class="text-[11px] font-semibold text-blue-700">첨부 예정: ${escapeHtml(previewExcelName)} + 원본 발주서 ${selectedShipmentAttachments(selectedShipmentRows()).length}개</span>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div>
@@ -5104,6 +5082,7 @@
     }
 
     function updateShipmentRowField(idx, field, val) {
+      if(!appState.isAdmin)return;
       const rows = appState.brands[appState.activeBrand].shipmentRows || [];
       const row = rows[idx];
       if (!row) return;
@@ -5122,19 +5101,13 @@
         consolidateShipmentRows(appState.activeBrand);
       } else if (field === 'itemName') {
         const parsed = parseItemNameAndQty(val, row.qty);
-        row.manualAliasOverride = parsed.baseName;
-        row.qty = parsed.qty;
-        row.itemName = `${parsed.baseName} - ${parsed.qty}`;
-        row.sourceItems = [{
-          uid: row.id || `manual_${Date.now()}`,
-          poNo: row.poNo || '',
-          center: row.center,
-          rawProductName: row.rawProductName || parsed.baseName,
-          manualAliasOverride: parsed.baseName,
-          qty: parsed.qty,
-          expectedDate: row.expectedDate || '',
-          shipReqDate: row.shipReqDate || ''
-        }];
+        const subs=row.sourceItems||[];
+        if(subs.length>1&&parsed.qty!==row.qty){showToast('여러 발주가 합산된 행은 원본 발주서 수량을 수정한 뒤 다시 업로드해 주세요. 약칭은 바로 수정할 수 있습니다.','warn');renderApp();return;}
+        row.manualAliasOverride=parsed.baseName;
+        row.qty=parsed.qty;
+        row.itemName=parsed.baseName+' - '+parsed.qty;
+        if(subs.length)row.sourceItems=subs.map(x=>({...x,manualAliasOverride:parsed.baseName,qty:subs.length===1?parsed.qty:x.qty}));
+        else row.sourceItems=[{uid:row.id,poNo:row.poNo,sku:row.sku,center:row.center,rawProductName:row.rawProductName||parsed.baseName,manualAliasOverride:parsed.baseName,qty:parsed.qty,expectedDate:row.expectedDate||'',shipReqDate:row.shipReqDate||''}];
         consolidateShipmentRows(appState.activeBrand);
       } else {
         row[field] = val;
@@ -5145,6 +5118,7 @@
     }
 
     function deleteShipmentRow(idx) {
+      if(!appState.isAdmin)return;
       const rows = appState.brands[appState.activeBrand].shipmentRows || [];
       rows.splice(idx, 1);
       scheduleSaveState();
@@ -5152,6 +5126,7 @@
     }
 
     function upsertCenterAddressRow() {
+      if(!appState.isAdmin)return;
       const center = toShortCenterName(document.getElementById('newCenterName').value);
       const phone = (document.getElementById('newCenterPhone').value || '').trim();
       const addr = (document.getElementById('newCenterAddr').value || '').trim();
@@ -5171,6 +5146,7 @@
     }
 
     function deleteCenterAddressRow(idx) {
+      if(!appState.isAdmin)return;
       appState.centerAddressTable.splice(idx, 1);
       refreshAllShipmentCenterMappings();
       scheduleSaveState();
@@ -5260,6 +5236,7 @@
     }
 
     function saveInlineAliasRow(idx, encOrig) {
+      if(!appState.isAdmin)return;
       if (!appState.isAdmin) { openModal('loginModal'); return; }
       const orig = decodeURIComponent(encOrig);
       const inp = document.getElementById(`inlineAliasInput_${idx}`);
@@ -5276,6 +5253,7 @@
     }
 
     function saveAllInlineAliases() {
+      if(!appState.isAdmin)return;
       if (!appState.isAdmin) { openModal('loginModal'); return; }
       const inputs = document.querySelectorAll('[data-enc-orig]');
       let updatedCount = 0;
@@ -5294,6 +5272,7 @@
     }
 
     function upsertAliasItem() {
+      if(!appState.isAdmin)return;
       const orig = (document.getElementById('aliasOrigInput').value || '').trim();
       const shortName = (document.getElementById('aliasShortInput').value || '').trim();
       if (!orig) { showToast('쿠팡 원본 상품명을 입력해 주세요.', 'warn'); return; }
@@ -5312,6 +5291,7 @@
     }
 
     function deleteAliasItem(orig) {
+      if(!appState.isAdmin)return;
       if (!orig) return;
       if (!Array.isArray(appState.deletedAliases)) appState.deletedAliases = [];
       if (!isAliasDeleted(orig)) appState.deletedAliases.push(orig);
@@ -5589,7 +5569,7 @@
       const c = parseNum(document.getElementById('newCostPriceInput')?.value);
       const el = document.getElementById('newCostPreviewRate');
       if (!el) return;
-      if (p > 0) {
+      if (p > 0 && c > 0) {
         const rate = ((p - c) / p) * 100;
         el.textContent = `수수료율: ${rate.toFixed(1)}%`;
         el.className = `px-3 py-2 rounded-xl text-center font-extrabold ${rate >= 0 ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'}`;
@@ -5640,6 +5620,16 @@
         const months = wb.SheetNames.filter(n => /^(?:[1-9]|1[0-2])월$/.test(n)).sort((a,b)=>parseInt(a)-parseInt(b));
         const sheets = months.length ? months : [wb.SheetNames[0]];
         const changes = new Map();
+        const latestCostBySku=new Map();
+        const mappingSheet=wb.SheetNames.find(n=>normText(n)==='원가_매핑표');
+        if(mappingSheet){
+          const mg=sheetTo2DGrid(wb.Sheets[mappingSheet]);
+          const mh=mg.findIndex(r=>r.some(x=>normText(x)==='품목코드')&&r.some(x=>normText(x).includes('인상후원가')&&!normText(x).includes('vat별도')));
+          if(mh>=0){
+            const h=mg[mh].map(normText),ci=h.indexOf('품목코드'),vi=h.findIndex(x=>x.includes('인상후원가')&&!x.includes('vat별도'));
+            for(const row of mg.slice(mh+1)){const sku=String(row[ci]||'').trim().toUpperCase(),c=parseNum(row[vi]);if(sku&&c>0)latestCostBySku.set(sku,c);}
+          }
+        }
         for (const sheet of sheets) {
           const grid = sheetTo2DGrid(wb.Sheets[sheet]);
           const headerIdx = grid.slice(0, 20).findIndex(row => {
@@ -5669,7 +5659,8 @@
             let price = priceCol>=0?parseNum(row[priceCol]):0;
             if (priceCol>=0 && h[priceCol].includes('vat별도')) price*=1.1;
             else if (priceCol>=0 && !h[priceCol].includes('vat포함') && qty>0&&total>0&&price>0&&Math.abs(qty*price*1.1-total)<=10) price=total/qty;
-            const cost = costCol>=0?parseNum(row[costCol]):0;
+            const monthlyHistorical=months.length && parseInt(sheet)<4 && !(costCol>=0&&h[costCol].includes('인상후'));
+            const cost = latestCostBySku.get(sku) || (!monthlyHistorical&&costCol>=0?parseNum(row[costCol]):0);
             if (!(price>0)&&!(cost>0)) continue;
             const existing = skuCostRow(brand,name,sku) || appState.itemCosts.find(it=>(it.brand||'퍼핑')===brand&&optionNameKey(it.name)===optionNameKey(name));
             const key = brand+'__'+(existing?.id || optionNameKey(name));
@@ -5685,6 +5676,7 @@
           const price = [...change.prices].sort((a,b)=>b[1]-a[1]||a[0]-b[0])[0]?.[0] || 0;
           const row = change.existing || {id:'cost_xl_'+Date.now()+'_'+(++seq),brand:change.brand,name:change.name,unitPriceVatInc:0,costVatInc:0,priceNote:'단가 직접입력'};
           const peer = duplicateCostPeer(row);
+          recordCostChange(row,price>0?price:row.unitPriceVatInc,change.cost>0?change.cost:row.costVatInc);
           if(price>0){row.unitPriceVatInc=price;row.priceNote=file.name+' 옵션별 수량 최빈단가';}
           if(change.cost>0) row.costVatInc=change.cost;
           row.updatedAt=new Date().toLocaleDateString('ko-KR')+' 엑셀반영';
@@ -5705,10 +5697,17 @@
       if (!name) { showToast('품목명을 입력해 주세요.', 'warn'); return; }
 
       const nowStr = new Date().toLocaleDateString('ko-KR') + ' 입력';
+      const meta=findSkuCostMeta(brand,name);
+      const def=DEFAULT_ITEM_COSTS.find(it=>it.brand===brand&&(it.id===meta?.id||optionNameKey(it.name)===optionNameKey(name)));
+      if(def&&appState.ops.deletedCosts.includes(def.id)){
+        appState.ops.deletedCosts=appState.ops.deletedCosts.filter(id=>id!==def.id);
+        if(!appState.itemCosts.some(it=>it.id===def.id))appState.itemCosts.push({...def});
+      }
       const existing = skuCostRow(brand, name) || appState.itemCosts.find(it => (it.brand || '퍼핑') === brand && normText(it.name) === normText(name));
       if (existing) {
         const peer = duplicateCostPeer(existing);
         if (!String(existing.id).startsWith('cost_sku_')) existing.name = name;
+        recordCostChange(existing,unitPrice,costVal);
         existing.unitPriceVatInc = unitPrice;
         existing.costVatInc = costVal;
         existing.priceNote = unitPrice > 0 ? '수기 단가 입력' : existing.priceNote;
@@ -5728,7 +5727,7 @@
       const calc = calcUnitFeeRateMetrics(unitPrice, costVal);
       scheduleSaveState();
       renderApp();
-      showToast(`'${name}' 단가(${fmtWon(unitPrice)}) · 원가(${fmtWon(costVal)}) → 수수료율 ${calc.feeRatePct.toFixed(1)}% 저장 완료`, 'success');
+      showToast(`'${name}' 단가(${fmtWon(unitPrice)}) · 원가(${fmtWon(costVal)}) → ${unitPrice>0&&costVal>0?'수수료율 '+calc.feeRatePct.toFixed(1)+'%':'손익 미확정'} 저장 완료`, 'success');
     }
 
     function saveInlineCostRow(id) {
@@ -5738,6 +5737,7 @@
       const target = appState.itemCosts.find(it => it.id === id);
       if (!target) return;
       const peer = duplicateCostPeer(target);
+      recordCostChange(target,nextPrice,nextCost);
       target.unitPriceVatInc = nextPrice;
       target.costVatInc = nextCost;
       if (nextPrice > 0 && (!target.priceNote || target.priceNote.includes('미발생'))) {
@@ -5748,7 +5748,7 @@
       const calc = calcUnitFeeRateMetrics(nextPrice, nextCost);
       scheduleSaveState();
       renderApp();
-      showToast(`'${target.name}' 단가 ${fmtWon(nextPrice)} / 원가 ${fmtWon(nextCost)} → 수수료율 ${calc.feeRatePct.toFixed(1)}% 반영됨`, 'success');
+      showToast(`'${target.name}' 단가 ${fmtWon(nextPrice)} / 원가 ${fmtWon(nextCost)} → ${nextPrice>0&&nextCost>0?'수수료율 '+calc.feeRatePct.toFixed(1)+'%':'손익 미확정'} 반영됨`, 'success');
     }
 
     function saveAllCostMarginSettings() {
@@ -5764,6 +5764,7 @@
           const nextC = parseNum(inp.value);
           if (target.unitPriceVatInc !== nextP || target.costVatInc !== nextC) {
             const peer = duplicateCostPeer(target);
+            recordCostChange(target,nextP,nextC);
             target.unitPriceVatInc = nextP;
             target.costVatInc = nextC;
             target.updatedAt = nowStr;
@@ -5778,7 +5779,13 @@
     }
 
     function deleteCostItem(id) {
-      appState.itemCosts = (appState.itemCosts || []).filter(it => it.id !== id);
+      if(!appState.isAdmin)return;
+      const target=appState.itemCosts.find(it=>it.id===id);
+      if(!target)return;
+      const peer=duplicateCostPeer(target);
+      const ids=[id,...(peer?[peer.id]:[])];
+      appState.ops.deletedCosts=[...new Set([...appState.ops.deletedCosts,...ids])];
+      appState.itemCosts = (appState.itemCosts || []).filter(it => !ids.includes(it.id));
       scheduleSaveState();
       renderApp();
       showToast('해당 품목이 삭제되었습니다.', 'info');
@@ -5860,11 +5867,257 @@
         ad_sim_down: renderAdSimDownView,
         shipment: renderShipmentView,
         aliases: renderAliasesView,
-        cost_margin: renderCostMarginView
+        cost_margin: renderCostMarginView, ops_quality: renderOpsQualityView
       };
 
       const renderFn = viewMap[appState.activeView] || renderCalendarView;
       ws.innerHTML = renderFn();
+    }
+
+    // 업무 개선: 최신 원가 기준, 원본 보고서 이력, 검증 및 비공개 백업
+    function poIdentity(r) {
+      const b=r.brand||'', center=normalizeCenterKey(r.center), product=String(r.sku||'').trim().toUpperCase()||optionNameKey(r.productName||r.rawProductName);
+      return [b,r.poNo||('NOPO:'+String(r.sourceFile||'')+':'+String(r.expectedDate||'')),center,product].map(encodeURIComponent).join('|');
+    }
+    function poRecordKey(r){return poIdentity(r)+'__'+(r.lineOccur||1);}
+    function addOpsLog(kind,source,detail){
+      appState.ops.logs.unshift({at:new Date().toISOString(),kind,source:String(source||''),detail:String(detail||'')});
+      appState.ops.logs=appState.ops.logs.slice(0,150);
+    }
+    function addOpsIssue(type,item,source){
+      const key=JSON.stringify([type,item,source]);
+      if(!appState.ops.issues.some(x=>x.key===key))appState.ops.issues.unshift({key,type,item:String(item||''),source:String(source||''),at:new Date().toISOString()});
+      appState.ops.issues=appState.ops.issues.slice(0,300);
+    }
+    function recordCostChange(row,price,cost){
+      if(Number(row.unitPriceVatInc)===Number(price)&&Number(row.costVatInc)===Number(cost))return;
+      appState.ops.costHistory.unshift({at:new Date().toISOString(),brand:row.brand,name:row.name,oldPrice:row.unitPriceVatInc,newPrice:price,oldCost:row.costVatInc,newCost:cost});
+      appState.ops.costHistory=appState.ops.costHistory.slice(0,500);
+    }
+    function batchDates(rows){return new Set(rows.filter(r=>r.dt).map(r=>r.brand+'|'+r.dt));}
+    function putReportBatch(type,source,rows) {
+      const batches=appState.ops.batches, signature=JSON.stringify(rows);
+      if(batches.some(b=>b.type===type&&JSON.stringify(b.rows)===signature)){addOpsLog('중복 차단',source,rows.length+'행');return false;}
+      const previous=batches.find(b=>b.type===type&&b.source===source);
+      const dates=batchDates(rows), overlaps=batches.filter(b=>b!==previous&&b.type===type&&b.rows.some(r=>dates.has(r.brand+'|'+r.dt)));
+      if(overlaps.length){
+        const detail='기존 다른 보고서와 기간 겹침: '+overlaps.map(b=>b.source).join(', ');
+        if(!(typeof confirm==='function' && confirm(detail+'\n별도 거래 자료로 중복이 아님을 확인한 경우만 추가합니다. 같은 자료의 수정본은 기존 파일명/시트명으로 업로드하세요.'))){
+          addOpsIssue('기간 중복 검토',source,detail);return false;
+        }
+      }
+      if(previous && typeof confirm==='function' && !confirm('동일 파일·시트의 이전 집계를 새 자료로 교체할까요? '+source))return false;
+      // Legacy aggregated rows have no source identity; do not guess or overwrite them.
+      if(!previous&&type!=='inbound'){
+        const legacy=rows.some(r=>{
+          const m=appState.brands[r.brand].dailyMetrics[r.dt];
+          return m && (type==='ad'?(m.adSpend||m.adSales):m.sales) &&
+                 !batches.some(b=>b.type===type&&b.rows.some(x=>x.brand===r.brand&&x.dt===r.dt));
+        });
+        if(legacy&&!(typeof confirm==='function'&&confirm('이 기간의 기존 집계가 있습니다. 이미 반영된 자료라면 취소하세요. 별도 거래 데이터가 확실한 경우만 추가합니다.'))) {
+          addOpsIssue('기존 집계 중복 검토',source,'이전 버전 집계 보존, 추가 업로드 중단');return false;
+        }
+      }
+      if(previous){applyReportRows(type,previous.rows,-1);batches.splice(batches.indexOf(previous),1);}
+      applyReportRows(type,rows,1);
+      batches.push({type,source,at:new Date().toISOString(),rows});
+      addOpsLog(previous?'보고서 갱신':'보고서 반영',source,rows.length+'행');
+      return true;
+    }
+    function applyReportRows(type,rows,sign){
+      // Inbound ledger is intentionally separate from consumer sales and PO data.
+      if(type==='inbound')return;
+      for(const r of rows){
+        const b=appState.brands[r.brand];
+        if(r.dt){
+          const m=b.dailyMetrics[r.dt] ||= {sales:0,adSales:0,adSpend:0,newCustomers:0};
+          if(type==='ad'){m.adSpend+=sign*r.spend;m.adSales+=sign*r.adSales;}
+          else{m.sales+=sign*r.sales;m.newCustomers+=sign*r.newCustomers;}
+        }
+        if(type==='sales'&&r.name){
+          const p=b.productSales[r.name] ||= {sales:0,qty:0,watch:false,byDate:{}};
+          p.sales+=sign*r.sales;p.qty+=sign*r.qty;
+          if(r.dt)p.byDate[r.dt]=(p.byDate[r.dt]||0)+sign*r.sales;
+        }
+        if(type==='ad'){
+          if(r.cn){
+            const p=b.adCampaigns[r.cn] ||= {spend:0,sales:0,clicks:0,impressions:0};
+            p.spend+=sign*r.spend;p.sales+=sign*r.adSales;p.clicks+=sign*r.clicks;p.impressions+=sign*r.impressions;
+          }
+          if(r.keyword){
+            const key=JSON.stringify([r.cn||'기본 캠페인',r.keyword,r.dt,r.spend,r.adSales,r.clicks,r.impressions]);
+            if(sign===1)b.adKeywords.push({campaign:r.cn||'기본 캠페인',keyword:r.keyword,date:r.dt,spend:r.spend,sales:r.adSales,clicks:r.clicks,impressions:r.impressions,bid:0,importKey:key});
+            else{const i=b.adKeywords.findIndex(k=>k.importKey===key);if(i>=0)b.adKeywords.splice(i,1);}
+          }
+        }
+      }
+    }
+    function selectedShipmentRows(){
+      const rows=appState.brands[appState.activeBrand].shipmentRows||[];
+      const dates=[...new Set(rows.map(r=>r.expectedDate).filter(Boolean))];
+      const d=appState.shipDateFilter || (dates.length===1?dates[0]:'');
+      return d?rows.filter(r=>r.expectedDate===d):[];
+    }
+    function downloadSelectedShipment(){
+      if(!appState.isAdmin)return;
+      try{const {wb,fileName}=buildShipmentWorkbook();XLSX.writeFile(wb,fileName);}catch(e){showToast('입고일을 선택해 주세요.','warn');}
+    }
+    function selectedShipmentAttachments(rows){
+      const keys=new Set(rows.flatMap(r=>(r.sourceItems||[]).map(s=>s.uid)));
+      const dates=new Set(rows.map(r=>r.expectedDate));
+      return (appState.rawSourceFiles||[]).filter(f=>f.items?.length && f.items.every(i=>i.brand===appState.activeBrand&&dates.has(i.date)&&keys.has(i.key)));
+    }
+    function shipmentDb(){
+      return new Promise((resolve,reject)=>{
+        if(typeof indexedDB==='undefined'){reject(Error('IndexedDB unavailable'));return;}
+        const req=indexedDB.open('coupang_ops_private_files_v1',1);
+        req.onupgradeneeded=()=>req.result.createObjectStore('files');
+        req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+      });
+    }
+    async function persistShipmentAttachments(){
+      try{const db=await shipmentDb();await new Promise((res,rej)=>{const tx=db.transaction('files','readwrite');tx.objectStore('files').put(appState.rawSourceFiles,'shipment');tx.oncomplete=res;tx.onerror=()=>rej(tx.error);});db.close();}
+      catch(e){addOpsIssue('첨부 저장 실패','원본 발주 파일','백업 파일로 별도 보관 필요');}
+    }
+    async function loadShipmentAttachments(){
+      try{const db=await shipmentDb();const rows=await new Promise((res,rej)=>{const req=db.transaction('files','readonly').objectStore('files').get('shipment');req.onsuccess=()=>res(req.result);req.onerror=()=>rej(req.error);});db.close();if(Array.isArray(rows))appState.rawSourceFiles=rows;if(appState.activeView==='shipment')renderApp();}
+      catch(e){/* browser storage unavailable; never claim persistence */}
+    }
+    function sameProduct(brand,row,name){
+      const a=findSkuCostMeta(brand,row.productName,row.sku), b=findSkuCostMeta(brand,name);
+      return a&&b?a.sku===b.sku:optionNameKey(row.productName)===optionNameKey(name);
+    }
+    function comparisonWindows(){
+      const dt=new Date(appState.selectedMonth+'-01T00:00:00Z');dt.setUTCMonth(dt.getUTCMonth()+1);dt.setUTCDate(0);
+      const latest=Object.keys(appState.brands[appState.activeBrand].dailyMetrics||{}).filter(d=>d.startsWith(appState.selectedMonth)).sort().pop();
+      if(latest)dt.setTime(Date.parse(latest+'T00:00:00Z'));
+      const end=dt.toISOString().slice(0,10), shift=n=>new Date(dt.getTime()-86400000*n).toISOString().slice(0,10);
+      return [shift(27),shift(14),shift(13),end];
+    }
+    function adPeriodSelector(){return `<label class="text-xs font-semibold">분석 기간 (월별은 개선본으로 업로드된 일자 자료만) <select class="ml-1 px-2 py-1 border rounded-lg" onchange="appState.adPeriodFilter=this.value;renderApp()"><option value="ALL" ${appState.adPeriodFilter==='ALL'?'selected':''}>전체</option><option value="MONTH" ${appState.adPeriodFilter==='MONTH'?'selected':''}>${escapeHtml(appState.selectedMonth)}</option></select></label>`;}
+    function scopedCampaigns(b){
+      if(appState.adPeriodFilter==='ALL')return b.adCampaigns||{};
+      const out={};
+      for(const batch of appState.ops.batches.filter(x=>x.type==='ad'))for(const r of batch.rows){
+        if(r.brand!==appState.activeBrand||!r.dt.startsWith(appState.selectedMonth)||!r.cn)continue;
+        const v=out[r.cn] ||= {spend:0,sales:0,clicks:0,impressions:0};v.spend+=r.spend;v.sales+=r.adSales;v.clicks+=r.clicks;v.impressions+=r.impressions;
+      }
+      return out;
+    }
+    function scopedKeywords(b){
+      const map=new Map();
+      for(const r of b.adKeywords||[]){
+        if(appState.adPeriodFilter==='MONTH'&&!(r.date||'').startsWith(appState.selectedMonth))continue;
+        const k=normText(r.keyword)+'|'+normText(r.campaign), v=map.get(k)||{campaign:r.campaign,keyword:r.keyword,spend:0,sales:0,clicks:0,impressions:0};
+        for(const field of ['spend','sales','clicks','impressions'])v[field]+=Number(r[field])||0;
+        map.set(k,v);
+      }
+      return [...map.values()];
+    }
+    function opsMonth(brand=appState.activeBrand,ym=appState.selectedMonth){
+      return appState.ops.months[brand+'|'+ym]||{};
+    }
+    function computeOpsMonth(brand=appState.activeBrand,ym=appState.selectedMonth){
+      const s=getBrandMonthlySummary(brand,ym), cfg=opsMonth(brand,ym);
+      // Each manually confirmed amount is VAT-exclusive, avoiding unknown promotion/fee assumptions.
+      const promo=cfg.promo, ad=cfg.ad, other=cfg.other, rebate=cfg.rebate;
+      const allConfirmed=[promo,ad,other,rebate].every(v=>typeof v==='number'&&Number.isFinite(v));
+      const net=s.grossProfit!==null && s.supplyAmount>0 && allConfirmed?s.grossProfit-promo-ad-other-rebate:null;
+      const ledger=appState.ops.batches.filter(x=>x.type==='inbound').flatMap(x=>x.rows).filter(r=>r.brand===brand&&r.dt.startsWith(ym));
+      const prevDate=new Date(ym+'-01T00:00:00Z');prevDate.setUTCMonth(prevDate.getUTCMonth()-1);
+      const prev=getBrandMonthlySummary(brand,prevDate.toISOString().slice(0,7));
+      const yearPrev=getBrandMonthlySummary(brand,(Number(ym.slice(0,4))-1)+ym.slice(4));
+      return {s,cfg,promo,ad,other,rebate,net,ledger,prev,yearPrev};
+    }
+    function saveOpsMonth(){
+      if(!appState.isAdmin)return;
+      const old=opsMonth(); if(old.closed){showToast('마감된 월입니다. 마감 해제 후 수정해 주세요.','warn');return;}
+      const values={};for(const field of ['target','promo','ad','rebate','other']){
+        const raw=document.getElementById('ops_'+field)?.value;
+        if(raw===''||raw===undefined){values[field]=null;continue;}
+        const n=Number(raw);if(!Number.isFinite(n)||n<0){showToast('0 이상 금액을 입력해 주세요.','warn');return;}values[field]=n;
+      }
+      appState.ops.months[appState.activeBrand+'|'+appState.selectedMonth]={...old,...values};
+      scheduleSaveState();renderApp();
+    }
+    function useRecordedPromotion(){
+      if(!appState.isAdmin||opsMonth().closed)return;
+      const list=appState.brands[appState.activeBrand].promotions.filter(x=>x.month===appState.selectedMonth);
+      if(!list.length||list.some(x=>typeof x.amount!=='number')){showToast('귀속월 및 부담금이 확인된 프로모션만 합산할 수 있습니다.','warn');return;}
+      document.getElementById('ops_promo').value=list.reduce((a,x)=>a+x.amount,0);
+    }
+    function useRecordedRebate(){
+      if(!appState.isAdmin)return;
+      const cfg=opsMonth();if(cfg.closed)return;
+      const total=(appState.brands[appState.activeBrand].rebates||[]).filter(r=>r.month===appState.selectedMonth).reduce((a,r)=>a+Number(r.amount||0),0);
+      if(confirm('등록된 리베이트(정산대기 포함) '+fmtWon(total)+'을 VAT별도 금액으로 확인하여 가져오시겠습니까?')){document.getElementById('ops_rebate').value=total;}
+    }
+    function toggleOpsMonthClose(){
+      if(!appState.isAdmin)return;
+      const key=appState.activeBrand+'|'+appState.selectedMonth,cfg=opsMonth();
+      if(cfg.closed){if(!confirm('월 손익 보고서 마감을 해제할까요?'))return;delete cfg.closed;}
+      else{const r=computeOpsMonth();if(r.net===null){showToast('손익 및 비용 확인을 완료한 뒤 마감해 주세요.','warn');return;}if(!confirm('현재 보고서 숫자를 스냅샷으로 마감할까요? 이후 최신 원가 수정은 실시간 달력에만 반영됩니다.'))return;cfg.closed={at:new Date().toISOString(),s:r.s,net:r.net,costs:{promo:r.promo,ad:r.ad,rebate:r.rebate,other:r.other},target:cfg.target||0};}
+      appState.ops.months[key]=cfg;scheduleSaveState();renderApp();
+    }
+    function privateBackup(){
+      if(!appState.isAdmin)return;
+      const data={format:'coupang_ops_backup_v1',at:new Date().toISOString(),state:{...buildPersistedSnapshotPayload(),brands:appState.brands,ops:appState.ops,rawSourceFiles:appState.rawSourceFiles,selectedMonth:appState.selectedMonth,activeBrand:appState.activeBrand,mailSettings:appState.mailSettings}};
+      const blob=new Blob([JSON.stringify(data)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='쿠팡_업무데이터_비공개백업_'+new Date().toISOString().slice(0,10)+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }
+    async function restorePrivateBackup(file){
+      if(!file||!appState.isAdmin)return;
+      try {
+        const data=JSON.parse(await file.text()),state=data.state;
+        if(data.format!=='coupang_ops_backup_v1'||!state||!state.brands||!Array.isArray(state.itemCosts))throw Error('invalid');
+        if(!confirm('현재 업무 데이터를 백업 파일 내용으로 복원할까요? 먼저 현재 데이터를 백업해 주세요.'))return;
+        // Backup intentionally has no token/admin credential; restore only known state keys.
+        delete state.adminPassword;delete state.githubSettings;
+        appState.ops={batches:[],logs:[],issues:[],deletedCosts:[],months:{},costHistory:[],...(state.ops||{})};
+        appState.deletedAliases=Array.isArray(state.deletedAliases)?state.deletedAliases:[];appState.shipmentAliases={...DEFAULT_SHIPMENT_ALIASES,...(state.shipmentAliases||{})};appState.shipmentUploadedProducts=state.shipmentUploadedProducts||[];
+        appState.addressSheetNameLoaded='';appState.addressSheetSavedAt='';appState.orderTemplateHeaders=[];
+        applyStateObject(state,false);
+        appState.itemCosts=mergeItemCostsWithDefaults(state.itemCosts);
+        if(Array.isArray(state.rawSourceFiles)){appState.rawSourceFiles=state.rawSourceFiles;await persistShipmentAttachments();}
+        addOpsLog('백업 복원',file.name,'사용자 승인');scheduleSaveState();renderApp();showToast('백업 업무 데이터 복원 완료','success');
+      }catch(e){showToast('백업 형식을 확인해 주세요.','error');}
+    }
+    function exportOpsWorkbook(){
+      if(!appState.isAdmin)return;
+      const brand=appState.activeBrand,ym=appState.selectedMonth,r=computeOpsMonth(),f=r.cfg.closed||r;
+      const wb=XLSX.utils.book_new(),sheet=(name,rows)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),name);
+      sheet('월손익',[['브랜드','월','입고금액(VAT포함)','공급가액','원가','추가수수료','총이익','프로모션','광고비','리베이트','기타비용','차감후이익','목표(VAT포함)'],[brand,ym,f.s.inboundAmount,f.s.supplyAmount,f.s.totalCostVatExc,f.s.feeAmount,f.s.grossProfit,f.costs?.promo??r.promo,f.costs?.ad??r.ad,f.costs?.rebate??r.rebate,f.costs?.other??r.other,f.net,f.target??r.cfg.target]]);
+      sheet('발주',[['발주번호','센터','입고예정일','SKU','상품명','수량','금액(VAT포함)','원가(VAT포함)','총이익(VAT별도)'],...appState.brands[brand].poRecords.filter(p=>p.expectedDate.startsWith(ym)).map(p=>{const x=computePoRecordProfit(brand,p);return [p.poNo,p.center,p.expectedDate,p.sku,p.productName,p.qty,p.amount,x.costMatched?x.unitCostVatInc:null,x.grossProfit];})]);
+      sheet('일자별광고',[['일자','판매매출','광고비','광고전환매출','신규고객'],...Object.entries(appState.brands[brand].dailyMetrics).filter(([d])=>d.startsWith(ym)).map(([d,m])=>[d,m.sales,m.adSpend,m.adSales,m.newCustomers])]);
+      sheet('납품원본대조',[['일자','SKU','품목','수량','납품금액(VAT포함)','공급가액'],...r.ledger.map(v=>[v.dt,v.sku,v.name,v.qty,v.sales,v.supply])]);
+      sheet('검증이력',[['구분','품목/파일','내용','시각'],...appState.ops.issues.map(x=>[x.type,x.item,x.source,x.at])]);
+      XLSX.writeFile(wb,'쿠팡_'+brand+'_'+ym+'_통합보고서.xlsx');
+    }
+    function renderOpsQualityView(){
+      const brand=appState.activeBrand,ym=appState.selectedMonth,r=computeOpsMonth(),cfg=r.cfg,f=cfg.closed||r,s=f.s;
+      const mat=appState.itemCosts.filter(x=>x.brand===brand&&!hideRedundantCostRow(x));
+      const missing=mat.filter(x=>!(x.unitPriceVatInc>0)||!(x.costVatInc>0)), unknown=appState.brands[brand].poRecords.filter(x=>x.expectedDate.startsWith(ym)&&!computePoRecordProfit(brand,x).profitConfirmed), loss=mat.filter(x=>x.unitPriceVatInc>0&&x.costVatInc>x.unitPriceVatInc);
+      const target=f.target??cfg.target, achievement=target>0?s.inboundAmount/target*100:null;
+      const pct=(a,b)=>b>0?((a-b)/b*100).toFixed(1)+'%':'비교자료 없음';
+      const money=v=>v===null||v===undefined?'미확정':fmtWon(v);
+      const input=(key,label)=>`<label class="text-xs font-bold text-slate-600">${label}<input id="ops_${key}" type="number" min="0" value="${cfg[key]??''}" ${!appState.isAdmin||cfg.closed?'disabled':''} class="mt-1 w-full rounded-lg border px-2 py-2" placeholder="미확정"/></label>`;
+      const table=(headers,rows)=>`<div class="overflow-x-auto"><table class="w-full text-xs text-left"><thead><tr class="bg-slate-50">${headers.map(h=>'<th class="p-2">'+escapeHtml(h)+'</th>').join('')}</tr></thead><tbody>${rows.length?rows.map(row=>'<tr class="border-t">'+row.map(v=>'<td class="p-2">'+escapeHtml(String(v??'-'))+'</td>').join('')+'</tr>').join(''):'<tr><td class="p-4 text-slate-400" colspan="'+headers.length+'">내역 없음</td></tr>'}</tbody></table></div>`;
+      return `<div class="space-y-4">
+        <div class="flex flex-wrap justify-between gap-2 items-center"><div><h1 class="text-xl font-extrabold text-slate-900">업무 검증 · 월 손익 (${brand})</h1><p class="text-xs text-slate-500 mt-1">전 기간 최신 원가 적용 · 납품 예정 실적과 소비자 매출 별도 관리</p></div><input type="month" value="${ym}" onchange="appState.selectedMonth=this.value;renderApp()" class="border rounded-lg p-2 text-xs"/></div>
+        ${cfg.closed?'<p class="p-2 bg-emerald-50 text-emerald-800 rounded-lg text-xs">마감 스냅샷 표시 중 · 실시간 달력은 최신 원가를 사용합니다.</p>':''}
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">${[['납품 예정금액 (VAT 포함)',fmtWon(s.inboundAmount)],['공급가액',fmtWon(s.supplyAmount)],['매출 총이익',money(s.grossProfit)],['비용 차감 후 이익',money(f.net)]].map(([t,v])=>`<div class="bg-white border rounded-2xl p-4"><p class="text-xs text-slate-500">${t}</p><p class="font-extrabold text-lg mt-2">${v}</p></div>`).join('')}</div>
+        <div class="bg-white border rounded-2xl p-4 space-y-3"><h2 class="font-bold">월별 목표 및 실질 손익</h2><p class="text-xs">목표 달성률: ${achievement===null?'목표 미등록':achievement.toFixed(1)+'%'} · 전월 대비 ${pct(s.inboundAmount,r.prev.inboundAmount)} · 전년 동월 대비 ${pct(s.inboundAmount,r.yearPrev.inboundAmount)}</p>${achievement===null?'':`<div class="bg-slate-100 h-2 rounded-full"><div class="bg-blue-600 h-2 rounded-full" style="width:${Math.max(0,Math.min(100,achievement))}%"></div></div>`}
+        <p class="text-xs text-slate-500">비용은 VAT별도 기준으로 확인해서 입력해 주세요. 0원도 직접 확인해야 하며, 광고비나 리베이트의 이중 차감에 유의해 주세요.</p><div class="grid grid-cols-2 lg:grid-cols-5 gap-2">${input('target','목표 납품금액(VAT포함)')}${input('promo','프로모션')}${input('ad','광고비')}${input('rebate','리베이트')}${input('other','기타 비용')}</div>
+        <p class="text-xs">등록 광고 집행비 ${fmtWon(r.s.adSpend)} (원본 VAT 기준 확인 필요) · 손익분기 ROAS 참고: ${s.grossMarginPct>0?(10000/s.grossMarginPct).toFixed(0)+'% (추가 비용 차감 전)':'미확정'}</p>
+        ${appState.isAdmin?`<div class="flex gap-2 flex-wrap"><button onclick="saveOpsMonth()" class="px-3 py-2 bg-blue-600 text-white rounded-lg text-xs" ${cfg.closed?'disabled':''}>저장</button><button onclick="useRecordedRebate()" class="px-3 py-2 border rounded-lg text-xs" ${cfg.closed?'disabled':''}>등록 리베이트 가져오기</button><button onclick="useRecordedPromotion()" class="px-3 py-2 border rounded-lg text-xs" ${cfg.closed?'disabled':''}>등록 프로모션 가져오기</button><button onclick="toggleOpsMonthClose()" class="px-3 py-2 border rounded-lg text-xs">${cfg.closed?'마감 해제':'월 보고서 마감'}</button></div>`:''}</div>
+        <div class="bg-white border rounded-2xl p-4 space-y-3"><h2 class="font-bold">데이터 검증</h2><div class="grid grid-cols-2 lg:grid-cols-4 gap-2 text-xs">${[['단가·원가 미확인',missing.length],['발주 손익 미확정',unknown.length],['역마진 품목',loss.length],['업로드 확인사항',appState.ops.issues.length]].map(([t,n])=>`<div class="p-3 border rounded-lg">${t}<div class="font-bold ${n?'text-amber-700':'text-emerald-600'} text-xl">${n}</div></div>`).join('')}</div>
+        ${table(['구분','상품','금액/수량'],[...missing.map(x=>['미확인',x.name,!(x.unitPriceVatInc>0)?'단가':'원가']),...unknown.map(x=>['손익 미확정',x.productName,x.qty]),...loss.map(x=>['역마진',x.name,fmtWon(x.unitPriceVatInc-x.costVatInc)])])}
+        <h3 class="font-bold text-sm">업로드 확인사항</h3>${table(['구분','품목/파일','내용'],appState.ops.issues.slice(0,40).map(x=>[x.type,x.item,x.source]))}
+        <h3 class="font-bold text-sm">메일 발송 이력 (Gmail 확인 필요)</h3>${table(['시각','제목','상태'],(appState.mailSettings.sentLogs||[]).slice(0,15).map(x=>[x.sentAt,x.subject,x.status||'기존 발송 요청']))}
+        <h3 class="font-bold text-sm">납품 원본 대조 (별도 집계)</h3><p class="text-xs">원본 ${r.ledger.length}행 · 합계 ${fmtWon(r.ledger.reduce((a,x)=>a+x.sales,0))} · 발주 금액과 별도, 이중 합산하지 않음</p></div>
+        <div class="bg-white border rounded-2xl p-4 space-y-3"><h2 class="font-bold">업로드 및 원가 변경 이력</h2>${table(['시각','구분','파일','내용'],appState.ops.logs.slice(0,25).map(x=>[x.at.slice(0,16).replace('T',' '),x.kind,x.source,x.detail]))}
+        ${table(['일자','품목','이전 원가','변경 원가'],appState.ops.costHistory.filter(x=>x.brand===brand).slice(0,30).map(x=>[x.at.slice(0,10),x.name,fmtWon(x.oldCost),fmtWon(x.newCost)]))}</div>
+        ${appState.isAdmin?`<div class="bg-white border rounded-2xl p-4 space-y-2"><h2 class="font-bold">비공개 데이터 백업 · 보고서</h2><p class="text-xs text-slate-500">백업 파일에 매출·광고·발주·원가·양식·원본 첨부를 보관합니다. GitHub 토큰은 포함하지 않습니다. 외부에 공유하지 마세요.</p><div class="flex gap-2 flex-wrap"><button onclick="privateBackup()" class="px-3 py-2 rounded-lg bg-blue-600 text-white text-xs">전체 백업 JSON</button><label class="px-3 py-2 border rounded-lg text-xs cursor-pointer">백업 복원<input type="file" accept=".json" class="hidden" onchange="restorePrivateBackup(this.files[0]);this.value=''"/></label><button onclick="exportOpsWorkbook()" class="px-3 py-2 border rounded-lg text-xs">월별 통합 엑셀</button></div></div>`:''}
+       </div>`;
     }
 
     // 전역 파일 이벤트 및 드래그앤드롭 바인딩
@@ -5877,6 +6130,7 @@
 
     window.addEventListener('DOMContentLoaded', () => {
       loadFromLocalStorage();
+      loadShipmentAttachments();
       appState.activeView = 'calendar';
       renderApp();
       initCloudSync();
@@ -5920,3 +6174,239 @@
   </script>
 
 </body></html>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+3.6만원
