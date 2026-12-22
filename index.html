@@ -491,7 +491,6 @@
       productDateFilter: 'ALL',
       productSortBy: 'sales',
       productQuantityMode: 'all',
-      shipReportBasis: 'ship',
       shipReportDate: 'ALL',
       aliasSearchQuery: '',
       costSearchQuery: '',
@@ -3343,14 +3342,11 @@
         ?g.label+'('+g.keys.map((k,i)=>g.sub[i]+c[k]).join(',')+')'
         :g.label+c[g.keys[0]]).join('/');
     }
-    function shipReportDate(row,basis){
-      return basis==='inbound'?row.expectedDate:computeShipRequestDate(row.expectedDate);
-    }
-    function buildShipReport(rows,basis,date){
+    function buildShipReport(rows,date){
       const byDate=new Map();
       for(const r of rows){
         if(!(Number(r.qty)>0)||r.cancelled)continue;
-        const d=shipReportDate(r,basis)||'일자 미확인';
+        const d=r.expectedDate||'일자 미확인';
         if(!byDate.has(d))byDate.set(d,[]);
         byDate.get(d).push(r);
       }
@@ -3373,9 +3369,8 @@
     }
     function renderShipReportPanel(allPos){
       if(appState.activeBrand!=='퍼핑')return '';
-      const basis=appState.shipReportBasis==='inbound'?'inbound':'ship';
-      const dateLabel=basis==='inbound'?'입고예정일':'출고요청일';
-      const r=buildShipReport(allPos,basis,appState.shipReportDate||'ALL');
+      const dateLabel='입고예정일';
+      const r=buildShipReport(allPos,appState.shipReportDate||'ALL');
       appState.shipReportDate=r.chosen;
       const line=shipReportText(r.summary), c=r.summary.counts;
       const dailyText=r.daily.map(d=>d.date+' '+shipReportText(d.result)).join('\n');
@@ -3384,13 +3379,12 @@
       return `
         <div class="ship-report">
           <div class="sr-header">
-            <div><h1>매출 · 출고 보고용 수량 (퍼핑)</h1><p>업체납품가능수량 기준 · 0 제외 · 세트는 구성품으로 분리</p></div>
+            <div><h1>매출 · 출고 보고용 수량 (퍼핑)</h1><p>입고예정일 · 업체납품가능수량 기준 · 0 제외 · 세트는 구성품으로 분리</p></div>
             ${productQuantityModeButtons()}
           </div>
           <section class="sr-card sr-filters">
-            <div class="sr-field"><label for="shipReportBasis">일자 기준</label><select id="shipReportBasis" onchange="appState.shipReportBasis=this.value;appState.shipReportDate='ALL';renderApp()"><option value="ship" ${basis==='ship'?'selected':''}>출고요청일 (주말 보정)</option><option value="inbound" ${basis==='inbound'?'selected':''}>입고예정일</option></select></div>
-            <div class="sr-field"><label for="shipReportDate">${dateLabel}</label><select id="shipReportDate" onchange="appState.shipReportDate=this.value;renderApp()"><option value="ALL" ${r.chosen==='ALL'?'selected':''}>전체 일자 (${r.dates.length}일)</option>${r.dates.map(d=>`<option value="${escapeHtml(d)}" ${r.chosen===d?'selected':''}>${escapeHtml(d)}</option>`).join('')}</select></div>
-            <div class="sr-filter-help">${basis==='ship'?'입고예정일 − 2일, 주말이면 직전 금요일 (기존 쉽먼트 기준)':'발주서의 입고예정일 기준'}<br>실제 출고완료 실적이 아닌 발주서 기반 수량입니다.</div>
+            <div class="sr-field"><label for="shipReportDate">${dateLabel}</label><select id="shipReportDate" onchange="appState.shipReportDate=this.value;renderApp()"><option value="ALL" ${r.chosen==='ALL'?'selected':''}>전체 입고예정일 (${r.dates.length}일)</option>${r.dates.map(d=>`<option value="${escapeHtml(d)}" ${r.chosen===d?'selected':''}>${escapeHtml(d)}</option>`).join('')}</select></div>
+            <div class="sr-filter-help">발주서의 입고예정일 기준<br>실제 출고완료 실적이 아닌 발주서 기반 수량입니다.</div>
           </section>
           <section class="sr-card">
             <div class="sr-section-head"><div><h2>${r.chosen==='ALL'?'전체 일자 합계':escapeHtml(r.chosen)+' · '+dateLabel}</h2><p>보고 분류에 해당하는 실제 구성 수량</p></div><div class="sr-total"><small>분류 수량 합계</small><strong>${fmtNum(r.summary.total)}<span>개</span></strong></div></div>
@@ -5666,3 +5660,7 @@
   </script>
 
 </body></html>
+
+
+
+3.6만원
