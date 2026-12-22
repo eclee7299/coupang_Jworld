@@ -42,6 +42,8 @@
 .sr-total small{color:#64748b;font-size:11px;font-weight:700}
 .sr-total strong{font-size:25px;color:#4338ca;line-height:1.2}
 .sr-total strong span,.sr-metric strong span{font-size:12px;margin-left:3px;font-weight:600}
+.sr-mat-total{display:flex;justify-content:space-between;align-items:center;gap:12px;background:#eef2ff;border:1px solid #c7d2fe;border-radius:11px;padding:12px 15px;margin-bottom:10px;color:#312e81}
+.sr-mat-total b{display:block;font-size:14px;font-weight:800}.sr-mat-total small{display:block;font-size:11px;color:#6366a0;margin-top:3px}.sr-mat-total strong{font-size:25px;line-height:1.2;font-weight:800;white-space:nowrap}.sr-mat-total strong span{font-size:12px;font-weight:600;margin-left:3px}
 .sr-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
 .sr-metric{border:1px solid #e2e8f0;background:#f8fafc;border-radius:11px;padding:12px;min-width:0}
 .sr-metric-top{display:flex;align-items:center;justify-content:space-between;gap:7px}
@@ -2301,34 +2303,64 @@
       if (inp) inp.click();
     }
 
+    // Locate the real document end, not closing-tag examples embedded in scripts,
+    // styles, comments, or tag attributes. Ignore accidental clipboard text after it.
+    function normalizeGithubHtml(source) {
+      const value=String(source??'').trim();
+      if(!value)return {html:'',removed:0,error:'전체 HTML 코드를 입력해 주세요.',kind:'empty'};
+      if(!/^(?:<!doctype\s+html\b[^>]*>\s*)?<html(?=[\s>])/i.test(value))
+        return {html:'',removed:0,error:'HTML 문서 형식이 아닙니다. <!DOCTYPE html> 또는 <html>로 시작하는 전체 코드를 입력해 주세요.',kind:'start'};
+      const token=/<(\/?)([a-z][\w:-]*)(?=[\s/>])(?:"[^"]*"|'[^']*'|[^'">])*?>|<!--[\s\S]*?-->|<![^>]*>/gi;
+      const rawTags=new Set(['script','style','textarea','title','xmp','iframe','noembed','noframes']);
+      let match,bodyOpened=false,bodyClosed=false;
+      while((match=token.exec(value))){
+        if(!match[2])continue;
+        const closing=match[1]==='/',tag=match[2].toLowerCase();
+        if(!closing&&rawTags.has(tag)){
+          const rawEnd=new RegExp('<\\/'+tag+'\\s*>','gi');
+          rawEnd.lastIndex=token.lastIndex;
+          const close=rawEnd.exec(value);
+          if(!close)break;
+          token.lastIndex=rawEnd.lastIndex;
+          continue;
+        }
+        if(tag==='body'){
+          if(!closing)bodyOpened=true;
+          else if(bodyOpened)bodyClosed=true;
+        }
+        if(tag==='html'&&closing&&bodyOpened&&bodyClosed){
+          const html=value.slice(0,token.lastIndex);
+          return {html,removed:value.slice(token.lastIndex).trim().length,error:'',kind:'valid'};
+        }
+      }
+      return {html:'',removed:0,error:'HTML 본문 종료 태그가 없습니다. 마지막까지 전체 코드를 복사해 주세요.',kind:'end'};
+    }
+
     function updateGithubPasteStatus() {
       const ta = document.getElementById('ghHtmlPasteInput');
       const bar = document.getElementById('ghPasteStatusBar');
       if (!ta || !bar) return;
-      const val = ta.value.trim();
-      if (!val) {
+      const result=normalizeGithubHtml(ta.value);
+      if(result.kind==='empty'){
         bar.textContent = '현재 입력된 코드 없음 — 코드를 붙여넣으면 [코드로 바로 배포]할 수 있습니다.';
         bar.className = 'text-[11px] font-semibold text-slate-500';
         return;
       }
-      const lower = val.toLowerCase();
-      const hasHtml = lower.includes('<!doctype html') || lower.includes('<html');
-      const hasClose = lower.includes('</html>');
-      if (hasHtml && hasClose) {
-        bar.textContent = `✓ 완전한 HTML 코드 확인됨 (${val.length.toLocaleString('ko-KR')}자) — [코드로 바로 배포] 준비 완료`;
-        bar.className = 'text-[11px] font-extrabold text-emerald-700';
-      } else if (hasHtml) {
-        bar.textContent = `⚠ HTML 시작 태그는 감지되었으나 </html> 끝 태그가 없습니다 (${val.length.toLocaleString('ko-KR')}자) — 전체 코드가 복사되었는지 확인해 주세요.`;
-        bar.className = 'text-[11px] font-bold text-amber-700';
-      } else {
-        bar.textContent = `⚠ HTML 문서 형식이 아닙니다 (${val.length.toLocaleString('ko-KR')}자) — <!DOCTYPE html>로 시작하는 전체 코드를 붙여넣어 주세요.`;
-        bar.className = 'text-[11px] font-bold text-rose-600';
+      if(result.error){
+        bar.textContent='⚠ '+result.error;
+        bar.className='text-[11px] font-bold '+(result.kind==='start'?'text-rose-600':'text-amber-700');
+        return;
       }
+      if(result.removed)ta.value=result.html;
+      bar.textContent = `✓ 완전한 HTML 코드 확인됨 (${result.html.length.toLocaleString('ko-KR')}자)${result.removed?' · 종료 태그 뒤 불필요한 문구 자동 제거':''} — [코드로 바로 배포] 준비 완료`;
+      bar.className = 'text-[11px] font-extrabold text-emerald-700';
     }
 
     function buildCurrentPageHtmlString() {
       if(!cloudTemplate)throw Error('페이지 준비 중입니다.');
-      return publicConfigHtml(cloudTemplate);
+      const checked=normalizeGithubHtml(cloudTemplate);
+      if(checked.error)throw Error(checked.error);
+      return publicConfigHtml(checked.html);
     }
 
     function assertGithubCredentialFree(html) {
@@ -2358,7 +2390,15 @@
 
     function buildCleanSnapshotHtml(preferPasted=true) {
       const pasted=preferPasted?(document.getElementById('ghHtmlPasteInput')?.value||'').trim():'';
-      return pasted ? publicConfigHtml(pasted) : buildCurrentPageHtmlString();
+      if(!pasted)return buildCurrentPageHtmlString();
+      const checked=normalizeGithubHtml(pasted);
+      if(checked.error)throw Error(checked.error);
+      const result=publicConfigHtml(checked.html);
+      if(checked.removed){
+        const ta=document.getElementById('ghHtmlPasteInput');
+        if(ta){ta.value=checked.html;updateGithubPasteStatus();}
+      }
+      return result;
     }
 
     function downloadCurrentHtmlFile() {
@@ -2383,11 +2423,9 @@
         document.getElementById('ghHtmlPasteInput')?.focus();
         return;
       }
-      const lower = pasted.toLowerCase();
-      if (!lower.includes('<!doctype html') && !lower.includes('<html')) {
-        showToast('올바른 HTML 코드(<!DOCTYPE html> 또는 <html>)를 붙여넣어 주세요.', 'error');
-        return;
-      }
+      const checked=normalizeGithubHtml(pasted);
+      if(checked.error){showToast(checked.error,'error');updateGithubPasteStatus();return;}
+      if(checked.removed)updateGithubPasteStatus();
       deployToGithub(true);
     }
 
@@ -3336,9 +3374,13 @@
       }
       return {counts,total,sourceQty,exceptions:[...exceptions.values()].sort((a,b)=>Number(b.review)-Number(a.review)||b.qty-a.qty||a.name.localeCompare(b.name,'ko'))};
     }
+    function shipReportPetMatTotal(result){
+      const c=result.counts;
+      return c.rug+c.hall+c.fold;
+    }
     function shipReportText(result){
       const c=result.counts;
-      return SHIP_REPORT_GROUPS.map(g=>g.sub
+      return '펫매트 전체 수량 : '+fmtNum(shipReportPetMatTotal(result))+'개/'+SHIP_REPORT_GROUPS.map(g=>g.sub
         ?g.label+'('+g.keys.map((k,i)=>g.sub[i]+c[k]).join(',')+')'
         :g.label+c[g.keys[0]]).join('/');
     }
@@ -3388,6 +3430,7 @@
           </section>
           <section class="sr-card">
             <div class="sr-section-head"><div><h2>${r.chosen==='ALL'?'전체 일자 합계':escapeHtml(r.chosen)+' · '+dateLabel}</h2><p>보고 분류에 해당하는 실제 구성 수량</p></div><div class="sr-total"><small>분류 수량 합계</small><strong>${fmtNum(r.summary.total)}<span>개</span></strong></div></div>
+            <div class="sr-mat-total"><div><b>펫매트 전체 수량</b><small>펫러그 + 펫복도 + 펫폴딩</small></div><strong>${fmtNum(shipReportPetMatTotal(r.summary))}<span>개</span></strong></div>
             <div class="sr-grid">${SHIP_REPORT_GROUPS.map(g=>{
               const total=g.keys.reduce((s,k)=>s+c[k],0);
               return `<div class="sr-metric ${g.sub?'sr-wide':''} ${total===0?'sr-zero':''}"><div class="sr-metric-top"><b>${g.label}</b><strong>${fmtNum(total)}<span>개</span></strong></div>${g.sub?'<div class="sr-breakdown">'+g.keys.map((k,i)=>`<span>${g.sub[i]} <b>${fmtNum(c[k])}</b></span>`).join('')+'</div>':''}</div>`;
@@ -5660,7 +5703,3 @@
   </script>
 
 </body></html>
-
-
-
-3.6만원
