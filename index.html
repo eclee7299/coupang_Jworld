@@ -5294,7 +5294,7 @@ ${otherTotal>0?`          <section class="sr-card">
       }).join('');
     }
 
-    function renderCostMarginView() {
+    function getCostMarginViewData() {
       const bName = appState.activeBrand;
       const filterBrand = appState.costBrandFilter === 'ALL' ? 'ALL' : bName;
       const priceFilter = appState.costPriceFilter || 'ALL';
@@ -5321,7 +5321,64 @@ ${otherTotal>0?`          <section class="sr-card">
         if (q && !normText(`${it.name} ${it.brand} ${SKU_COST_META.find(v => v.id === it.id)?.sku || ''} ${SKU_COST_META.find(v => v.id === it.id)?.family || ''} ${petMatCostDisplayName(it)?.text || ''}`).includes(q)) return false;
         return true;
       }).sort(compareCostDisplayRows);
+      return {bName,filterBrand,priceFilter,q,allCosts,scopeCosts,pricedItems,completeItems,unpricedCount,avgFeeRate,filteredCosts};
+    }
 
+    // Download only the saved rows that match the same filters and ordering as the screen.
+    function buildCostMarginWorkbook() {
+      const view=getCostMarginViewData();
+      const ordered=buildCostDisplaySections(view.filteredCosts).flatMap(sec=>sec.items);
+      const header=['브랜드','품목 분류','품목명','컬러/옵션','품목코드','품목당 단가 (VAT 포함)','개당 원가 (VAT 포함)','개당 이익금 (VAT 포함)','수수료율 (%)'];
+      const body=ordered.map(it=>{
+        const meta=SKU_COST_META.find(v=>v.id===it.id);
+        const short=petMatCostDisplayName(it);
+        const group=short?.family||meta?.family?.replace('(세트합산)',' 세트')||petMatDisplayGroup(it)?.label||'기타 품목';
+        const option=short?.color||meta?.tokens?.join(' / ')||'';
+        const price=Number(it.unitPriceVatInc),cost=Number(it.costVatInc);
+        const hasPrice=Number.isFinite(price)&&price>0,hasCost=Number.isFinite(cost)&&cost>0;
+        const cal=hasPrice&&hasCost?calcUnitFeeRateMetrics(price,cost):null;
+        return [sanitizeExcelText(it.brand||'퍼핑'),sanitizeExcelText(group),sanitizeExcelText(it.name),sanitizeExcelText(option),sanitizeExcelText(meta?.sku||it.sku||''),
+          hasPrice?price:null,hasCost?cost:null,cal?cal.unitProfitVatInc:null,cal?cal.feeRatePct/100:null];
+      });
+      const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([header,...body]);
+      ws['!cols']=[{wch:12},{wch:28},{wch:56},{wch:25},{wch:16},{wch:24},{wch:23},{wch:25},{wch:16}];
+      if(ws['!ref'])ws['!autofilter']={ref:ws['!ref']};
+      const border={bottom:{style:'thin',color:{rgb:'E2E8F0'}}};
+      for(let c=0;c<header.length;c++){
+        const ref=XLSX.utils.encode_cell({r:0,c});
+        ws[ref].s={font:{name:'맑은 고딕',bold:true,color:{rgb:'FFFFFF'}},fill:{fgColor:{rgb:'334155'}},alignment:{horizontal:c>=5?'right':'left',vertical:'center'},border};
+      }
+      for(let r=1;r<=body.length;r++){
+        for(let c=0;c<header.length;c++){
+          const ref=XLSX.utils.encode_cell({r,c}),cell=ws[ref];
+          if(!cell)continue;
+          cell.s={font:{name:'맑은 고딕',sz:10,color:{rgb:c===7&&cell.v<0?'BE123C':'0F172A'}},alignment:{horizontal:c>=5?'right':'left',vertical:'center'},border};
+          if(c>=5&&c<=7&&typeof cell.v==='number')cell.z=Number.isInteger(cell.v)?'#,##0;[Red]-#,##0':'#,##0.00;[Red]-#,##0.00';
+          if(c===8&&typeof cell.v==='number')cell.z='0.0%;[Red]-0.0%';
+        }
+      }
+      XLSX.utils.book_append_sheet(wb,ws,'품목별 원가');
+      const day=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'}).replace(/-/g,'');
+      const scope=view.filterBrand==='ALL'?'전체브랜드':view.bName;
+      return {wb,fileName:'쿠팡_품목별원가_'+scope+'_'+day+'.xlsx',count:ordered.length};
+    }
+    function downloadCostMarginWorkbook() {
+      if(!appState.isAdmin)return;
+      if(document.querySelector('[data-cost-section][data-editing="true"]')){
+        showToast('수정 중인 단가·원가를 먼저 저장하거나 취소한 뒤 다운로드해 주세요.','warn');return;
+      }
+      if(!getCostMarginViewData().filteredCosts.length){
+        showToast('다운로드할 품목이 없습니다. 조회 조건을 확인해 주세요.','warn');return;
+      }
+      try{
+        const {wb,fileName,count}=buildCostMarginWorkbook();
+        XLSX.writeFile(wb,fileName,{bookType:'xlsx',cellStyles:true});
+        showToast('품목별 원가 '+fmtNum(count)+'개 옵션 엑셀 다운로드 요청 완료','success');
+      }catch(e){showToast('품목별 원가 엑셀 생성에 실패했습니다. 다시 시도해 주세요.','error');}
+    }
+
+    function renderCostMarginView() {
+      const {bName,filterBrand,priceFilter,q,allCosts,scopeCosts,pricedItems,completeItems,unpricedCount,avgFeeRate,filteredCosts}=getCostMarginViewData();
       return `
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -5332,6 +5389,10 @@ ${otherTotal>0?`          <section class="sr-card">
           </div>
           <div class="flex flex-wrap items-center gap-2">
             ${appState.isAdmin ? `
+              <button type="button" onclick="downloadCostMarginWorkbook()" title="현재 조회 조건의 저장된 품목별 원가 다운로드" ${filteredCosts.length?'':'disabled'}
+                class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white border border-emerald-300 text-emerald-700 hover:bg-emerald-50 disabled:opacity-50 disabled:cursor-not-allowed">
+                품목별 원가 엑셀 다운로드
+              </button>
               <button type="button" onclick="triggerCostExcelUpload()"
                 class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">
                 매출·원가 엑셀 업로드
