@@ -174,12 +174,7 @@
             <span>매출</span><span id="icon_grpSales">▾</span>
           </button>
           <div id="grpSales" class="mt-1 space-y-0.5">
-            <button type="button" data-nav="sales_daily" onclick="navigateTo('sales_daily')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">일자별</button>
             <button type="button" data-nav="sales_product" onclick="navigateTo('sales_product')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">상품별</button>
-            <button type="button" data-nav="sales_watch" onclick="navigateTo('sales_watch')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">관심품목</button>
-            <button type="button" data-nav="sales_top10" onclick="navigateTo('sales_top10')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">상승·하락 TOP10</button>
-            <button type="button" data-nav="sales_compare" onclick="navigateTo('sales_compare')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">동기간 비교</button>
-            <button type="button" data-nav="ops_quality" onclick="navigateTo('ops_quality')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">업무 검증 · 손익</button>
             <button type="button" data-nav="sales_po" onclick="navigateTo('sales_po')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">발주</button>
             <button type="button" data-nav="cost_margin" onclick="navigateTo('cost_margin')" class="nav-item w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
               <span>품목별 원가</span>
@@ -190,10 +185,10 @@
 
         <!-- Collapsible Group 2: 광고 -->
         <div class="pt-1 border-t border-slate-100">
-          <button type="button" onclick="toggleSidebarGroup('grpAds')" class="w-full flex items-center justify-between px-2.5 py-1.5 text-[11px] font-extrabold text-slate-400 uppercase tracking-wider hover:text-slate-600">
-            <span>광고</span><span id="icon_grpAds">▾</span>
+          <button type="button" onclick="toggleSidebarGroup('grpAds')" aria-expanded="false" aria-controls="grpAds" class="w-full flex items-center justify-between px-2.5 py-1.5 text-[11px] font-extrabold text-slate-400 uppercase tracking-wider hover:text-slate-600">
+            <span>광고</span><span id="icon_grpAds">▸</span>
           </button>
-          <div id="grpAds" class="mt-1 space-y-0.5">
+          <div id="grpAds" class="mt-1 space-y-0.5 hidden">
             <button type="button" data-nav="ad_campaign" onclick="navigateTo('ad_campaign')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">광고 캠페인</button>
             <button type="button" data-nav="ad_budget" onclick="navigateTo('ad_budget')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">광고 예산</button>
             <button type="button" data-nav="ad_before_after" onclick="navigateTo('ad_before_after')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">예산 증액 전후</button>
@@ -2026,7 +2021,7 @@
       addOpsLog('업로드', files.map(f=>f.name).join(', '), summaryParts.join(' / ') || '중복 또는 인식 실패 확인');
       if (summaryParts.length === 0) {
         scheduleSaveState();
-        showToast('새로 반영할 내역이 없습니다. 중복 차단·미분류 여부를 업무 검증 탭에서 확인해 주세요.', 'warn');
+        showToast('새로 반영할 내역이 없습니다. 업로드 파일의 중복 또는 미분류 여부를 확인해 주세요.', 'warn');
       } else {
         scheduleSaveState();
         renderApp();
@@ -2499,7 +2494,10 @@
       const icon = document.getElementById('icon_' + groupId);
       if (!grp) return;
       const isHidden = grp.classList.toggle('hidden');
-      if (icon) icon.textContent = isHidden ? '▸' : '▾';
+      if (icon) {
+        icon.textContent = isHidden ? '▸' : '▾';
+        if (groupId === 'grpAds') icon.parentElement?.setAttribute('aria-expanded', String(!isHidden));
+      }
     }
 
     function triggerGlobalUpload() {
