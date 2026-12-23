@@ -5068,8 +5068,8 @@ ${otherTotal>0?`          <section class="sr-card">
               <option value="알집" ${bName === '알집' ? 'selected' : ''}>알집</option>
             </select>
             <input id="newCostNameInput" type="text" placeholder="품목명 + 컬러/옵션 (예: 펫매트 복도 린넨베이지)" class="md:col-span-2 px-3 py-2 rounded-xl border border-slate-300" />
-            <input id="newUnitPriceInput" type="number" step="any" placeholder="품목당 단가 (VAT 포함)" oninput="previewNewCostRowRate()" class="px-3 py-2 rounded-xl border border-indigo-300 bg-indigo-50/20 font-bold" />
-            <input id="newCostPriceInput" type="number" step="any" placeholder="개당 원가 (VAT 포함)" oninput="previewNewCostRowRate()" class="px-3 py-2 rounded-xl border border-blue-300 bg-blue-50/20 font-bold" />
+            <input id="newUnitPriceInput" type="number" step="any" placeholder="품목당 단가" oninput="previewNewCostRowRate()" class="px-3 py-2 rounded-xl border border-indigo-300 bg-indigo-50/20 font-bold" />
+            <input id="newCostPriceInput" type="number" step="any" placeholder="개당 원가" oninput="previewNewCostRowRate()" class="px-3 py-2 rounded-xl border border-blue-300 bg-blue-50/20 font-bold" />
             <div id="newCostPreviewRate" class="px-3 py-2 rounded-xl bg-slate-100 text-center font-extrabold text-slate-700">수수료율: -</div>
             <button type="button" onclick="addOrUpdateSingleCostItem()" class="px-4 py-2 rounded-xl font-extrabold bg-blue-600 hover:bg-blue-700 text-white">+ 저장 및 반영</button>
           </div>
@@ -5078,7 +5078,7 @@ ${otherTotal>0?`          <section class="sr-card">
         <!-- Cost & Unit Price Table -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-            <span class="text-xs font-extrabold text-slate-900">품목별 단가 · 원가 (${filteredCosts.length}개 옵션)</span>
+            <span class="text-xs font-extrabold text-slate-900">품목별 단가 · 원가 (VAT 포함) · ${filteredCosts.length}개 옵션</span>
             <div class="flex flex-wrap items-center gap-2">
               <select onchange="appState.costPriceFilter=this.value; renderApp();" class="px-2.5 py-1.5 rounded-xl bg-white border border-indigo-200 text-xs font-bold text-indigo-800">
                 <option value="ALL" ${priceFilter === 'ALL' ? 'selected' : ''}>전체 품목 (${brandAllCosts.length}개)</option>
@@ -5100,10 +5100,10 @@ ${otherTotal>0?`          <section class="sr-card">
               <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 font-extrabold text-slate-600 z-10">
                 <tr>
                   <th class="py-2.5 px-3">품목명 · 컬러/옵션</th>
-                  <th class="py-2.5 px-3 w-36 text-right">품목당 단가 (VAT 포함)</th>
-                  <th class="py-2.5 px-3 w-36 text-right">개당 원가 (VAT 포함)</th>
-                  <th class="py-2.5 px-3 w-36 text-right">개당 이익금 (VAT포함)</th>
-                  <th class="py-2.5 px-3 w-32 text-right">수수료율 (%)</th>
+                  <th class="py-2.5 px-3 w-36 text-right whitespace-nowrap">품목당 단가</th>
+                  <th class="py-2.5 px-3 w-36 text-right whitespace-nowrap">개당 원가</th>
+                  <th class="py-2.5 px-3 w-36 text-right whitespace-nowrap">개당 이익금</th>
+                  <th class="py-2.5 px-3 w-32 text-right whitespace-nowrap">수수료율 (%)</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
