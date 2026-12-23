@@ -82,18 +82,6 @@
 @media(max-width:1050px){.sr-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.sr-filter-help{margin-left:0}}
 @media(max-width:700px){.sr-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.sr-metric{padding:10px}.sr-card{padding:13px}.sr-header h1{font-size:18px}.sr-wide{grid-column:span 2}}
 
-
-.ux-control,.ux-secondary{border:1px solid #cbd5e1;border-radius:8px;background:white;color:#0f172a;padding:6px 10px;font-size:12px;font-weight:600}
-.ux-secondary:hover{background:#f1f5f9}
-.ux-summary-label{font-size:12px;color:#475569;font-weight:600}
-.ux-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.ux-kpis>div{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:14px;min-width:0}
-.ux-kpis small{display:block;font-size:12px;color:#475569;font-weight:600}
-.ux-kpis strong{display:block;margin-top:6px;font-size:20px;color:#0f172a;line-height:1.3;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.ux-table{max-height:680px;overflow:auto}
-.ux-sticky{position:sticky;top:0;z-index:5;white-space:nowrap}
-button:disabled{opacity:.45;cursor:not-allowed}
-@media(max-width:760px){.ux-kpis{grid-template-columns:1fr}}
 </style></head>
 <body class="min-h-screen flex flex-col overflow-x-hidden shared-locked">
 
@@ -169,6 +157,15 @@ button:disabled{opacity:.45;cursor:not-allowed}
           <button type="button" data-nav="calendar" onclick="navigateTo('calendar')" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-bold text-slate-700 hover:bg-slate-100 transition bg-slate-900 text-white font-extrabold">
             <span>📅</span><span>월간 캘린더</span>
           </button>
+          <button type="button" data-nav="promotion" onclick="navigateTo('promotion')" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+            <span>🎯</span><span>프로모션</span>
+          </button>
+          <button type="button" data-nav="rebate" onclick="navigateTo('rebate')" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+            <span>💸</span><span>리베이트</span>
+          </button>
+          <button type="button" data-nav="annual_ad" onclick="navigateTo('annual_ad')" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
+            <span>📊</span><span>연간 광고 현황</span>
+          </button>
         </nav>
 
         <!-- Collapsible Group 1: 매출 -->
@@ -177,8 +174,13 @@ button:disabled{opacity:.45;cursor:not-allowed}
             <span>매출</span><span id="icon_grpSales">▾</span>
           </button>
           <div id="grpSales" class="mt-1 space-y-0.5">
-            <button type="button" data-nav="sales_product" onclick="navigateTo('sales_product')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">상품별 실적</button>
-            <button type="button" data-nav="sales_po" onclick="navigateTo('sales_po')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">발주 내역</button>
+            <button type="button" data-nav="sales_daily" onclick="navigateTo('sales_daily')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">일자별</button>
+            <button type="button" data-nav="sales_product" onclick="navigateTo('sales_product')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">상품별</button>
+            <button type="button" data-nav="sales_watch" onclick="navigateTo('sales_watch')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">관심품목</button>
+            <button type="button" data-nav="sales_top10" onclick="navigateTo('sales_top10')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">상승·하락 TOP10</button>
+            <button type="button" data-nav="sales_compare" onclick="navigateTo('sales_compare')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">동기간 비교</button>
+            <button type="button" data-nav="ops_quality" onclick="navigateTo('ops_quality')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">업무 검증 · 손익</button>
+            <button type="button" data-nav="sales_po" onclick="navigateTo('sales_po')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">발주</button>
             <button type="button" data-nav="cost_margin" onclick="navigateTo('cost_margin')" class="nav-item w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
               <span>품목별 원가</span>
               <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200">단가·비율</span>
@@ -186,39 +188,12 @@ button:disabled{opacity:.45;cursor:not-allowed}
           </div>
         </div>
 
-        <!-- Collapsible Group 3: 물류 · 마스터 -->
-        <div class="pt-1 border-t border-slate-100">
-          <button type="button" onclick="toggleSidebarGroup('grpLogistics')" class="w-full flex items-center justify-between px-2.5 py-1.5 text-[11px] font-extrabold text-slate-400 uppercase tracking-wider hover:text-slate-600">
-            <span>물류</span><span id="icon_grpLogistics">▾</span>
-          </button>
-          <div id="grpLogistics" class="mt-1 space-y-0.5">
-            <button type="button" data-nav="ship_report" onclick="navigateTo('ship_report')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">출고 보고</button>
-            <button type="button" data-nav="shipment" onclick="navigateTo('shipment')" class="nav-item w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
-              <span>쉽먼트 발주 변환</span>
-              <span id="sidebarShipmentBadge" class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-100 text-blue-700">0</span>
-            </button>
-          </div>
-        </div>
-        <div class="pt-1 border-t border-slate-100">
-          <button type="button" onclick="toggleSidebarGroup('grpPromo')" aria-expanded="false" aria-controls="grpPromo" class="w-full flex items-center justify-between px-2.5 py-1.5 text-[11px] font-extrabold text-slate-400 hover:text-slate-600"><span>프로모션 · 리베이트</span><span id="icon_grpPromo">▸</span></button>
-          <div id="grpPromo" class="mt-1 space-y-0.5 hidden">
-          <button type="button" data-nav="promotion" onclick="navigateTo('promotion')" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
-            <span>🎯</span><span>프로모션</span>
-          </button>
-          <button type="button" data-nav="rebate" onclick="navigateTo('rebate')" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
-            <span>💸</span><span>리베이트</span>
-          </button>
-          </div>
-        </div>
         <!-- Collapsible Group 2: 광고 -->
         <div class="pt-1 border-t border-slate-100">
-          <button type="button" onclick="toggleSidebarGroup('grpAds')" aria-expanded="false" aria-controls="grpAds" class="w-full flex items-center justify-between px-2.5 py-1.5 text-[11px] font-extrabold text-slate-400 uppercase tracking-wider hover:text-slate-600">
-            <span>광고</span><span id="icon_grpAds">▸</span>
+          <button type="button" onclick="toggleSidebarGroup('grpAds')" class="w-full flex items-center justify-between px-2.5 py-1.5 text-[11px] font-extrabold text-slate-400 uppercase tracking-wider hover:text-slate-600">
+            <span>광고</span><span id="icon_grpAds">▾</span>
           </button>
-          <div id="grpAds" class="mt-1 space-y-0.5 hidden">
-          <button type="button" data-nav="annual_ad" onclick="navigateTo('annual_ad')" class="nav-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">
-            <span>📊</span><span>연간 광고 현황</span>
-          </button>
+          <div id="grpAds" class="mt-1 space-y-0.5">
             <button type="button" data-nav="ad_campaign" onclick="navigateTo('ad_campaign')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">광고 캠페인</button>
             <button type="button" data-nav="ad_budget" onclick="navigateTo('ad_budget')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">광고 예산</button>
             <button type="button" data-nav="ad_before_after" onclick="navigateTo('ad_before_after')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">예산 증액 전후</button>
@@ -230,13 +205,19 @@ button:disabled{opacity:.45;cursor:not-allowed}
           </div>
         </div>
 
+        <!-- Collapsible Group 3: 물류 · 마스터 -->
         <div class="pt-1 border-t border-slate-100">
-          <button type="button" onclick="toggleSidebarGroup('grpMaster')" aria-expanded="false" aria-controls="grpMaster" class="w-full flex items-center justify-between px-2.5 py-1.5 text-[11px] font-extrabold text-slate-400 hover:text-slate-600"><span>관리</span><span id="icon_grpMaster">▸</span></button>
-          <div id="grpMaster" class="mt-1 space-y-0.5 hidden">
+          <button type="button" onclick="toggleSidebarGroup('grpLogistics')" class="w-full flex items-center justify-between px-2.5 py-1.5 text-[11px] font-extrabold text-slate-400 uppercase tracking-wider hover:text-slate-600">
+            <span>물류 · 마스터</span><span id="icon_grpLogistics">▾</span>
+          </button>
+          <div id="grpLogistics" class="mt-1 space-y-0.5">
+            <button type="button" data-nav="shipment" onclick="navigateTo('shipment')" class="nav-item w-full flex items-center justify-between px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">
+              <span>쉽먼트 발주 변환</span>
+              <span id="sidebarShipmentBadge" class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold bg-blue-100 text-blue-700">0</span>
+            </button>
             <button type="button" data-nav="aliases" onclick="navigateTo('aliases')" class="nav-item w-full text-left px-3 py-1.5 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">상품·약칭 관리</button>
           </div>
         </div>
-
       </div>
 
       <div class="p-3 border-t border-slate-100 text-[11px] text-slate-400">(주)제이월드산업 이커머스팀</div>
@@ -502,23 +483,17 @@ button:disabled{opacity:.45;cursor:not-allowed}
     const nowKst = new Date();
     const defaultYearMonth = `${nowKst.getFullYear()}-${String(nowKst.getMonth() + 1).padStart(2, '0')}`;
 
-    // 기본 본문은 저장된 사용자 편집과 분리하여 원문 복원에 사용.
-    const DEFAULT_SHIPMENT_MAIL_BODY_TEMPLATE = '안녕하세요, 이커머스팀 이은채입니다.\n\n{발주서날짜} 쿠팡 로켓배송 [쉽먼트_택배] 발주서 전달해 드립니다.\n업무 진행에 참고 부탁드리며, 아래 요청 사항 확인을 부탁드립니다.\n\n[요청 사항]\n- 출고 요청일: {출고요청일}\n- 동일 센터의 경우 같은 택배사 이용 요청\n- 택배 발송 시 제품에 바코드 라벨 부착 필수\n\n센터 주소와 연락처는 첨부된 발주서에서 확인하실 수 있습니다.\n\n문의사항이 있으시면 언제든지 회신 주세요.\n\n감사합니다.';
-
     const appState = {
       activeBrand: '퍼핑',
       activeView: 'calendar',
       selectedMonth: defaultYearMonth,
-      poFilterMonth: defaultYearMonth,
-      poDateFilter:'ALL', poCenterFilter:'ALL',
+      poFilterMonth: 'ALL',
       poSearchQuery: '',
       productSearchQuery: '',
       productDateFilter: 'ALL',
-      productMonth:defaultYearMonth,
       productSortBy: 'sales',
       productQuantityMode: 'all',
       shipReportDate: 'ALL',
-      reportMonth:defaultYearMonth, reportStart:'', reportEnd:'',
       aliasSearchQuery: '',
       costSearchQuery: '',
       costBrandFilter: 'ACTIVE',
@@ -555,7 +530,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
         appsScriptUrl: '',
         recipients: '',
         subjectTemplate: '[이커머스팀] 쿠팡 로켓배송 [쉽먼트_택배] {발주서날짜} 발주서',
-        bodyTemplate: DEFAULT_SHIPMENT_MAIL_BODY_TEMPLATE,
+        bodyTemplate: '안녕하세요, 이커머스팀 이은채입니다.\n\n{발주서날짜} 쿠팡 로켓배송 [쉽먼트_택배] 발주서 전달해 드립니다.\n업무 진행에 참고 부탁드리며, 아래 요청 사항 확인을 부탁드립니다.\n\n[요청 사항]\n- 출고 요청일: {출고요청일}\n- 동일 센터의 경우 같은 택배사 이용 요청\n- 택배 발송 시 제품에 바코드 라벨 부착 필수\n\n센터 주소와 연락처는 첨부된 발주서에서 확인하실 수 있습니다.\n\n문의사항이 있으시면 언제든지 회신 주세요.\n\n감사합니다.',
         teamContacts: { ...DEFAULT_TEAM_CONTACTS },
         sentLogs: []
       },
@@ -897,9 +872,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
               addr: row.addr || '',
               rawProductName: subRaw,
               manualAliasOverride: sub.manualAliasOverride || row.manualAliasOverride || '',
-              qty: subQty, amount:sub.amount,
+              qty: subQty,
               expectedDate: sub.expectedDate || row.expectedDate || '',
-              shipReqDate: computeShipRequestDate(sub.expectedDate || row.expectedDate || '')
+              shipReqDate: sub.shipReqDate || row.shipReqDate || ''
             });
           }
         } else {
@@ -914,9 +889,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
             addr: row.addr || '',
             rawProductName: origName,
             manualAliasOverride: row.manualAliasOverride || '',
-            qty: parsed.qty, amount:row.amount,
+            qty: parsed.qty,
             expectedDate: row.expectedDate || '',
-            shipReqDate: computeShipRequestDate(row.expectedDate || '')
+            shipReqDate: row.shipReqDate || ''
           });
         }
       }
@@ -969,30 +944,15 @@ button:disabled{opacity:.45;cursor:not-allowed}
       }
     }
 
-    // 대한민국 관공서 공휴일 및 대체공휴일 (2025~2027).
-    // 출처: 한국천문연구원 달력자료, 우주항공청 월력요항, 국가법령정보센터,
-    // 2025년 임시공휴일 지정(1/27, 6/3). 2025년 노동절은 민간 근로자 휴일로도 반영.
-    // 신규 임시공휴일 및 2028년 이후는 공식 발표에 맞춰 이 목록을 갱신해야 함.
-    const SHIPMENT_HOLIDAYS = Object.freeze({
-      2025: new Set('01-01 01-27 01-28 01-29 01-30 03-01 03-03 05-01 05-05 05-06 06-03 06-06 08-15 10-03 10-05 10-06 10-07 10-08 10-09 12-25'.split(' ')),
-      2026: new Set('01-01 02-16 02-17 02-18 03-01 03-02 05-01 05-05 05-24 05-25 06-03 06-06 07-17 08-15 08-17 09-24 09-25 09-26 10-03 10-05 10-09 12-25'.split(' ')),
-      2027: new Set('01-01 02-06 02-07 02-08 02-09 03-01 05-01 05-03 05-05 05-13 06-06 07-17 07-19 08-15 08-16 09-14 09-15 09-16 10-03 10-04 10-09 10-11 12-25 12-27'.split(' '))
-    });
     function computeShipRequestDate(expectedDateStr) {
-      if (typeof expectedDateStr !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(expectedDateStr)) return '';
-      const dt = new Date(expectedDateStr+'T00:00:00Z');
-      if (!Number.isFinite(dt.getTime()) || dt.toISOString().slice(0,10)!==expectedDateStr) return '';
-      if (!SHIPMENT_HOLIDAYS[dt.getUTCFullYear()]) return '';
-      // 기존 입고일 - 2일 기준 유지. 휴일이면 연속 휴일을 모두 건너뛰어 직전 평일까지 이동.
-      dt.setUTCDate(dt.getUTCDate()-2);
-      while (true) {
-        const holidays=SHIPMENT_HOLIDAYS[dt.getUTCFullYear()];
-        if (!holidays) return ''; // 미등록 연도의 날짜를 영업일로 추정하지 않음.
-        const ymd=dt.toISOString().slice(0,10);
-        const day=dt.getUTCDay();
-        if (day!==0 && day!==6 && !holidays.has(ymd.slice(5))) return ymd;
-        dt.setUTCDate(dt.getUTCDate()-1);
-      }
+      if (!expectedDateStr || !/^\d{4}-\d{2}-\d{2}$/.test(expectedDateStr)) return '';
+      const [y, m, d] = expectedDateStr.split('-').map(Number);
+      const dt = new Date(y, m - 1, d);
+      dt.setDate(dt.getDate() - 2);
+      const dow = dt.getDay();
+      if (dow === 0) dt.setDate(dt.getDate() - 2);
+      else if (dow === 6) dt.setDate(dt.getDate() - 1);
+      return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
     }
 
     function detectBrandByProduct(productText, sku = '') {
@@ -1020,56 +980,16 @@ button:disabled{opacity:.45;cursor:not-allowed}
       return '';
     }
 
-    function deduplicatePoRecords(records,brandHint='') {
-      if(!Array.isArray(records))return [];
-      // Migrate old no-PO rows, whose occurrence previously counted unlike quantities together.
-      // Keep genuine repeated lines from the same source; match their occurrence across renamed copies.
-      const legacyGroups=new Map(), rows=[];
-      for(const r of records){
-        if(!r)continue;
-        const legacyOcc=String(r.uid||'').match(/__([1-9]\d*)$/);
-        const row={...r,lineOccur:Number(r.lineOccur)||(legacyOcc?Number(legacyOcc[1]):1),brand:brandHint||r.brand||'',center:toShortCenterName(r.center)||r.center};
-        if(!normalizedPoNo(row)&&row.uid!==poRecordKey(row)){
-          const groupKey=JSON.stringify([poIdentity(row),String(row.sourceFile||'')]);
-          if(!legacyGroups.has(groupKey))legacyGroups.set(groupKey,new Map());
-          const group=legacyGroups.get(groupKey);
-          group.set(String(row.uid||('occ:'+ (row.lineOccur||1))),row);
-        }
-        rows.push(row);
+    function deduplicatePoRecords(records) {
+      if (!Array.isArray(records)) return [];
+      const map = new Map();
+      for (const r of records) {
+        if (!r || !r.expectedDate || !(r.qty > 0)) continue;
+        const centerShort = toShortCenterName(r.center);
+        const key = r.uid || `${r.poNo || 'NOPO'}__${centerShort}__${r.expectedDate}__${normText(r.productName)}__${r.lineOccur || 1}`;
+        map.set(key, { ...r, center: centerShort || r.center, uid: key });
       }
-      const ranks=new Map();
-      for(const group of legacyGroups.values()){
-        [...group.values()].sort((a,b)=>(Number(a.lineOccur)||1)-(Number(b.lineOccur)||1)).forEach((r,i)=>ranks.set(JSON.stringify([poIdentity(r),String(r.sourceFile||''),String(r.uid||('occ:'+(r.lineOccur||1)))]),i+1));
-      }
-      const result=new Map(),fallbackIndex=new Map();
-      const fallbackKey=r=>normalizedPoNo(r)?JSON.stringify([r.brand,normalizedPoNo(r),normalizeCenterKey(r.center),optionNameKey(r.productName||r.rawProductName),Number(r.lineOccur)||1]):'';
-      function removeResult(key){
-        const old=result.get(key),fk=old&&fallbackKey(old);
-        if(fk){const bucket=fallbackIndex.get(fk);bucket?.delete(key);if(!bucket?.size)fallbackIndex.delete(fk);}
-        result.delete(key);
-      }
-      function putResult(key,row){
-        result.set(key,row);const fk=fallbackKey(row);
-        if(fk){if(!fallbackIndex.has(fk))fallbackIndex.set(fk,new Set());fallbackIndex.get(fk).add(key);}
-      }
-      for(const r of rows){
-        if(!normalizedPoNo(r)&&r.uid!==poRecordKey(r)){
-          const id=JSON.stringify([poIdentity(r),String(r.sourceFile||''),String(r.uid||('occ:'+(r.lineOccur||1)))]);
-          r.lineOccur=ranks.get(id)||r.lineOccur||1;
-        }
-        const key=poRecordKey(r),fk=fallbackKey(r);
-        const candidates=new Set([key,...(fk?fallbackIndex.get(fk)||[]:[])]);
-        const matching=[...candidates].filter(k=>result.has(k)&&(k===key||samePoLine(result.get(k),r))).map(k=>[k,result.get(k)]);
-        const skuSet=new Set(matching.map(([,v])=>normalizedPoSku(v)).filter(Boolean));
-        if(skuSet.size>1&&!normalizedPoSku(r))continue;
-        const richer=!normalizedPoSku(r)&&matching.find(([,v])=>normalizedPoSku(v));
-        const next=richer?{...r,sku:richer[1].sku}:r;
-        for(const [k] of matching)removeResult(k);
-        if(!next.cancelled&&Number(next.qty)>0&&next.expectedDate){
-          const nextKey=poRecordKey(next);putResult(nextKey,{...next,uid:next.uid||nextKey});
-        }
-      }
-      return [...result.values()];
+      return Array.from(map.values());
     }
 
     // ============================================================================
@@ -1579,7 +1499,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
             appState.brands[bName] = {
               ...createEmptyBrandData(),
               ...src,
-              poRecords: deduplicatePoRecords(src.poRecords || [],bName),
+              poRecords: deduplicatePoRecords(src.poRecords || []),
               shipmentRows: Array.isArray(src.shipmentRows) ? src.shipmentRows : []
             };
           }
@@ -1917,7 +1837,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
         const sku = colSku >= 0 ? String(row[colSku] ?? '').trim().replace(/\.0$/, '') : '';
         const centerOnly = toShortCenterName(carryCenter);
         const brand = detectBrandByProduct(productName, sku);
-        const identity = poIdentity({brand,poNo:carryPoNo,center:centerOnly,sku,productName,expectedDate:carryExpectedDate,qty,amount:Math.round(amount),sourceFile:fileName});
+        const identity = poIdentity({brand,poNo:carryPoNo,center:centerOnly,sku,productName,expectedDate:carryExpectedDate,sourceFile:fileName});
         occurCounter[identity] = (occurCounter[identity] || 0) + 1;
         const lineOccur = occurCounter[identity];
         const uid = identity + '__' + lineOccur;
@@ -1968,41 +1888,29 @@ button:disabled{opacity:.45;cursor:not-allowed}
       return {type,count:accepted?rows.length:0};
     }
     function ingestPoItems(items, uploadMode = 'sales') {
-      let puppingAdded=0, alzipAdded=0, latestMonth='', cancelledCount=0, rejected=0, duplicates=0, updated=0;
-      for(const bName of ['퍼핑','알집'])appState.brands[bName].poRecords=deduplicatePoRecords(appState.brands[bName].poRecords,bName);
+      let puppingAdded=0, alzipAdded=0, latestMonth='', cancelledCount=0, rejected=0;
       for (const it of items) {
         if (!it.brand) { addOpsIssue('브랜드 미분류', it.productName, it.sourceFile); rejected++; continue; }
         const b = appState.brands[it.brand];
         if (!b) continue;
-        const key=poRecordKey(it);
-        const matches=r=>samePoLine({...r,brand:it.brand,productName:r.productName||r.rawProductName},it);
-        const prior=b.poRecords.filter(matches);
-        if(!normalizedPoSku(it)&&new Set(prior.map(normalizedPoSku).filter(Boolean)).size>1){
-          addOpsIssue('발주 중복 여부 확인 필요',it.productName,it.sourceFile);rejected++;continue;
-        }
-        const unchanged=prior.length===1&&samePoValues(prior[0],it)&&(!normalizedPoSku(it)||normalizedPoSku(prior[0])===normalizedPoSku(it));
-        const previousUids=new Set(prior.map(r=>r.uid).filter(Boolean));
-        if(unchanged){duplicates++;}
-        else{
-          b.poRecords=b.poRecords.filter(r=>!matches(r));
-          if(!it.cancelled&&it.qty>0&&it.expectedDate){
-            const previousSku=prior.find(r=>normalizedPoSku(r))?.sku;
-            const next={...it,sku:it.sku||previousSku||''};
-            b.poRecords.push({...next,uid:poRecordKey(next)});
-            if(prior.length)updated++;
-            else if(it.brand==='퍼핑')puppingAdded++;else alzipAdded++;
-            if(it.expectedDate.slice(0,7)>latestMonth)latestMonth=it.expectedDate.slice(0,7);
-          }else cancelledCount++;
-        }
+        const key = poRecordKey(it);
+        const matches = r => poRecordKey({...r,brand:it.brand}) === key ||
+          (it.poNo && r.poNo === it.poNo && normalizeCenterKey(r.center) === normalizeCenterKey(it.center) &&
+           optionNameKey(r.productName || r.rawProductName) === optionNameKey(it.productName) &&
+           (!r.sku || !it.sku || r.sku === it.sku) && (r.lineOccur || 1)===(it.lineOccur||1));
+        b.poRecords = b.poRecords.filter(r=>!matches(r));
+        if (!it.cancelled && it.qty>0 && it.expectedDate) {
+          b.poRecords.push({...it,uid:key});
+          if(it.brand==='퍼핑')puppingAdded++; else alzipAdded++;
+          if(it.expectedDate.slice(0,7)>latestMonth)latestMonth=it.expectedDate.slice(0,7);
+        } else cancelledCount++;
         if(uploadMode!=='shipment')continue;
         // Only dedicated shipment uploads change this list, including cancellation and date corrections.
-        const shipmentMatches=(b.shipmentRows||[]).flatMap(row=>row.sourceItems?.length?row.sourceItems:[{...row,uid:row.id}]).filter(sub=>sub.uid===key||previousUids.has(sub.uid)||matches({...sub,productName:sub.rawProductName,brand:it.brand}));
-        if(unchanged&&shipmentMatches.length===1&&Number(shipmentMatches[0].qty)===Number(it.qty)&&shipmentMatches[0].expectedDate===it.expectedDate)continue;
         const units=[];
         for(const row of b.shipmentRows || []) {
           const source = row.sourceItems?.length ? row.sourceItems : [{...row,uid:row.id,rawProductName:row.rawProductName||parseItemNameAndQty(row.itemName,row.qty).baseName}];
           for(const sub of source) {
-            if(sub.uid===key || previousUids.has(sub.uid) || matches({...sub,productName:sub.rawProductName,brand:it.brand}))continue;
+            if(sub.uid===key || matches({...sub,productName:sub.rawProductName,brand:it.brand}))continue;
             units.push({...sub,id:sub.uid,phone:row.phone,addr:row.addr,itemName:(sub.manualAliasOverride||applyProductAlias(sub.rawProductName))+' - '+sub.qty,sourceItems:[sub]});
           }
         }
@@ -2011,13 +1919,13 @@ button:disabled{opacity:.45;cursor:not-allowed}
         const addrInfo=lookupCenterFromAddressSheet(it.center), cleanOrig=String(it.productName||'').trim(), aliasItem=generateAutoShipmentAlias(cleanOrig);
         if(cleanOrig && !appState.shipmentUploadedProducts.some(p=>normText(p)===normText(cleanOrig)))appState.shipmentUploadedProducts.push(cleanOrig);
         if(cleanOrig && !isAliasDeleted(cleanOrig) && !Object.keys(appState.shipmentAliases).some(p=>normText(p)===normText(cleanOrig)))appState.shipmentAliases[cleanOrig]=aliasItem;
-        const sub={uid:key,poNo:it.poNo,sku:it.sku,lineOccur:it.lineOccur,center:addrInfo.center||it.center,rawProductName:cleanOrig,qty:it.qty,amount:it.amount,expectedDate:it.expectedDate,shipReqDate:computeShipRequestDate(it.expectedDate),sourceFile:it.sourceFile};
+        const sub={uid:key,poNo:it.poNo,sku:it.sku,lineOccur:it.lineOccur,center:addrInfo.center||it.center,rawProductName:cleanOrig,qty:it.qty,expectedDate:it.expectedDate,shipReqDate:computeShipRequestDate(it.expectedDate),sourceFile:it.sourceFile};
         b.shipmentRows.push({...sub,id:key,phone:addrInfo.phone,addr:addrInfo.addr,itemName:aliasItem+' - '+it.qty,sourceItems:[sub]});
       }
-      for(const bName of ['퍼핑','알집'])appState.brands[bName].poRecords=deduplicatePoRecords(appState.brands[bName].poRecords,bName);
+      for(const bName of ['퍼핑','알집'])appState.brands[bName].poRecords=deduplicatePoRecords(appState.brands[bName].poRecords);
       if(uploadMode==='shipment'){syncAliasesFromShipmentOnly();refreshAllShipmentCenterMappings();}
       if(latestMonth)appState.selectedMonth=latestMonth;
-      return {puppingAdded,alzipAdded,cancelledCount,rejected,duplicates,updated};
+      return {puppingAdded,alzipAdded,cancelledCount,rejected};
     }
     async function extractExcelBuffersFromZip(arrayBuffer, prefix = '') {
       const results = [];
@@ -2095,7 +2003,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
       if (uploadMode === 'shipment' && newSourceBatch.length > 0) {
         appState.rawSourceFiles = appState.rawSourceFiles.filter(rf => !/[\uFFFD\u07C0-\u07FF]/.test(rf.name || ''));
         for (const item of newSourceBatch) {
-          appState.rawSourceFiles = appState.rawSourceFiles.filter(rf => rf.name !== item.name && (!item.base64 || rf.base64 !== item.base64));
+          appState.rawSourceFiles = appState.rawSourceFiles.filter(rf => rf.name !== item.name);
           appState.rawSourceFiles.push(item);
         }
         persistShipmentAttachments();
@@ -2103,14 +2011,12 @@ button:disabled{opacity:.45;cursor:not-allowed}
 
       const summaryParts = [];
       if (totalPoItems.length > 0) {
-        const { puppingAdded, alzipAdded, cancelledCount, rejected, duplicates, updated } = ingestPoItems(totalPoItems, uploadMode);
-        if(cancelledCount||rejected)summaryParts.push('취소/0수량 '+cancelledCount+'건 · 확인 필요 '+rejected+'건');
-        if(duplicates)summaryParts.push('중복 '+duplicates+'건 제외 (금액·수량 추가 없음)');
-        if(updated)summaryParts.push('기존 발주 '+updated+'건 갱신 (중복 합산 없음)');
+        const { puppingAdded, alzipAdded, cancelledCount, rejected } = ingestPoItems(totalPoItems, uploadMode);
+        if(cancelledCount||rejected)summaryParts.push('취소/0수량 '+cancelledCount+'건 · 미분류 '+rejected+'건');
         if (uploadMode === 'shipment') {
-          summaryParts.push(`쉽먼트 변환 완료 · 신규 입고 반영 (퍼핑 ${puppingAdded}건 · 알집 ${alzipAdded}건)`);
+          summaryParts.push(`쉽먼트 변환 + 동일 센터·품목 병합 및 약칭·매출 합산 완료 (퍼핑 ${puppingAdded}건 · 알집 ${alzipAdded}건)`);
         } else {
-          summaryParts.push(`입고·발주 신규 반영 (퍼핑 ${puppingAdded}건 · 알집 ${alzipAdded}건 / 쉽먼트·약칭 미반영)`);
+          summaryParts.push(`입고·발주 실적 반영 완료 (퍼핑 ${puppingAdded}건 · 알집 ${alzipAdded}건 / 쉽먼트·약칭 미반영)`);
         }
       }
       if (salesRows > 0) summaryParts.push(`매출 ${salesRows}행 반영`);
@@ -2120,7 +2026,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
       addOpsLog('업로드', files.map(f=>f.name).join(', '), summaryParts.join(' / ') || '중복 또는 인식 실패 확인');
       if (summaryParts.length === 0) {
         scheduleSaveState();
-        showToast('새로 반영할 내역이 없습니다. 업로드 파일의 중복 또는 미분류 여부를 확인해 주세요.', 'warn');
+        showToast('새로 반영할 내역이 없습니다. 중복 차단·미분류 여부를 업무 검증 탭에서 확인해 주세요.', 'warn');
       } else {
         scheduleSaveState();
         renderApp();
@@ -2154,42 +2060,15 @@ button:disabled{opacity:.45;cursor:not-allowed}
     // ============================================================================
     // 6. 쉽먼트 엑셀 생성(무결성 검증) & 자동 메일 발송 & GitHub 배포
     // ============================================================================
-    // 변환 양식 전용: 수량/입고예정일 칸은 직후 메일 첨부와 다운로드 모두 공란.
-    // 원본 발주서, 품목명에 포함한 수량, 입고일별 필터 및 집계는 유지한다.
-    function shipmentExcelHeaderKey(label) {
-      return String(label ?? '').normalize('NFKC').replace(/[\s*()\[\]·:]/g,'').toLowerCase();
-    }
-    function shipmentExcelIsBlankColumn(label) {
-      const h=shipmentExcelHeaderKey(label);
-      return h.includes('수량') || h.includes('입고일') || h.includes('입고예정일') || h==='qty' || h==='quantity';
-    }
-    function shipmentExcelColumn(label) {
-      const h=shipmentExcelHeaderKey(label);
-      if (shipmentExcelIsBlankColumn(label)) return null;
-      const direct=SHIPMENT_EXCEL_HEADERS.find(c=>shipmentExcelHeaderKey(c.label)===h);
-      if(direct)return direct;
-      const aliases={
-        '물류센터':'center','성명물류센터':'center','수취인':'center','수하인':'center','받는분':'center','받는사람':'center',
-        '연락처':'phone','수취인전화번호':'phone','받는분전화번호':'phone','전화번호1':'phone',
-        '배송주소':'addr','수취인주소':'addr','받는분주소':'addr',
-        '상품명':'itemName','제품명':'itemName','품목':'itemName',
-        '발송인':'sender','보내는사람':'sender','배송메시지':'memo'
-      };
-      return SHIPMENT_EXCEL_HEADERS.find(c=>c.key===aliases[h])||null;
-    }
     function buildShipmentWorkbook() {
       const rows = selectedShipmentRows();
       if (!rows.length) throw new Error('입고일별 발주 내역이 없습니다.');
       const wb = XLSX.utils.book_new();
-      const savedHeaders=Array.isArray(appState.orderTemplateHeaders)?appState.orderTemplateHeaders:[];
-      const savedColumns=savedHeaders.map(shipmentExcelColumn);
-      // 기존 14열 양식뿐 아니라 수량/입고예정일이 별도로 포함된 양식도 헤더 그대로 보존한다.
-      const hasCoreColumns=['client','center','phone','addr','itemName'].every(key=>savedColumns.some(c=>c?.key===key));
-      const legacy14=!hasCoreColumns && savedHeaders.length===SHIPMENT_EXCEL_HEADERS.length;
-      const rawHeaders=(hasCoreColumns||legacy14)?savedHeaders:SHIPMENT_EXCEL_HEADERS.map(h=>h.label);
-      const headerLabels=rawHeaders.map(sanitizeExcelText);
-      const exportColumns=headerLabels.map((label,i)=>shipmentExcelIsBlankColumn(label)?null:(legacy14?SHIPMENT_EXCEL_HEADERS[i]:shipmentExcelColumn(label)));
-      const sheetData=[headerLabels];
+      const rawHeaders = (Array.isArray(appState.orderTemplateHeaders) && appState.orderTemplateHeaders.length === SHIPMENT_EXCEL_HEADERS.length)
+        ? appState.orderTemplateHeaders
+        : SHIPMENT_EXCEL_HEADERS.map(h => h.label);
+      const headerLabels = rawHeaders.map(sanitizeExcelText);
+      const sheetData = [headerLabels];
       let repExpectedDate = '';
 
       const senderLabel = appState.activeBrand === '퍼핑'
@@ -2198,16 +2077,26 @@ button:disabled{opacity:.45;cursor:not-allowed}
 
       for (const r of rows) {
         if (!repExpectedDate && r.expectedDate) repExpectedDate = r.expectedDate;
-        const values={
-          client:'쿠팡',center:sanitizeExcelText(r.center||''),phone:sanitizeExcelText(r.phone||''),
-          addr:sanitizeExcelText(r.addr||''),itemName:sanitizeExcelText(r.itemName||''),
-          sender:senderLabel,fareType:'신용'
-        };
-        sheetData.push(exportColumns.map(col=>col?(values[col.key]??''):''));
+        sheetData.push([
+          '쿠팡',
+          sanitizeExcelText(r.center || ''),
+          sanitizeExcelText(r.phone || ''),
+          sanitizeExcelText(r.addr || ''),
+          '',
+          '',
+          '',
+          sanitizeExcelText(r.itemName || ''),
+          '',
+          '',
+          '',
+          senderLabel,
+          '신용',
+          ''
+        ]);
       }
 
       const wsForm = XLSX.utils.aoa_to_sheet(sheetData);
-      wsForm['!cols'] = headerLabels.map((label,i)=>({wch:exportColumns[i]?.width||SHIPMENT_EXCEL_HEADERS.find(c=>shipmentExcelHeaderKey(c.label)===shipmentExcelHeaderKey(label))?.width||14}));
+      wsForm['!cols'] = SHIPMENT_EXCEL_HEADERS.map(h => ({ wch: h.width }));
       const borderThin = {
         top: { style: 'thin', color: { rgb: 'CBD5E1' } },
         bottom: { style: 'thin', color: { rgb: 'CBD5E1' } },
@@ -2227,7 +2116,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
               wsForm[ref].v = sanitizeExcelText(wsForm[ref].v);
             }
             if (R === 0) {
-              const isReq = exportColumns[C]?.required || SHIPMENT_EXCEL_HEADERS.find(c=>shipmentExcelHeaderKey(c.label)===shipmentExcelHeaderKey(headerLabels[C]))?.required;
+              const isReq = SHIPMENT_EXCEL_HEADERS[C]?.required;
               wsForm[ref].s = {
                 font: { name: '맑은 고딕', sz: 10, bold: true, color: { rgb: isReq ? 'FF0000' : '000000' } },
                 fill: { fgColor: { rgb: 'CCFFFF' } },
@@ -2236,8 +2125,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
               };
             } else {
               wsForm[ref].s = {
-                font: { name: '맑은 고딕', sz: 10, bold: exportColumns[C]?.key === 'itemName', color: { rgb: '000000' } },
-                alignment: { horizontal: ['addr','itemName'].includes(exportColumns[C]?.key) ? 'left' : 'center', vertical: 'center' },
+                font: { name: '맑은 고딕', sz: 10, bold: C === 7, color: { rgb: '000000' } },
+                alignment: { horizontal: (C === 3 || C === 7) ? 'left' : 'center', vertical: 'center' },
                 border: borderThin
               };
             }
@@ -2278,43 +2167,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
       return Array.from(new Set(emails));
     }
 
-    function resizeShipmentMailBody(textarea=document.getElementById('shipmentMailBodyTemplate')) {
-      if(!textarea)return;
-      textarea.style.height='auto';
-      // scrollHeight는 padding을 포함하므로 border 높이만 추가한다.
-      const border=Math.max(0,textarea.offsetHeight-textarea.clientHeight);
-      textarea.style.height=(textarea.scrollHeight+border+2)+'px';
-    }
-
-    function refreshShipmentMailBodyWarning() {
-      const warning=document.getElementById('shipmentMailBodyWarning');
-      if(warning)warning.hidden=String(appState.mailSettings.bodyTemplate??'').includes('{출고요청일}');
-    }
-
-    function updateShipmentMailBodyTemplate(textarea) {
-      if(!appState.isAdmin||!textarea)return;
-      appState.mailSettings.bodyTemplate=textarea.value;
-      resizeShipmentMailBody(textarea);
-      refreshShipmentMailBodyWarning();
-      scheduleSaveState();
-    }
-
-    function restoreShipmentMailBodyTemplate() {
-      if(!appState.isAdmin)return;
-      appState.mailSettings.bodyTemplate=DEFAULT_SHIPMENT_MAIL_BODY_TEMPLATE;
-      const textarea=document.getElementById('shipmentMailBodyTemplate');
-      if(textarea){
-        textarea.value=DEFAULT_SHIPMENT_MAIL_BODY_TEMPLATE;
-        resizeShipmentMailBody(textarea);
-      }
-      refreshShipmentMailBodyWarning();
-      scheduleSaveState();
-      showToast('기본 메일 본문으로 복원했습니다. 출고요청일은 자동 계산됩니다.','success');
-    }
-
     function applyMailTemplateVars(tpl, rows) {
       const expectedDates = Array.from(new Set(rows.map(r => r.expectedDate).filter(Boolean))).sort();
-      const shipDates = Array.from(new Set(rows.map(r => computeShipRequestDate(r.expectedDate)).filter(Boolean))).sort();
+      const shipDates = Array.from(new Set(rows.map(r => r.shipReqDate).filter(Boolean))).sort();
       const centers = Array.from(new Set(rows.map(r => r.center).filter(Boolean)));
       const totalQty = rows.reduce((acc, r) => acc + (Number(r.qty) || 0), 0);
       return String(tpl ?? '')
@@ -2334,7 +2189,6 @@ button:disabled{opacity:.45;cursor:not-allowed}
       }
       const rows = selectedShipmentRows();
       if (rows.length === 0) { showToast('입고일을 선택하고 발송할 내역을 확인해 주세요.', 'warn'); return; }
-      if (rows.some(r=>!computeShipRequestDate(r.expectedDate))) { showToast('출고요청일을 계산할 수 없습니다. 공휴일 달력 지원 연도(2025~2027)와 입고일을 확인해 주세요.', 'warn'); return; }
       if(rows.some(r=>!r.addr || !r.phone)){showToast('주소 또는 전화번호가 비어 있는 물류센터를 확인해 주세요.','warn');return;}
       const toList = resolveRecipientEmails(appState.mailSettings.recipients);
       if (toList.length === 0) { showToast('유효한 수신자 이메일 또는 사내 주소록 이름이 없습니다.', 'error'); return; }
@@ -2371,8 +2225,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
         const body = applyMailTemplateVars(appState.mailSettings.bodyTemplate, rows);
 
         if(attachments.length===1 && !confirm('선택한 입고일/브랜드에 정확히 대응하는 원본 첨부가 없습니다. 변환 양식만 발송할까요? 원본은 필요 시 별도로 확인해 주세요.'))return;
-        const manualDateWarning=String(appState.mailSettings.bodyTemplate??'').includes('{출고요청일}')?'':'\n주의: 본문의 출고요청일은 자동 치환되지 않습니다. 직접 입력한 내용을 확인해 주세요.';
-        if(!confirm('입고예정일: '+rows[0].expectedDate+'\n출고요청일: '+computeShipRequestDate(rows[0].expectedDate)+' (주말·공휴일 보정)'+manualDateWarning+'\n\n발주서 '+attachments.length+'개를 '+toList.length+'명에게 발송 요청하시겠습니까?')) return;
+        if(!confirm('선택한 입고일의 발주서 '+attachments.length+'개를 '+toList.length+'명에게 발송 요청하시겠습니까?')) return;
         const result = await fetch(url, {
           method: 'POST',
           mode: 'no-cors',
@@ -2646,10 +2499,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
       const icon = document.getElementById('icon_' + groupId);
       if (!grp) return;
       const isHidden = grp.classList.toggle('hidden');
-      if (icon) {
-        icon.textContent = isHidden ? '▸' : '▾';
-        if (icon.parentElement?.hasAttribute('aria-expanded')) icon.parentElement.setAttribute('aria-expanded', String(!isHidden));
-      }
+      if (icon) icon.textContent = isHidden ? '▸' : '▾';
     }
 
     function triggerGlobalUpload() {
@@ -2810,7 +2660,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
       let supplyAmount = 0, totalCostVatExc = 0, feeAmount = 0, grossProfit = 0;
       let unmatchedCount = 0;
       const inboundDaySet = new Set();
-      for (const r of deduplicatePoRecords(bData.poRecords || [],brandName)) {
+      for (const r of (bData.poRecords || [])) {
         if (!r.expectedDate || !r.expectedDate.startsWith(ym)) continue;
         const p = computePoRecordProfit(brandName, r);
         inboundAmount += p.inboundVatInc;
@@ -2836,7 +2686,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
     function openDayDetailModal(dateStr) {
       const bName = appState.activeBrand;
       const bData = appState.brands[bName];
-      const dayPos = deduplicatePoRecords(bData.poRecords || [],bName).filter(r => r.expectedDate === dateStr);
+      const dayPos = (bData.poRecords || []).filter(r => r.expectedDate === dateStr);
       const enriched = dayPos.map(r => ({ ...r, calc: computePoRecordProfit(bName, r) }));
 
       const dayPoTotal = enriched.reduce((a, x) => a + x.calc.inboundVatInc, 0);
@@ -2935,7 +2785,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
       const daysInMonth = new Date(year, month, 0).getDate();
 
       const poByDate = {};
-      for (const r of deduplicatePoRecords(bData.poRecords || [],bName)) {
+      for (const r of (bData.poRecords || [])) {
         if (!r.expectedDate || !r.expectedDate.startsWith(ym)) continue;
         if (!poByDate[r.expectedDate]) {
           poByDate[r.expectedDate] = { amount: 0, supply: 0, profit: 0, count: 0, qty: 0 };
@@ -2977,7 +2827,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
         const isToday = dt === todayStr;
 
         cells.push(`
-          <div ${isToday?'id="calendarToday"':''} onclick="openDayDetailModal('${dt}')"
+          <div onclick="openDayDetailModal('${dt}')"
             class="min-h-[114px] p-2 bg-white hover:bg-blue-50/40 border-b border-r border-slate-100 cursor-pointer transition flex flex-col justify-between">
             <div class="flex items-center justify-between">
               <span class="text-xs font-extrabold ${isToday ? 'w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center' : dayColor}">${d}</span>
@@ -3006,7 +2856,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 class="text-xl font-extrabold text-slate-900">월간 캘린더</h1>
-            <p class="text-xs text-slate-500 mt-0.5">${bName} 브랜드 입고예정일별 입고 확정금액 · 매출 총 이익금 · 매출 총 이익률 현황</p>
+            <p class="text-xs text-slate-500 mt-0.5">${bName} 브랜드 출고일(입고예정일)별 입고 확정금액 · 매출 총 이익금 · 매출 총 이익률 현황</p>
           </div>
           <div class="flex items-center gap-2">
             <select onchange="appState.selectedMonth=this.value; renderApp();"
@@ -3085,7 +2935,6 @@ button:disabled{opacity:.45;cursor:not-allowed}
               <button type="button" onclick="stepCalendarMonth(-1)" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-bold">◀</button>
               <span class="text-sm font-extrabold text-slate-900">${year}년 ${month}월</span>
               <button type="button" onclick="stepCalendarMonth(1)" class="px-2.5 py-1 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-bold">▶</button>
-              <button type="button" onclick="appState.selectedMonth=defaultYearMonth;renderApp();document.getElementById('calendarToday')?.scrollIntoView({block:'nearest'})" class="ux-secondary">오늘</button>
             </div>
             <div class="inline-flex bg-slate-100 p-1 rounded-xl border border-slate-200/70 text-xs">
               <button type="button" onclick="appState.calendarMode='daily'; renderApp();"
@@ -3441,50 +3290,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
       const items=[...group.values()].sort((a,b)=>PETMAT_TYPE_ORDER.indexOf(a.type)-PETMAT_TYPE_ORDER.indexOf(b.type)||a.color.localeCompare(b.color,'ko'));
       return {items,unknown:[...unknown.values()],single,bundle,setOrders,total:single+bundle};
     }
-    function inboundMonthOptions(rows,selected,range=false){
-      const months=[...new Set([defaultYearMonth,...(/^\d{4}-\d{2}$/.test(selected)?[selected]:[]),...rows.map(r=>String(r.expectedDate||'').slice(0,7)).filter(m=>/^\d{4}-\d{2}$/.test(m))])].sort().reverse();
-      return '<option value="ALL" '+(selected==='ALL'?'selected':'')+'>전체 기간</option>'+months.map(m=>'<option value="'+m+'" '+(selected===m?'selected':'')+'>'+m.replace('-','년 ')+'월'+(m===defaultYearMonth?' (이번 달)':'')+'</option>').join('')+(range?'<option value="RANGE" '+(selected==='RANGE'?'selected':'')+'>직접 기간 선택</option>':'');
-    }
-    function inboundMonthRows(rows,m){return m==='ALL'?rows:rows.filter(r=>String(r.expectedDate||'').startsWith(m+'-'));}
-    function reportScopedRows(rows){
-      if(appState.reportMonth!=='RANGE')return inboundMonthRows(rows,appState.reportMonth);
-      const a=appState.reportStart,b=appState.reportEnd;
-      return a&&b&&a<=b?rows.filter(r=>r.expectedDate>=a&&r.expectedDate<=b):[];
-    }
-    function reportScopeLabel(){
-      const m=appState.reportMonth;
-      return m==='ALL'?'전체 기간':m==='RANGE'?(appState.reportStart&&appState.reportEnd&&appState.reportStart<=appState.reportEnd?appState.reportStart+' ~ '+appState.reportEnd:'시작일과 종료일을 확인해 주세요'):m.replace('-','년 ')+'월';
-    }
-    function reportPeriodControls(rows){
-      return `<div class="sr-field"><label for="reportMonth">조회 기간</label><select id="reportMonth" onchange="appState.reportMonth=this.value;appState.shipReportDate='ALL';renderApp()">${inboundMonthOptions(rows,appState.reportMonth,true)}</select></div>${appState.reportMonth==='RANGE'?`<div class="sr-field"><label for="reportStart">시작일</label><input id="reportStart" class="ux-control" type="date" value="${escapeHtml(appState.reportStart)}" onchange="appState.reportStart=this.value;appState.shipReportDate='ALL';renderApp()"></div><div class="sr-field"><label for="reportEnd">종료일</label><input id="reportEnd" class="ux-control" type="date" value="${escapeHtml(appState.reportEnd)}" onchange="appState.reportEnd=this.value;appState.shipReportDate='ALL';renderApp()"></div>`:''}`;
-    }
-    function renderUnifiedShipReport(){
-      const rows=deduplicatePoRecords(appState.brands[appState.activeBrand].poRecords||[],appState.activeBrand);
-      return appState.activeBrand==='알집'?renderAlzipQuantityPanel(rows):renderShipReportPanel(rows);
-    }
-    function updateDashboardSearch(input,key,event){
-      if(event?.isComposing)return;
-      const value=input.value,id=input.id,start=input.selectionStart,end=input.selectionEnd;
-      if(appState[key]===value)return;
-      appState[key]=value;renderApp();
-      const next=document.getElementById(id);
-      if(next){next.focus({preventScroll:true});try{next.setSelectionRange(start,end);}catch(e){}}
-    }
     function productQuantityModeButtons(){
-      const modes=[['all','전체 상품']];
-      if(appState.activeBrand==='알집')modes.push(['petmat','매트 수량']);
+      const modes=[['all','전체 상품'],['petmat',appState.activeBrand==='알집'?'매트 수량':'펫매트 수량']];
       if(appState.activeBrand==='퍼핑')modes.push(['shipreport','출고 보고']);
       return '<div class="sr-mode" aria-label="수량 보기">'+modes.map(([key,label])=>`<button type="button" aria-pressed="${appState.productQuantityMode===key}" onclick="appState.productQuantityMode='${key}';renderApp()">${label}</button>`).join('')+'</div>';
-    }
-    // 실리콘테이프는 판매 단위 1세트 = 실제 테이프 2개. 브랜드별 보고에만 적용.
-    function siliconeTapeReportKey(row){
-      const sku=String(row.sku||'').trim().toUpperCase();
-      if(sku==='A535018')return 'tapeGlossy';
-      if(sku==='A535019')return 'tapeMatte';
-      const n=String(row.productName||row.name||'').normalize('NFKC').toLowerCase().replace(/[\s\u200B-\u200D\uFEFF_-]/g,'');
-      if(!/실리콘테이프|siliconetape/.test(n))return null;
-      const matte=n.includes('무광'),glossy=n.includes('유광');
-      return matte===glossy?null:matte?'tapeMatte':'tapeGlossy';
     }
     // 출고 보고: 발주서 수량을 읽기 전용으로 집계하며 기존 매출/원가 데이터는 변경하지 않는다.
     const SHIP_REPORT_GROUPS = [
@@ -3494,12 +3303,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
       {label:'배변매트',keys:['toilet']},{label:'이동가방',keys:['bag']},{label:'펫롤',keys:['roll']},
       {label:'빈백소파',keys:['bean']},{label:'짐볼',keys:['ball']},
       {label:'실리콘',keys:['foodMat','cup','bowl','slow'],sub:['식기매트','컵','보울','슬로우피더']},
-      {label:'실리콘테이프',keys:['tapeMatte','tapeGlossy'],sub:['무광','유광']},
       {label:'푸딩',keys:['pudding']},{label:'근적외선',keys:['infrared']},{label:'클리어울타리',keys:['clearFence']}
     ];
     function shipReportComponents(row) {
-      const tapeKey=siliconeTapeReportKey(row);
-      if(tapeKey)return {parts:[tapeKey,tapeKey]};
       const name=String(row.productName||row.name||'').trim();
       const meta=findSkuCostMeta('퍼핑',name,row.sku);
       const family=meta?.family||resolveCanonicalCostKey(name)||'';
@@ -3602,7 +3408,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
     function renderShipReportPanel(allPos){
       if(appState.activeBrand!=='퍼핑')return '';
       const dateLabel='입고예정일';
-      const r=buildShipReport(reportScopedRows(allPos),appState.shipReportDate||'ALL');
+      const r=buildShipReport(allPos,appState.shipReportDate||'ALL');
       appState.shipReportDate=r.chosen;
       const line=shipReportText(r.summary), c=r.summary.counts;
       const dailyText=r.daily.map(d=>d.date+' '+shipReportText(d.result)).join('\n');
@@ -3611,16 +3417,15 @@ button:disabled{opacity:.45;cursor:not-allowed}
       return `
         <div class="ship-report">
           <div class="sr-header">
-            <div><h1>출고 보고 (퍼핑)</h1><p>입고예정일 · 업체납품가능수량 기준 · 수량 0인 분류 숨김 · 세트는 구성품으로 분리</p></div>
-            <button type="button" class="sr-copy sr-secondary" onclick="navigateTo('sales_product')">상품별 실적 보기</button>
+            <div><h1>매출 · 출고 보고용 수량 (퍼핑)</h1><p>입고예정일 · 업체납품가능수량 기준 · 수량 0인 분류 숨김 · 세트는 구성품으로 분리</p></div>
+            ${productQuantityModeButtons()}
           </div>
           <section class="sr-card sr-filters">
-            ${reportPeriodControls(allPos)}
-            <div class="sr-field"><label for="shipReportDate">${dateLabel}</label><select id="shipReportDate" onchange="appState.shipReportDate=this.value;renderApp()"><option value="ALL" ${r.chosen==='ALL'?'selected':''}>선택 기간 전체 (${r.dates.length}일)</option>${r.dates.map(d=>`<option value="${escapeHtml(d)}" ${r.chosen===d?'selected':''}>${escapeHtml(d)}</option>`).join('')}</select></div>
+            <div class="sr-field"><label for="shipReportDate">${dateLabel}</label><select id="shipReportDate" onchange="appState.shipReportDate=this.value;renderApp()"><option value="ALL" ${r.chosen==='ALL'?'selected':''}>전체 입고예정일 (${r.dates.length}일)</option>${r.dates.map(d=>`<option value="${escapeHtml(d)}" ${r.chosen===d?'selected':''}>${escapeHtml(d)}</option>`).join('')}</select></div>
             <div class="sr-filter-help">발주서의 입고예정일 기준<br>실제 출고완료 실적이 아닌 발주서 기반 수량입니다.</div>
           </section>
           <section class="sr-card">
-            <div class="sr-section-head"><div><h2>${r.chosen==='ALL'?escapeHtml(reportScopeLabel())+' 합계':escapeHtml(r.chosen)+' · '+dateLabel}</h2><p>보고 분류에 해당하는 실제 구성 수량</p></div><div class="sr-total"><small>실제 구성품 수량</small><strong>${fmtNum(r.summary.total)}<span>개</span></strong></div></div>
+            <div class="sr-section-head"><div><h2>${r.chosen==='ALL'?'전체 일자 합계':escapeHtml(r.chosen)+' · '+dateLabel}</h2><p>보고 분류에 해당하는 실제 구성 수량</p></div><div class="sr-total"><small>분류 수량 합계</small><strong>${fmtNum(r.summary.total)}<span>개</span></strong></div></div>
             ${shipReportPetMatTotal(r.summary)>0?`<div class="sr-mat-total"><div><b>펫매트 전체 수량</b><small>펫러그 + 펫복도 + 펫폴딩</small></div><strong>${fmtNum(shipReportPetMatTotal(r.summary))}<span>개</span></strong></div>`: ''}
             <div class="sr-grid">${SHIP_REPORT_GROUPS.filter(g=>reportPositiveGroup(g,c)).map(g=>{
               const total=g.keys.reduce((s,k)=>s+c[k],0);
@@ -3636,7 +3441,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
             ${r.daily.length?r.daily.map(d=>`<div class="sr-day"><div class="sr-day-head"><div><b>${escapeHtml(d.date)}</b><span>${fmtNum(d.result.total)}개</span></div>${copyBtn('복사',shipReportText(d.result),true)}</div><div class="sr-day-line">${escapeHtml(shipReportText(d.result))}</div></div>`).join(''):'<div class="sr-empty">집계할 발주서가 없습니다.</div>'}
           </section>
           ${r.summary.exceptions.length?`<details class="sr-card sr-exceptions"><summary>보고 분류 외 / 확인 필요 · ${fmtNum(exceptionQty)}개 (합계 제외)</summary><p>보고 형식에 없는 품목 또는 구성이 확인되지 않은 품목입니다. 상품명과 수량을 확인할 수 있습니다.</p><div class="sr-ex-list">${r.summary.exceptions.map(x=>`<div><span><b>${x.review?'분류 확인':'보고 외'}</b> ${escapeHtml(x.name)}${x.sku?' · '+escapeHtml(x.sku):''}</span><strong>${fmtNum(x.qty)}개</strong></div>`).join('')}</div></details>`:''}
-          <p class="sr-footnote">복도+러그 = 각 1개 · 매트+컵 = 매트 1개 + 컵 1개 · 실리콘 식기 세트 = 식기매트·컵·보울 각 1개 · 폴딩 1~5단은 각각 매트 1개. 모듈스텝은 모듈로 별도 집계, 서브보울은 보울, 푸딩빈백은 푸딩에 포함합니다. 클리어울타리 10P는 1세트당 1개, 실리콘테이프는 1세트당 2개(무광·유광 구분)로 집계합니다.</p>
+          <p class="sr-footnote">복도+러그 = 각 1개 · 매트+컵 = 매트 1개 + 컵 1개 · 실리콘 식기 세트 = 식기매트·컵·보울 각 1개 · 폴딩 1~5단은 각각 매트 1개. 모듈스텝은 모듈로 별도 집계, 서브보울은 보울, 푸딩빈백은 푸딩에 포함합니다. 클리어울타리 10P는 1세트당 1개로 집계합니다.</p>
         </div>`;
     }
 
@@ -3649,8 +3454,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
       {label:'포레스트범퍼',keys:['forestBumper']},{label:'쇼파',keys:['sofa']},{label:'거실매트',keys:['living']},
       {label:'매트커버',keys:['cover']},{label:'벽매트',keys:['wallFence','wallOther'],sub:['울타리','기타']},
       {label:'침대벽매트',keys:['bedWall']},{label:'롤매트',keys:['roll']},{label:'싱글매트',keys:['single']},
-      {label:'트윈매트',keys:['twin']},{label:'더블플립매트',keys:['doubleFlip']},{label:'시공매트',keys:['construction']},
-      {label:'실리콘테이프',keys:['tapeMatte','tapeGlossy'],sub:['무광','유광']}
+      {label:'트윈매트',keys:['twin']},{label:'더블플립매트',keys:['doubleFlip']},{label:'시공매트',keys:['construction']}
     ];
     const ALZIP_OTHER_GROUPS=[
       {label:'눌림방지',keys:['antiDent']},{label:'누보빈백',keys:['nuvoBean']},{label:'매트리스',keys:['mattress']},
@@ -3660,8 +3464,6 @@ button:disabled{opacity:.45;cursor:not-allowed}
       {label:'기타',keys:['other']}
     ];
     function alzipReportCategory(row){
-      const tapeKey=siliconeTapeReportKey(row);
-      if(tapeKey)return tapeKey;
       const n=String(row.productName||row.name||'').normalize('NFKC').toLowerCase().replace(/[\s\u200b-\u200d\ufeff_-]/g,'');
       const has=(...x)=>x.some(t=>n.includes(t));
       // More specific accessories and subtypes must precede the main mat family.
@@ -3709,11 +3511,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
         const qty=Number(row.qty);
         if(!Number.isFinite(qty)||qty<=0||row.cancelled)continue;
         const key=alzipReportCategory(row),name=String(row.productName||row.name||'미확인 상품'),sku=String(row.sku||'');
-        const physicalQty=(key==='tapeMatte'||key==='tapeGlossy')?qty*2:qty;
-        counts[key]+=physicalQty;total+=physicalQty;
+        counts[key]+=qty;total+=qty;
         const id=JSON.stringify([key,sku,name]);
         if(!detail.has(id))detail.set(id,{key,sku,name,qty:0});
-        detail.get(id).qty+=physicalQty;
+        detail.get(id).qty+=qty;
         if(key==='other'){
           if(!unknown.has(id))unknown.set(id,{sku,name,qty:0});
           unknown.get(id).qty+=qty;
@@ -3750,8 +3551,8 @@ button:disabled{opacity:.45;cursor:not-allowed}
       return {dates,chosen,summary:aggregateAlzipQuantity(chosen==='ALL'?rows:byDate.get(chosen)),daily:dates.filter(d=>chosen==='ALL'||d===chosen).map(d=>({date:d,result:aggregateAlzipQuantity(byDate.get(d))}))};
     }
     function renderAlzipQuantityPanel(allPos){
-      const r=buildAlzipQuantityReport(reportScopedRows(allPos),appState.shipReportDate||'ALL');
-      appState.shipReportDate=r.chosen;
+      const r=buildAlzipQuantityReport(allPos,appState.productDateFilter||'ALL');
+      appState.productDateFilter=r.chosen;
       const c=r.summary.counts,line=alzipQuantityText(r.summary),otherTotal=ALZIP_OTHER_GROUPS.flatMap(g=>g.keys).reduce((s,k)=>s+c[k],0);
       const groupTotal=g=>g.keys.reduce((s,k)=>s+c[k],0);
       const metrics=groups=>groups.filter(g=>reportPositiveGroup(g,c)).map(g=>{
@@ -3765,14 +3566,13 @@ button:disabled{opacity:.45;cursor:not-allowed}
       const details=r.summary.detail.slice().sort((a,b)=>order.get(a.key)-order.get(b.key)||b.qty-a.qty||a.name.localeCompare(b.name,'ko'));
       return `
         <div class="ship-report">
-          <div class="sr-header"><div><h1>출고 보고 (알집)</h1><p>입고예정일 · 업체납품가능수량 기준 · 수량 0인 분류 숨김 · 지정 분류별 집계</p></div><button type="button" class="sr-copy sr-secondary" onclick="navigateTo('sales_product')">상품별 실적 보기</button></div>
+          <div class="sr-header"><div><h1>매출 · 매트 수량 (알집)</h1><p>입고예정일 · 업체납품가능수량 기준 · 수량 0인 분류 숨김 · 지정 분류별 집계</p></div>${productQuantityModeButtons()}</div>
           <section class="sr-card sr-filters">
-            ${reportPeriodControls(allPos)}
-            <div class="sr-field"><label for="alzipReportDate">입고예정일</label><select id="alzipReportDate" onchange="appState.shipReportDate=this.value;renderApp()"><option value="ALL" ${r.chosen==='ALL'?'selected':''}>선택 기간 전체 (${r.dates.length}일)</option>${r.dates.map(d=>`<option value="${escapeHtml(d)}" ${r.chosen===d?'selected':''}>${escapeHtml(d)}</option>`).join('')}</select></div>
+            <div class="sr-field"><label for="alzipReportDate">입고예정일</label><select id="alzipReportDate" onchange="appState.productDateFilter=this.value;renderApp()"><option value="ALL" ${r.chosen==='ALL'?'selected':''}>전체 입고예정일 (${r.dates.length}일)</option>${r.dates.map(d=>`<option value="${escapeHtml(d)}" ${r.chosen===d?'selected':''}>${escapeHtml(d)}</option>`).join('')}</select></div>
             <div class="sr-filter-help">발주서의 입고예정일 기준</div>
           </section>
           <section class="sr-card">
-            <div class="sr-section-head"><div><h2>타입별 수량</h2><p>${r.chosen==='ALL'?escapeHtml(reportScopeLabel()):escapeHtml(r.chosen)}</p></div><div class="sr-total"><small>전체 분류 합계</small><strong>${fmtNum(r.summary.total)}<span>개</span></strong></div></div>
+            <div class="sr-section-head"><div><h2>타입별 수량</h2><p>${r.chosen==='ALL'?'전체 입고예정일':escapeHtml(r.chosen)}</p></div><div class="sr-total"><small>전체 분류 합계</small><strong>${fmtNum(r.summary.total)}<span>개</span></strong></div></div>
             <div class="sr-grid">${metrics(ALZIP_MAIN_GROUPS)||'<div class="sr-empty">수량이 있는 분류가 없습니다.</div>'}</div>
           </section>
 ${otherTotal>0?`          <section class="sr-card">
@@ -3786,7 +3586,7 @@ ${otherTotal>0?`          <section class="sr-card">
           </section>
           ${r.summary.unknown.length?`<details class="sr-card sr-exceptions"><summary>기타 분류 확인 · ${fmtNum(c.other)}개 (기타 합계에 포함)</summary><p>현재 지정 분류 외 상품입니다. 분류 변경이 필요한지 확인해 주세요.</p><div class="sr-ex-list">${r.summary.unknown.map(x=>`<div><span>${escapeHtml(x.name)}${x.sku?' · '+escapeHtml(x.sku):''}</span><strong>${fmtNum(x.qty)}개</strong></div>`).join('')}</div></details>`:''}
           <details class="sr-card sr-exceptions"><summary>품목별 집계 상세 (${details.length}개 품목)</summary><div class="sr-ex-list">${details.length?details.map(x=>`<div><span><b>${escapeHtml(leafLabels[x.key])}</b> · ${escapeHtml(x.name)}</span><strong>${fmtNum(x.qty)}개</strong></div>`).join(''):'<div>집계 데이터가 없습니다.</div>'}</div></details>
-          <p class="sr-footnote">분류 수량은 발주서 납품가능수량(판매 단위) 기준입니다. 실리콘테이프만 1세트당 2개(무광·유광 구분)로 환산하며, 다른 품목은 기존 판매 단위를 유지합니다.</p>
+          <p class="sr-footnote">분류 수량은 발주서 납품가능수량(판매 단위)이며 패널·포장 단위의 개수로 임의 환산하지 않습니다.</p>
         </div>`;
     }
 
@@ -3824,12 +3624,27 @@ ${otherTotal>0?`          <section class="sr-card">
 
     function renderSalesProductView() {
       const bData = appState.brands[appState.activeBrand];
-      const allPos = deduplicatePoRecords(bData.poRecords || [],appState.activeBrand);
-      appState.productQuantityMode='all';
-      const periodRows=inboundMonthRows(allPos,appState.productMonth);
-      const inboundDates=[...new Set(periodRows.map(r=>r.expectedDate).filter(Boolean))].sort().reverse();
-      if(appState.productDateFilter!=='ALL'&&!inboundDates.includes(appState.productDateFilter))appState.productDateFilter='ALL';
-      const filteredPos=appState.productDateFilter==='ALL'?periodRows:periodRows.filter(r=>r.expectedDate===appState.productDateFilter);
+      const allPos = deduplicatePoRecords(bData.poRecords || []);
+      if(appState.activeBrand==='알집'&&appState.productQuantityMode==='petmat')return renderAlzipQuantityPanel(allPos);
+      if(appState.productQuantityMode==='shipreport'){
+        if(appState.activeBrand==='퍼핑')return renderShipReportPanel(allPos);
+        appState.productQuantityMode='all';
+      }
+
+
+      const inboundDates = Array.from(
+        new Set(allPos.filter(r => (Number(r.amount) || 0) > 0 && r.expectedDate).map(r => r.expectedDate))
+      ).sort().reverse();
+
+      if (appState.productDateFilter !== 'ALL' && !inboundDates.includes(appState.productDateFilter)) {
+        appState.productDateFilter = 'ALL';
+      }
+
+      const filteredPos = appState.productDateFilter === 'ALL'
+        ? allPos
+        : allPos.filter(r => r.expectedDate === appState.productDateFilter);
+
+      if(appState.productQuantityMode==='petmat')return renderPetMatQuantityPanel(filteredPos,inboundDates);
       const aggMap = new Map();
       for (const r of filteredPos) {
         const name = String(r.productName || '').trim();
@@ -3840,7 +3655,8 @@ ${otherTotal>0?`          <section class="sr-card">
             name:meta?.name||name,
             sku:meta?.sku||r.sku||'',
             qty: 0,
-            sales: 0
+            sales: 0,
+            watch: Object.entries(bData.productSales||{}).some(([n,v])=>v.watch&&sameProduct(appState.activeBrand,r,n))
           });
         }
         const entry = aggMap.get(key);
@@ -3859,45 +3675,41 @@ ${otherTotal>0?`          <section class="sr-card">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 class="text-xl font-extrabold text-slate-900">매출 · 상품별 실적 (${appState.activeBrand})</h1>
-            <p class="text-xs text-slate-500 mt-0.5">입고예정일 · 발주서 납품가능수량(판매 단위) 기준</p>
+            <p class="text-xs text-slate-500 mt-0.5">업로드된 발주서 기준 품목별 납품수량 · 누적 입고 확정금액 · 비중 (★ 클릭 시 관심품목 등록)</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" class="ux-secondary" onclick="navigateTo('ship_report')">출고 보고 보기</button>
-            <select aria-label="조회 월" class="ux-control" onchange="appState.productMonth=this.value;appState.productDateFilter='ALL';renderApp()">${inboundMonthOptions(allPos,appState.productMonth)}</select>
+            ${productQuantityModeButtons()}
             <select onchange="appState.productDateFilter=this.value; renderApp();"
               class="px-3 py-1.5 rounded-xl bg-white border border-indigo-200 text-xs font-extrabold text-indigo-800 shadow-sm">
-              <option value="ALL" ${appState.productDateFilter === 'ALL' ? 'selected' : ''}>선택 기간 전체 (${inboundDates.length}일)</option>
+              <option value="ALL" ${appState.productDateFilter === 'ALL' ? 'selected' : ''}>전체 입고일 (${inboundDates.length}일)</option>
               ${inboundDates.map(dt => `<option value="${dt}" ${appState.productDateFilter === dt ? 'selected' : ''}>${dt}</option>`).join('')}
             </select>
-            <input id="productSearch" type="text" value="${escapeHtml(appState.productSearchQuery)}" placeholder="상품명 · SKU 검색"
-              oninput="updateDashboardSearch(this,'productSearchQuery',event)" oncompositionend="updateDashboardSearch(this,'productSearchQuery',event)"
+            <input type="text" value="${escapeHtml(appState.productSearchQuery)}" placeholder="상품명 검색..."
+              oninput="appState.productSearchQuery=this.value; renderApp();"
               class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs" />
             <select onchange="appState.productSortBy=this.value; renderApp();" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold">
-              <option value="sales" ${appState.productSortBy === 'sales' ? 'selected' : ''}>입고금액순</option>
-              <option value="qty" ${appState.productSortBy === 'qty' ? 'selected' : ''}>납품수량순</option>
+              <option value="sales" ${appState.productSortBy === 'sales' ? 'selected' : ''}>매출액순</option>
+              <option value="qty" ${appState.productSortBy === 'qty' ? 'selected' : ''}>판매수량순</option>
             </select>
-            ${q?`<button type="button" class="ux-secondary" onclick="appState.productSearchQuery='';renderApp()">검색 초기화</button>`:''}
           </div>
         </div>
-        <div class="ux-summary-label">조회 결과 · ${escapeHtml(appState.productDateFilter==='ALL'?(appState.productMonth==='ALL'?'전체 기간':appState.productMonth):appState.productDateFilter)} · ${fmtNum(items.length)}개 품목</div>
-        <div class="ux-kpis">
-          <div><small>조회 품목</small><strong>${fmtNum(items.length)}개</strong></div>
-          <div><small>납품가능수량 (판매 단위)</small><strong>${fmtNum(totalQty)}개</strong></div>
-          <div><small>입고 확정금액</small><strong>${fmtWon(totalSales)}</strong></div>
-        </div>
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm ux-table">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
-            <thead class="ux-sticky"><tr class="bg-slate-50 border-b border-slate-200 font-extrabold text-slate-600">
-              <th class="py-3 px-4">상품명</th>
-              <th class="py-3 px-4 text-right">납품가능수량</th><th class="py-3 px-4 text-right">입고 확정금액</th><th class="py-3 px-4 text-right">조회금액 비중</th>
+            <thead><tr class="bg-slate-50 border-b border-slate-200 font-extrabold text-slate-600">
+              <th class="py-3 px-4 w-12 text-center">관심</th><th class="py-3 px-4">상품명</th>
+              <th class="py-3 px-4 text-right">판매수량</th><th class="py-3 px-4 text-right">누적 납품금액</th><th class="py-3 px-4 text-right">매출 비중</th>
             </tr></thead>
             <tbody class="divide-y divide-slate-100">
               ${items.length === 0
-                ? `<tr><td colspan="4" class="py-10 text-center text-slate-400">선택한 기간 또는 검색 조건에 해당하는 상품이 없습니다.</td></tr>`
+                ? `<tr><td colspan="5" class="py-10 text-center text-slate-400">집계된 발주서 상품 데이터가 없습니다. 발주서를 업로드해 주세요.</td></tr>`
                 : items.map(it => {
                     const share = totalSales > 0 ? ((it.sales / totalSales) * 100).toFixed(1) : '0.0';
                     const encName = encodeURIComponent(it.name).replace(/'/g,'%27');
                     return `<tr class="hover:bg-slate-50">
+                      <td class="py-2.5 px-4 text-center">
+                        <button type="button" onclick="toggleWatchProductByEnc('${encName}')"
+                          class="text-base ${it.watch ? 'text-amber-400' : 'text-slate-300 hover:text-amber-400'}">★</button>
+                      </td>
                       <td class="py-2.5 px-4 font-bold text-slate-900">${escapeHtml(it.name)}</td>
                       <td class="py-2.5 px-4 text-right font-semibold">${fmtNum(it.qty)}개</td>
                       <td class="py-2.5 px-4 text-right font-extrabold text-slate-900">${fmtWon(it.sales)}</td>
@@ -3907,10 +3719,11 @@ ${otherTotal>0?`          <section class="sr-card">
             </tbody>
             ${items.length > 0 ? `
               <tfoot><tr class="bg-slate-50 border-t-2 border-slate-200 font-extrabold text-slate-900">
+                <td class="py-3 px-4 text-center">-</td>
                 <td class="py-3 px-4">합계 (${items.length}개 품목)</td>
                 <td class="py-3 px-4 text-right">${fmtNum(totalQty)}개</td>
                 <td class="py-3 px-4 text-right text-indigo-700">${fmtWon(totalSales)}</td>
-                <td class="py-3 px-4 text-right">${totalSales>0?'100.0%':'0.0%'}</td>
+                <td class="py-3 px-4 text-right">100.0%</td>
               </tr></tfoot>
             ` : ''}
           </table>
@@ -4096,16 +3909,12 @@ ${otherTotal>0?`          <section class="sr-card">
     // --- 매출 > 발주 ---
     function renderSalesPoView() {
       const bData = appState.brands[appState.activeBrand];
-      const allPos = deduplicatePoRecords(bData.poRecords || [],appState.activeBrand);
-      const monthRows=inboundMonthRows(allPos,appState.poFilterMonth);
-      const dates=[...new Set(monthRows.map(r=>r.expectedDate).filter(Boolean))].sort().reverse();
-      const centers=[...new Set(monthRows.map(r=>r.center||'미지정'))].sort();
-      if(appState.poDateFilter!=='ALL'&&!dates.includes(appState.poDateFilter))appState.poDateFilter='ALL';
-      if(appState.poCenterFilter!=='ALL'&&!centers.includes(appState.poCenterFilter))appState.poCenterFilter='ALL';
+      const allPos = deduplicatePoRecords(bData.poRecords || []);
+      const poMonths = Array.from(new Set(allPos.map(r => (r.expectedDate || '').slice(0, 7)).filter(Boolean))).sort().reverse();
+
       const q = normText(appState.poSearchQuery);
-      const filtered = monthRows.filter(r => {
-        if(appState.poDateFilter!=='ALL'&&r.expectedDate!==appState.poDateFilter)return false;
-        if(appState.poCenterFilter!=='ALL'&&(r.center||'미지정')!==appState.poCenterFilter)return false;
+      const filtered = allPos.filter(r => {
+        if (appState.poFilterMonth !== 'ALL' && !(r.expectedDate || '').startsWith(appState.poFilterMonth)) return false;
         if (q && !normText(`${r.poNo} ${r.center} ${r.productName}`).includes(q)) return false;
         return true;
       }).sort((a, b) => (b.expectedDate || '').localeCompare(a.expectedDate || '') || (b.poNo || '').localeCompare(a.poNo || ''));
@@ -4127,18 +3936,16 @@ ${otherTotal>0?`          <section class="sr-card">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 class="text-xl font-extrabold text-slate-900">매출 · 쿠팡 발주 확정 내역 (${appState.activeBrand})</h1>
-            <p class="text-xs text-slate-500 mt-0.5">입고예정일 · 업체납품가능수량 0 초과 · 중복 발주 자동 제외 (발주번호 없는 동일 내역은 1회 집계)</p>
+            <p class="text-xs text-slate-500 mt-0.5">업체납품가능수량 &gt; 0 기준 · 발주금액 &gt; 매입가 일관 합산 내역</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <select onchange="appState.poFilterMonth=this.value;appState.poDateFilter='ALL';appState.poCenterFilter='ALL';renderApp();" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold">
-              ${inboundMonthOptions(allPos,appState.poFilterMonth)}
+            <select onchange="appState.poFilterMonth=this.value; renderApp();" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold">
+              <option value="ALL" ${appState.poFilterMonth === 'ALL' ? 'selected' : ''}>전체 기간 (${allPos.length}행)</option>
+              ${poMonths.map(m => `<option value="${m}" ${appState.poFilterMonth === m ? 'selected' : ''}>${m}</option>`).join('')}
             </select>
-            <select aria-label="입고예정일" class="ux-control" onchange="appState.poDateFilter=this.value;renderApp()"><option value="ALL">전체 입고예정일</option>${dates.map(d=>`<option value="${escapeHtml(d)}" ${appState.poDateFilter===d?'selected':''}>${escapeHtml(d)}</option>`).join('')}</select>
-            <select aria-label="물류센터" class="ux-control" onchange="appState.poCenterFilter=this.value;renderApp()"><option value="ALL">전체 물류센터</option>${centers.map(c=>`<option value="${escapeHtml(c)}" ${appState.poCenterFilter===c?'selected':''}>${escapeHtml(c)}</option>`).join('')}</select>
-            <input id="poSearch" type="text" value="${escapeHtml(appState.poSearchQuery)}" placeholder="발주번호·물류센터·상품명..."
-              oninput="updateDashboardSearch(this,'poSearchQuery',event)" oncompositionend="updateDashboardSearch(this,'poSearchQuery',event)"
+            <input type="text" value="${escapeHtml(appState.poSearchQuery)}" placeholder="발주번호·물류센터·상품명..."
+              oninput="appState.poSearchQuery=this.value; renderApp();"
               class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs" />
-            ${q?`<button type="button" class="ux-secondary" onclick="appState.poSearchQuery='';renderApp()">검색 초기화</button>`:''}
             ${appState.isAdmin ? `<button type="button" onclick="openModal('resetPoModal')" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100">발주 내역 초기화</button>` : ''}
           </div>
         </div>
@@ -4153,7 +3960,7 @@ ${otherTotal>0?`          <section class="sr-card">
             <div class="text-xl font-extrabold text-blue-950 mt-1">${fmtNum(totalQty)}개</div>
           </div>
           <div class="p-4 rounded-2xl bg-white border border-indigo-200 shadow-sm bg-indigo-50/30">
-            <div class="text-xs font-bold text-indigo-600">조회 입고 확정금액</div>
+            <div class="text-xs font-bold text-indigo-600">누적 입고 확정금액 (발주금액&gt;매입가)</div>
             <div class="text-xl font-extrabold text-indigo-950 mt-1">${fmtWon(totalAmount)}</div>
           </div>
         </div>
@@ -4170,17 +3977,16 @@ ${otherTotal>0?`          <section class="sr-card">
           </div>
         ` : ''}
 
-        <div class="ux-summary-label">조회 결과 · ${fmtNum(filtered.length)}개 품목 행</div>
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm ux-table">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
-            <thead class="ux-sticky"><tr class="bg-slate-50 border-b border-slate-200 font-extrabold text-slate-600">
+            <thead><tr class="bg-slate-50 border-b border-slate-200 font-extrabold text-slate-600">
               <th class="py-3 px-4">발주번호</th><th class="py-3 px-4">물류센터</th><th class="py-3 px-4">입고예정일</th>
               <th class="py-3 px-4">상품명</th><th class="py-3 px-4 text-right">납품가능수량</th><th class="py-3 px-4 text-right">입고확정금액</th>
               ${appState.isAdmin ? '<th class="py-3 px-4 text-center w-14">삭제</th>' : ''}
             </tr></thead>
             <tbody class="divide-y divide-slate-100">
               ${filtered.length === 0
-                ? `<tr><td colspan="${appState.isAdmin?7:6}" class="py-10 text-center text-slate-400">선택한 기간과 조회 조건에 해당하는 발주 내역이 없습니다.</td></tr>`
+                ? `<tr><td colspan="7" class="py-10 text-center text-slate-400">표시할 발주 내역이 없습니다. 상단 [데이터 업로드]에서 쿠팡 발주서 파일을 업로드해 주세요.</td></tr>`
                 : filtered.map(r => {
                     const encUid = encodeURIComponent(r.uid);
                     return `<tr class="hover:bg-slate-50">
@@ -4552,16 +4358,13 @@ ${otherTotal>0?`          <section class="sr-card">
     function renderShipmentView() {
       consolidateShipmentRows(appState.activeBrand);
       const bData = appState.brands[appState.activeBrand];
-      const allRows=bData.shipmentRows||[];
-      const shipInboundDates=[...new Set(allRows.map(r=>r.expectedDate).filter(Boolean))].sort();
+      const rows = bData.shipmentRows || [];
+      const totalQty = rows.reduce((a, r) => a + (Number(r.qty) || 0), 0);
+      const shipDates = Array.from(new Set(rows.map(r => r.shipReqDate).filter(Boolean))).sort();
+      const shipInboundDates=[...new Set(rows.map(r=>r.expectedDate).filter(Boolean))].sort();
       if(!shipInboundDates.includes(appState.shipDateFilter))appState.shipDateFilter=shipInboundDates.length===1?shipInboundDates[0]:'';
-      const rows=selectedShipmentRows();
-      const selectedEntries=rows.map(r=>({r,idx:allRows.indexOf(r)}));
-      const totalQty=rows.reduce((a,r)=>a+(Number(r.qty)||0),0);
-      const shipDates=[...new Set(rows.map(r=>computeShipRequestDate(r.expectedDate)).filter(Boolean))].sort();
-      const shipDateUnavailable=rows.some(r=>!computeShipRequestDate(r.expectedDate));
-      const repDateCompact=appState.shipDateFilter.replace(/-/g,'');
-      const previewExcelName=repDateCompact?`발주양식_${repDateCompact} 입고.xlsx`:'입고예정일 선택 필요';
+      const repDateCompact = (appState.shipDateFilter || rows[0]?.expectedDate || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
+      const previewExcelName = `발주양식_${repDateCompact} 입고.xlsx`;
 
       return `
         <div class="flex flex-wrap items-center justify-between gap-3">
@@ -4572,10 +4375,10 @@ ${otherTotal>0?`          <section class="sr-card">
                 ? `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✓ 발주 양식 영구 저장됨: ${escapeHtml(appState.addressSheetNameLoaded)} (${appState.centerAddressTable.length}개 센터)</span>`
                 : `<span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600">기본 센터 주소록 (${appState.centerAddressTable.length}개)</span>`}
             </div>
-            <p class="text-xs text-slate-500 mt-0.5">발주서 [물류센터] 추출 → [주소] 시트 A열 대조 → 동일 센터·품목·입고일 기준 병합 및 수량 합산 · 주말·공휴일·대체공휴일 보정 출고요청일 산출</p>
+            <p class="text-xs text-slate-500 mt-0.5">발주서 [물류센터] 추출 → [주소] 시트 A열 대조 → 동일 센터·품목·입고일 기준 병합 및 수량 합산 · 주말 보정 출고요청일 산출</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <select class="px-2 py-2 rounded-lg border text-xs" onchange="appState.shipDateFilter=this.value;renderApp()"><option value="">입고예정일 선택</option>${shipInboundDates.map(d=>`<option value="${d}" ${d===appState.shipDateFilter?'selected':''}>${d}</option>`).join('')}</select>
+            <select class="px-2 py-2 rounded-lg border text-xs" onchange="appState.shipDateFilter=this.value;renderApp()"><option value="">입고일 선택</option>${shipInboundDates.map(d=>`<option value="${d}" ${d===appState.shipDateFilter?'selected':''}>${d}</option>`).join('')}</select>
             ${appState.isAdmin ? `
               <button type="button" onclick="triggerShipmentUpload()"
                 class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-blue-600 hover:bg-blue-700 text-white shadow-sm">
@@ -4585,50 +4388,49 @@ ${otherTotal>0?`          <section class="sr-card">
                 class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">
                 발주 양식 업로드
               </button>
-              <button type="button" onclick="sendShipmentAutoEmail()" ${rows.length&&!shipDateUnavailable?'':'disabled'}
+              <button type="button" onclick="sendShipmentAutoEmail()"
                 class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">
                 자동 메일 발송
               </button>
-              <button type="button" onclick="downloadSelectedShipment()" ${rows.length?'':'disabled'} class="px-3.5 py-2 rounded-xl text-xs font-bold border bg-white">입고일별 양식 다운로드</button>
+              <button type="button" onclick="downloadSelectedShipment()" class="px-3.5 py-2 rounded-xl text-xs font-bold border bg-white">입고일별 양식 다운로드</button>
             ` : ''}
           </div>
         </div>
 
         <!-- Upload Route Separation Notice -->
-        <details class="px-4 py-2.5 rounded-xl bg-blue-50/70 border border-blue-200/80 text-xs text-blue-900"><summary class="cursor-pointer font-semibold">발주서 업로드 및 양식 보존 안내</summary><div class="mt-2">
+        <div class="px-4 py-2.5 rounded-xl bg-blue-50/70 border border-blue-200/80 text-xs text-blue-900">
           ℹ️ <strong>영구 보존 및 경로 분리 안내:</strong> <strong>[발주 양식 업로드]</strong>로 한 번 올린 발주 양식([주소] 시트)은 재배포 후에도 지워지지 않고 영구 유지됩니다. 또한 위 <strong>[발주서 업로드]</strong>로 올린 발주서만 쉽먼트·약칭 관리에 반영되고 <strong>성명(물류센터)과 품목명이 같으면 자동 1행 병합·수량 합산</strong>되어 <strong>매출·입고 데이터에도 합산</strong>됩니다.
-        </div></details>
+        </div>
 
         <!-- Summary Bar -->
         <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-4">
           <div class="flex flex-wrap items-center gap-6 text-xs">
-            <div><span class="text-slate-400 block">선택 입고예정일 · 변환 품목 행</span><span class="text-base font-extrabold text-slate-900">${fmtNum(rows.length)}건</span></div>
-            <div><span class="text-slate-400 block">선택 일자 총 제품 수량</span><span class="text-base font-extrabold text-blue-700">${fmtNum(totalQty)}개</span></div>
-            <div><span class="text-slate-400 block">출고요청일 (주말·공휴일 보정)</span><span class="text-base font-extrabold text-indigo-700">${escapeHtml(shipDateUnavailable?'달력 확인 필요':shipDates.join(', ')||'-')}</span></div>
-            ${shipDateUnavailable?'<span class="text-xs text-amber-700 font-semibold">공휴일 달력 지원 기간(2025~2027)을 확인해 주세요. 확인 전 메일 발송이 제한됩니다.</span>':''}
+            <div><span class="text-slate-400 block">변환 품목 행 (센터·품목·입고일 병합)</span><span class="text-base font-extrabold text-slate-900">${fmtNum(rows.length)}건</span></div>
+            <div><span class="text-slate-400 block">총 제품 수량</span><span class="text-base font-extrabold text-blue-700">${fmtNum(totalQty)}개</span></div>
+            <div><span class="text-slate-400 block">출고요청일 (주말보정)</span><span class="text-base font-extrabold text-indigo-700">${shipDates[0] || '-'}</span></div>
           </div>
         </div>
 
         <!-- Converted Shipment Rows Table -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm ux-table">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
           <div class="px-4 py-3 bg-[#ccffff]/60 border-b border-slate-200 flex items-center justify-between">
-            <span class="text-xs font-extrabold text-slate-900">쉽먼트 택배 발주 내역 · ${escapeHtml(appState.shipDateFilter||'입고예정일 선택')} · ${rows.length}건 (전체 ${allRows.length}건)</span>
-            ${appState.isAdmin && allRows.length > 0 ? `<button type="button" onclick="clearShipmentRowsOnly()" class="text-[11px] font-bold text-rose-600 hover:underline">전체 목록 비우기</button>` : ''}
+            <span class="text-xs font-extrabold text-slate-900">변환된 쉽먼트 택배 발주 내역 (${rows.length}건)</span>
+            ${appState.isAdmin && rows.length > 0 ? `<button type="button" onclick="clearShipmentRowsOnly()" class="text-[11px] font-bold text-rose-600 hover:underline">목록 비우기</button>` : ''}
           </div>
           <table class="w-full text-left border-collapse text-xs">
-            <thead class="ux-sticky"><tr class="bg-[#ccffff] border-b border-slate-300 font-extrabold text-[11px]">
+            <thead><tr class="bg-[#ccffff] border-b border-slate-300 font-extrabold text-[11px]">
               <th class="py-2.5 px-3 text-red-600">거래처</th>
               <th class="py-2.5 px-3 text-red-600">성명(물류센터)</th>
               <th class="py-2.5 px-3 text-red-600">전화번호</th>
               <th class="py-2.5 px-3 text-red-600">주소</th>
-              <th class="py-2.5 px-3 text-red-600">품목명</th>
+              <th class="py-2.5 px-3 text-red-600">품목명</th><th class="py-2.5 px-3">입고일</th>
               ${appState.isAdmin ? '<th class="py-2.5 px-3 text-center w-12">삭제</th>' : ''}
             </tr></thead>
             <tbody class="divide-y divide-slate-100">
               ${rows.length === 0
-                ? `<tr><td colspan="${appState.isAdmin ? 6 : 5}" class="py-10 text-center text-slate-400">${allRows.length?'입고예정일을 선택하면 해당 일자의 발주 목록과 수량을 확인할 수 있습니다.':'우측 상단 [발주서 업로드]로 파일을 업로드해 주세요.'}</td></tr>`
-                : selectedEntries.map(({r,idx}) => {
-                    const missingInfo = !r.phone || !r.addr;
+                ? `<tr><td colspan="${appState.isAdmin ? 6 : 5}" class="py-10 text-center text-slate-400">우측 상단 <strong>[발주서 업로드]</strong>로 쿠팡 발주서(엑셀 또는 ZIP)를 업로드하면 물류센터 전화번호·주소·약칭이 자동 변환됩니다.</td></tr>`
+                : rows.map((r, idx) => {
+                    const missingInfo = !r.phone && !r.addr;
                     return `<tr class="hover:bg-slate-50 ${missingInfo ? 'bg-amber-50/40' : ''}">
                       <td class="py-2 px-3 font-semibold text-slate-600">쿠팡</td>
                       <td class="py-2 px-3">
@@ -4650,7 +4452,7 @@ ${otherTotal>0?`          <section class="sr-card">
                         <input type="text" value="${escapeHtml(r.itemName)}" ${appState.isAdmin ? '' : 'readonly'}
                           onchange="updateShipmentRowField(${idx}, 'itemName', this.value)"
                           class="w-60 px-2 py-1 rounded-lg border border-slate-200 font-bold text-slate-900 bg-white" />
-                      </td>
+                      </td><td class="py-2 px-3 whitespace-nowrap text-xs">${escapeHtml(r.expectedDate || "-")}</td>
                       ${appState.isAdmin ? `<td class="py-2 px-3 text-center"><button type="button" onclick="deleteShipmentRow(${idx})" class="text-slate-400 hover:text-rose-600 font-bold">✕</button></td>` : ''}
                     </tr>`;
                   }).join('')}
@@ -4679,14 +4481,9 @@ ${otherTotal>0?`          <section class="sr-card">
                   class="w-full px-3 py-1.5 rounded-xl border border-slate-300" />
               </div>
               <div class="md:col-span-2">
-                <div class="flex items-center justify-between gap-2 mb-1">
-                  <label for="shipmentMailBodyTemplate" class="font-bold text-slate-700">메일 본문 템플릿</label>
-                  <button type="button" onclick="restoreShipmentMailBodyTemplate()" class="px-2.5 py-1 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold text-[11px] hover:bg-slate-50">원문 복원</button>
-                </div>
-                <textarea id="shipmentMailBodyTemplate" rows="1" oninput="updateShipmentMailBodyTemplate(this)"
-                  style="box-sizing:border-box;overflow:hidden;resize:none;min-height:3rem;max-height:none;field-sizing:content;"
+                <label class="block font-bold text-slate-700 mb-1">메일 본문 템플릿</label>
+                <textarea rows="3" oninput="appState.mailSettings.bodyTemplate=this.value; scheduleSaveState();"
                   class="w-full px-3 py-2 rounded-xl border border-slate-300 leading-relaxed">${escapeHtml(appState.mailSettings.bodyTemplate)}</textarea>
-                <p id="shipmentMailBodyWarning" ${String(appState.mailSettings.bodyTemplate??'').includes('{출고요청일}')?'hidden':''} class="mt-1 text-[11px] text-amber-700">출고요청일 자동 치환 변수가 없습니다. 자동 계산을 사용하려면 원문 복원을 눌러 주세요.</p>
               </div>
             </div>
             ${(appState.mailSettings.sentLogs || []).length > 0 ? `
@@ -4844,10 +4641,9 @@ ${otherTotal>0?`          <section class="sr-card">
                 전체 저장 및 쉽먼트 반영
               </button>
             ` : ''}
-            <input id="aliasSearch" type="text" value="${escapeHtml(appState.aliasSearchQuery)}" placeholder="상품명 또는 약칭 검색..."
-              oninput="updateDashboardSearch(this,'aliasSearchQuery',event)" oncompositionend="updateDashboardSearch(this,'aliasSearchQuery',event)"
+            <input type="text" value="${escapeHtml(appState.aliasSearchQuery)}" placeholder="상품명 또는 약칭 검색..."
+              oninput="appState.aliasSearchQuery=this.value; renderApp();"
               class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs" />
-            ${appState.aliasSearchQuery?`<button type="button" class="ux-secondary" onclick="appState.aliasSearchQuery='';renderApp()">검색 초기화</button>`:''}
           </div>
         </div>
 
@@ -5175,11 +4971,11 @@ ${otherTotal>0?`          <section class="sr-card">
       const labels=block.items.map(it=>{
         const short=petMatCostDisplayName(it),pair=confirmedSingleSkuPair(it);
         const label=short?.color||(equalCostPair(pair)&&it.id===pair.sku.id?pair.legacy.name:it.name);
-        return sec.pet&&short?`<span class="inline-block text-black text-xs font-medium whitespace-nowrap" title="${escapeHtml(it.name)}">${escapeHtml(label)}</span>`:`<span class="font-semibold" title="${escapeHtml(it.name)}">${escapeHtml(label)}</span>`;
+        return sec.pet&&short?`<span class="inline-flex items-center px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-xs border border-slate-200" title="${escapeHtml(it.name)}">${escapeHtml(label)}</span>`:`<span class="font-semibold" title="${escapeHtml(it.name)}">${escapeHtml(label)}</span>`;
       }).join('');
       const conflicting=block.items.some(it=>{const pair=confirmedSingleSkuPair(it);return pair&&!equalCostPair(pair);});
       return `<tr data-cost-summary="${key}" class="hover:bg-slate-50 border-b border-slate-100 ${!hasPrice?'bg-amber-50/30':''}">
-        <td class="py-2.5 px-3"><div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">${labels}</div>${conflicting?'<div class="text-[10px] text-amber-700">동일 품목 금액 상이 · 확인 필요</div>':''}</td>
+        <td class="py-2.5 px-3"><div class="flex flex-wrap items-center gap-1.5">${labels}</div>${conflicting?'<div class="text-[10px] text-amber-700">동일 품목 금액 상이 · 확인 필요</div>':''}</td>
         <td class="py-2.5 px-3 text-right font-extrabold text-indigo-900 whitespace-nowrap">${hasPrice?fmtWon(block.price):'-'}</td>
         <td class="py-2.5 px-3 text-right font-extrabold text-blue-800 whitespace-nowrap">${hasCost?fmtWon(block.cost):'-'}</td>
         <td class="py-2.5 px-3 text-right font-extrabold ${calc.unitProfitVatInc>=0?'text-slate-900':'text-rose-600'} whitespace-nowrap">${hasPrice&&hasCost?fmtWon(calc.unitProfitVatInc):'-'}</td>
@@ -5211,10 +5007,9 @@ ${otherTotal>0?`          <section class="sr-card">
 
       const allCosts = Array.isArray(appState.itemCosts) ? appState.itemCosts.filter(it => !hideRedundantCostRow(it)) : [];
       const brandAllCosts = allCosts.filter(it => (it.brand || '퍼핑') === bName);
-      const scopeCosts=filterBrand==='ALL'?allCosts:brandAllCosts;
-      const pricedItems = scopeCosts.filter(it => (Number(it.unitPriceVatInc) || 0) > 0);
+      const pricedItems = brandAllCosts.filter(it => (Number(it.unitPriceVatInc) || 0) > 0);
       const completeItems = pricedItems.filter(it => Number(it.costVatInc) > 0);
-      const unpricedCount = scopeCosts.length - pricedItems.length;
+      const unpricedCount = brandAllCosts.length - pricedItems.length;
       const avgFeeRate = completeItems.length > 0
         ? (completeItems.reduce((acc, it) => acc + calcUnitFeeRateMetrics(it.unitPriceVatInc, it.costVatInc).feeRatePct, 0) / completeItems.length)
         : 0;
@@ -5224,9 +5019,6 @@ ${otherTotal>0?`          <section class="sr-card">
         const hasPrice = (Number(it.unitPriceVatInc) || 0) > 0;
         if (priceFilter === 'PRICED' && !hasPrice) return false;
         if (priceFilter === 'UNPRICED' && hasPrice) return false;
-        const hasCost=Number(it.costVatInc)>0;
-        if(priceFilter==='NO_COST'&&hasCost)return false;
-        if(priceFilter==='LOW_MARGIN'&&(!hasPrice||!hasCost||calcUnitFeeRateMetrics(it.unitPriceVatInc,it.costVatInc).feeRatePct>=20))return false;
         if (q && !normText(`${it.name} ${it.brand} ${SKU_COST_META.find(v => v.id === it.id)?.sku || ''} ${SKU_COST_META.find(v => v.id === it.id)?.family || ''} ${petMatCostDisplayName(it)?.text || ''}`).includes(q)) return false;
         return true;
       }).sort(compareCostDisplayRows);
@@ -5235,7 +5027,7 @@ ${otherTotal>0?`          <section class="sr-card">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <div class="flex flex-wrap items-center gap-3">
-              <h1 class="text-xl font-extrabold text-slate-900">품목별 원가 (${filterBrand==='ALL'?'전체 브랜드':bName})</h1>
+              <h1 class="text-xl font-extrabold text-slate-900">품목별 원가 (${bName})</h1>
               <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800"><span class="text-xs font-semibold">품목 평균 수수료율</span><strong class="text-base font-extrabold">${completeItems.length ? avgFeeRate.toFixed(1)+'%' : '-'}</strong></div>
             </div>
           </div>
@@ -5257,8 +5049,8 @@ ${otherTotal>0?`          <section class="sr-card">
               <option value="알집" ${bName === '알집' ? 'selected' : ''}>알집</option>
             </select>
             <input id="newCostNameInput" type="text" placeholder="품목명 + 컬러/옵션 (예: 펫매트 복도 린넨베이지)" class="md:col-span-2 px-3 py-2 rounded-xl border border-slate-300" />
-            <input id="newUnitPriceInput" type="number" step="any" placeholder="품목당 단가" oninput="previewNewCostRowRate()" class="px-3 py-2 rounded-xl border border-indigo-300 bg-indigo-50/20 font-bold" />
-            <input id="newCostPriceInput" type="number" step="any" placeholder="개당 원가" oninput="previewNewCostRowRate()" class="px-3 py-2 rounded-xl border border-blue-300 bg-blue-50/20 font-bold" />
+            <input id="newUnitPriceInput" type="number" step="any" placeholder="품목당 단가 (VAT 포함)" oninput="previewNewCostRowRate()" class="px-3 py-2 rounded-xl border border-indigo-300 bg-indigo-50/20 font-bold" />
+            <input id="newCostPriceInput" type="number" step="any" placeholder="개당 원가 (VAT 포함)" oninput="previewNewCostRowRate()" class="px-3 py-2 rounded-xl border border-blue-300 bg-blue-50/20 font-bold" />
             <div id="newCostPreviewRate" class="px-3 py-2 rounded-xl bg-slate-100 text-center font-extrabold text-slate-700">수수료율: -</div>
             <button type="button" onclick="addOrUpdateSingleCostItem()" class="px-4 py-2 rounded-xl font-extrabold bg-blue-600 hover:bg-blue-700 text-white">+ 저장 및 반영</button>
           </div>
@@ -5267,23 +5059,20 @@ ${otherTotal>0?`          <section class="sr-card">
         <!-- Cost & Unit Price Table -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-            <span class="text-xs font-extrabold text-slate-900">품목별 단가 · 원가 (VAT 포함) · ${filteredCosts.length}개 옵션</span>
+            <span class="text-xs font-extrabold text-slate-900">품목별 단가 · 원가 (${filteredCosts.length}개 옵션)</span>
             <div class="flex flex-wrap items-center gap-2">
               <select onchange="appState.costPriceFilter=this.value; renderApp();" class="px-2.5 py-1.5 rounded-xl bg-white border border-indigo-200 text-xs font-bold text-indigo-800">
-                <option value="ALL" ${priceFilter === 'ALL' ? 'selected' : ''}>전체 품목 (${scopeCosts.length}개)</option>
+                <option value="ALL" ${priceFilter === 'ALL' ? 'selected' : ''}>전체 품목 (${brandAllCosts.length}개)</option>
                 <option value="PRICED" ${priceFilter === 'PRICED' ? 'selected' : ''}>단가 입력 완료 (${pricedItems.length}개)</option>
                 <option value="UNPRICED" ${priceFilter === 'UNPRICED' ? 'selected' : ''}>단가 미입력(0원) (${unpricedCount}개)</option>
-                <option value="NO_COST" ${priceFilter==='NO_COST'?'selected':''}>원가 미등록</option>
-                <option value="LOW_MARGIN" ${priceFilter==='LOW_MARGIN'?'selected':''}>수수료율 20% 미만</option>
               </select>
               <select onchange="appState.costBrandFilter=this.value; renderApp();" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold">
                 <option value="ACTIVE" ${appState.costBrandFilter === 'ACTIVE' ? 'selected' : ''}>현재 브랜드 (${bName})</option>
                 <option value="ALL" ${appState.costBrandFilter === 'ALL' ? 'selected' : ''}>전체 브랜드 (${allCosts.length}개)</option>
               </select>
-              <input id="costSearch" type="text" value="${escapeHtml(appState.costSearchQuery)}" placeholder="품목명 · 컬러 · 코드 검색"
-                oninput="updateDashboardSearch(this,'costSearchQuery',event)" oncompositionend="updateDashboardSearch(this,'costSearchQuery',event)"
+              <input type="text" value="${escapeHtml(appState.costSearchQuery)}" placeholder="품목명 · 컬러 · 코드 검색"
+                oninput="appState.costSearchQuery=this.value; renderApp();"
                 class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs" />
-              ${q?`<button type="button" class="ux-secondary" onclick="appState.costSearchQuery='';renderApp()">검색 초기화</button>`:''}
             </div>
           </div>
 
@@ -5292,10 +5081,10 @@ ${otherTotal>0?`          <section class="sr-card">
               <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 font-extrabold text-slate-600 z-10">
                 <tr>
                   <th class="py-2.5 px-3">품목명 · 컬러/옵션</th>
-                  <th class="py-2.5 px-3 w-36 text-right whitespace-nowrap">품목당 단가</th>
-                  <th class="py-2.5 px-3 w-36 text-right whitespace-nowrap">개당 원가</th>
-                  <th class="py-2.5 px-3 w-36 text-right whitespace-nowrap">개당 이익금</th>
-                  <th class="py-2.5 px-3 w-32 text-right whitespace-nowrap">수수료율 (%)</th>
+                  <th class="py-2.5 px-3 w-36 text-right">품목당 단가 (VAT 포함)</th>
+                  <th class="py-2.5 px-3 w-36 text-right">개당 원가 (VAT 포함)</th>
+                  <th class="py-2.5 px-3 w-36 text-right">개당 이익금 (VAT포함)</th>
+                  <th class="py-2.5 px-3 w-32 text-right">수수료율 (%)</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
@@ -5591,7 +5380,6 @@ ${otherTotal>0?`          <section class="sr-card">
         annual_ad: renderAnnualAdView,
         sales_daily: renderSalesDailyView,
         sales_product: renderSalesProductView,
-        ship_report: renderUnifiedShipReport,
         sales_watch: renderSalesWatchView,
         sales_top10: renderSalesTop10View,
         sales_compare: renderSalesCompareView,
@@ -5611,31 +5399,15 @@ ${otherTotal>0?`          <section class="sr-card">
 
       const renderFn = viewMap[appState.activeView] || renderCalendarView;
       ws.innerHTML = renderFn();
-      resizeShipmentMailBody();
       updateCloudStatus(cloudStatus);
     }
 
     // 업무 개선: 최신 원가 기준, 원본 보고서 이력, 검증 및 비공개 백업
-    function normalizedPoNo(r){return String(r.poNo??'').normalize('NFKC').trim().replace(/\.0+$/,'');}
-    function normalizedPoSku(r){return String(r.sku??'').normalize('NFKC').trim().replace(/\.0+$/,'').toUpperCase();}
     function poIdentity(r) {
-      const b=r.brand||'', center=normalizeCenterKey(r.center), product=normalizedPoSku(r)||optionNameKey(r.productName||r.rawProductName);
-      const no=normalizedPoNo(r);
-      // Without an order number only identical date/product/quantity/amount lines are safely comparable.
-      const ref=no||('NOPO2:'+JSON.stringify([String(r.expectedDate||''),Number(r.qty)||0,Number(r.amount)||0]));
-      return [b,ref,center,product].map(encodeURIComponent).join('|');
+      const b=r.brand||'', center=normalizeCenterKey(r.center), product=String(r.sku||'').trim().toUpperCase()||optionNameKey(r.productName||r.rawProductName);
+      return [b,r.poNo||('NOPO:'+String(r.sourceFile||'')+':'+String(r.expectedDate||'')),center,product].map(encodeURIComponent).join('|');
     }
-    function poRecordKey(r){return poIdentity(r)+'__'+(Number(r.lineOccur)||1);}
-    function samePoLine(a,b){
-      if(poRecordKey(a)===poRecordKey(b))return true;
-      const ap=normalizedPoNo(a),bp=normalizedPoNo(b),as=normalizedPoSku(a),bs=normalizedPoSku(b);
-      if(!ap||ap!==bp||a.brand!==b.brand||normalizeCenterKey(a.center)!==normalizeCenterKey(b.center)||(Number(a.lineOccur)||1)!==(Number(b.lineOccur)||1))return false;
-      // Only a blank SKU can fall back to the exact normalized product name.
-      return (!as||!bs)&&optionNameKey(a.productName||a.rawProductName)===optionNameKey(b.productName||b.rawProductName);
-    }
-    function samePoValues(a,b){
-      return String(a.expectedDate||'')===String(b.expectedDate||'')&&Number(a.qty)===Number(b.qty)&&Number(a.amount)===Number(b.amount)&&!!a.cancelled===!!b.cancelled;
-    }
+    function poRecordKey(r){return poIdentity(r)+'__'+(r.lineOccur||1);}
     function addOpsLog(kind,source,detail){
       appState.ops.logs.unshift({at:new Date().toISOString(),kind,source:String(source||''),detail:String(detail||'')});
       appState.ops.logs=appState.ops.logs.slice(0,150);
@@ -5712,12 +5484,7 @@ ${otherTotal>0?`          <section class="sr-card">
       const rows=appState.brands[appState.activeBrand].shipmentRows||[];
       const dates=[...new Set(rows.map(r=>r.expectedDate).filter(Boolean))];
       const d=appState.shipDateFilter || (dates.length===1?dates[0]:'');
-      const selected=d?rows.filter(r=>r.expectedDate===d):[];
-      for(const row of selected){
-        row.shipReqDate=computeShipRequestDate(row.expectedDate);
-        for(const sub of (row.sourceItems||[]))sub.shipReqDate=computeShipRequestDate(sub.expectedDate||row.expectedDate);
-      }
-      return selected;
+      return d?rows.filter(r=>r.expectedDate===d):[];
     }
     function downloadSelectedShipment(){
       if(!appState.isAdmin)return;
@@ -5847,7 +5614,7 @@ ${otherTotal>0?`          <section class="sr-card">
       const brand=appState.activeBrand,ym=appState.selectedMonth,r=computeOpsMonth(),f=r.cfg.closed||r;
       const wb=XLSX.utils.book_new(),sheet=(name,rows)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),name);
       sheet('월손익',[['브랜드','월','입고금액(VAT포함)','공급가액','원가','추가수수료','총이익','프로모션','광고비','리베이트','기타비용','차감후이익','목표(VAT포함)'],[brand,ym,f.s.inboundAmount,f.s.supplyAmount,f.s.totalCostVatExc,f.s.feeAmount,f.s.grossProfit,f.costs?.promo??r.promo,f.costs?.ad??r.ad,f.costs?.rebate??r.rebate,f.costs?.other??r.other,f.net,f.target??r.cfg.target]]);
-      sheet('발주',[['발주번호','센터','입고예정일','SKU','상품명','수량','금액(VAT포함)','원가(VAT포함)','총이익(VAT별도)'],...deduplicatePoRecords(appState.brands[brand].poRecords,brand).filter(p=>p.expectedDate.startsWith(ym)).map(p=>{const x=computePoRecordProfit(brand,p);return [p.poNo,p.center,p.expectedDate,p.sku,p.productName,p.qty,p.amount,x.costMatched?x.unitCostVatInc:null,x.grossProfit];})]);
+      sheet('발주',[['발주번호','센터','입고예정일','SKU','상품명','수량','금액(VAT포함)','원가(VAT포함)','총이익(VAT별도)'],...appState.brands[brand].poRecords.filter(p=>p.expectedDate.startsWith(ym)).map(p=>{const x=computePoRecordProfit(brand,p);return [p.poNo,p.center,p.expectedDate,p.sku,p.productName,p.qty,p.amount,x.costMatched?x.unitCostVatInc:null,x.grossProfit];})]);
       sheet('일자별광고',[['일자','판매매출','광고비','광고전환매출','신규고객'],...Object.entries(appState.brands[brand].dailyMetrics).filter(([d])=>d.startsWith(ym)).map(([d,m])=>[d,m.sales,m.adSpend,m.adSales,m.newCustomers])]);
       sheet('납품원본대조',[['일자','SKU','품목','수량','납품금액(VAT포함)','공급가액'],...r.ledger.map(v=>[v.dt,v.sku,v.name,v.qty,v.sales,v.supply])]);
       sheet('검증이력',[['구분','품목/파일','내용','시각'],...appState.ops.issues.map(x=>[x.type,x.item,x.source,x.at])]);
@@ -6087,7 +5854,6 @@ ${otherTotal>0?`          <section class="sr-card">
     }
 
     // 전역 파일 이벤트 및 드래그앤드롭 바인딩
-    window.addEventListener('resize',()=>resizeShipmentMailBody());
     window.addEventListener('pageshow', (e) => {
       if (e.persisted) {
         appState.activeView = 'calendar';
