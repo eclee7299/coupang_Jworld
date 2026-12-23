@@ -47,7 +47,7 @@
 .sr-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
 .sr-metric{border:1px solid #e2e8f0;background:#f8fafc;border-radius:11px;padding:12px;min-width:0}
 .sr-metric-top{display:flex;align-items:center;justify-content:space-between;gap:7px}
-.sr-metric-top b{font-size:12px;color:#475569;white-space:nowrap}
+.sr-metric-top b{font-size:12px;color:#475569;white-space:normal;overflow-wrap:anywhere}
 .sr-metric-top strong{font-size:21px;color:#312e81;line-height:1.25;white-space:nowrap}
 .sr-zero .sr-metric-top strong{color:#94a3b8}
 .sr-wide{grid-column:span 2}
@@ -963,6 +963,7 @@
       if (t.includes('퍼핑') || t.includes('pupping')) return '퍼핑';
       if (t.includes('알집') || t.includes('alzip')) return '알집';
       const exact = ['퍼핑','알집'].filter(b => findSkuCostMeta(b,productText) || appState.itemCosts.some(it=>it.brand===b && optionNameKey(it.name)===optionNameKey(productText)));
+      if(exact.length===0&&/^제로\s*매트/.test(t.trim()))return '알집';
       return exact.length===1 ? exact[0] : '';
     }
     function extractDateYMD(raw) {
@@ -2900,22 +2901,14 @@
           </div>
         </div>
 
-        <!-- 4 Monthly Summary Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <!-- 3 Monthly Summary Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
           <div class="p-4 rounded-2xl bg-white border border-indigo-200/80 shadow-sm bg-gradient-to-br from-white to-indigo-50/40">
             <div class="flex items-center justify-between text-xs font-bold text-indigo-600">
               <span>${Number(monthStr)}월 입고 확정금액</span><span class="px-2 py-0.5 rounded-lg bg-indigo-100 text-indigo-800 text-[11px]">${sum.inboundDays}일 입고</span>
             </div>
             <div class="text-xl font-extrabold text-indigo-950 mt-2">${sum.inboundAmount > 0 ? fmtWon(sum.inboundAmount) : '미집계'}</div>
             <div class="text-[11px] text-indigo-600 mt-0.5">공급가액(VAT별도) ${fmtWon(sum.supplyAmount)} · ${fmtNum(sum.inboundQty)}개</div>
-          </div>
-
-          <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm">
-            <div class="flex items-center justify-between text-xs font-bold text-slate-600">
-              <span>${Number(monthStr)}월 총 원가 · 수수료</span><span class="px-2 py-0.5 rounded-lg bg-slate-100 text-slate-700 text-[11px]">추가수수료 ${sum.feeRatePct}%</span>
-            </div>
-            <div class="text-xl font-extrabold text-slate-900 mt-2">${sum.inboundAmount > 0 ? fmtWon(sum.totalCostVatExc + sum.feeAmount) : '미집계'}</div>
-            <div class="text-[11px] text-slate-500 mt-0.5">원가 ${fmtWon(sum.totalCostVatExc)} / 수수료 ${fmtWon(sum.feeAmount)}</div>
           </div>
 
           <div class="p-4 rounded-2xl bg-white border ${sum.grossProfit >= 0 ? 'border-emerald-200/90' : 'border-rose-200'} shadow-sm">
@@ -3298,7 +3291,7 @@
       return {items,unknown:[...unknown.values()],single,bundle,setOrders,total:single+bundle};
     }
     function productQuantityModeButtons(){
-      const modes=[['all','전체 상품'],['petmat','펫매트 수량']];
+      const modes=[['all','전체 상품'],['petmat',appState.activeBrand==='알집'?'매트 수량':'펫매트 수량']];
       if(appState.activeBrand==='퍼핑')modes.push(['shipreport','출고 보고']);
       return '<div class="sr-mode" aria-label="수량 보기">'+modes.map(([key,label])=>`<button type="button" aria-pressed="${appState.productQuantityMode===key}" onclick="appState.productQuantityMode='${key}';renderApp()">${label}</button>`).join('')+'</div>';
     }
@@ -3380,9 +3373,12 @@
     }
     function shipReportText(result){
       const c=result.counts;
-      return '펫매트 전체 수량 : '+fmtNum(shipReportPetMatTotal(result))+'개/'+SHIP_REPORT_GROUPS.map(g=>g.sub
-        ?g.label+'('+g.keys.map((k,i)=>g.sub[i]+c[k]).join(',')+')'
-        :g.label+c[g.keys[0]]).join('/');
+      const parts=SHIP_REPORT_GROUPS.filter(g=>reportPositiveGroup(g,c)).map(g=>g.sub
+        ?g.label+'('+reportPositiveSubgroups(g,c).map(x=>x.label+x.qty).join(',')+')'
+        :g.label+c[g.keys[0]]);
+      const matTotal=shipReportPetMatTotal(result);
+      if(matTotal>0)parts.unshift('펫매트 전체 수량 : '+fmtNum(matTotal)+'개');
+      return parts.join('/')||'집계 수량 없음';
     }
     function buildShipReport(rows,date){
       const byDate=new Map();
@@ -3421,7 +3417,7 @@
       return `
         <div class="ship-report">
           <div class="sr-header">
-            <div><h1>매출 · 출고 보고용 수량 (퍼핑)</h1><p>입고예정일 · 업체납품가능수량 기준 · 0 제외 · 세트는 구성품으로 분리</p></div>
+            <div><h1>매출 · 출고 보고용 수량 (퍼핑)</h1><p>입고예정일 · 업체납품가능수량 기준 · 수량 0인 분류 숨김 · 세트는 구성품으로 분리</p></div>
             ${productQuantityModeButtons()}
           </div>
           <section class="sr-card sr-filters">
@@ -3430,11 +3426,11 @@
           </section>
           <section class="sr-card">
             <div class="sr-section-head"><div><h2>${r.chosen==='ALL'?'전체 일자 합계':escapeHtml(r.chosen)+' · '+dateLabel}</h2><p>보고 분류에 해당하는 실제 구성 수량</p></div><div class="sr-total"><small>분류 수량 합계</small><strong>${fmtNum(r.summary.total)}<span>개</span></strong></div></div>
-            <div class="sr-mat-total"><div><b>펫매트 전체 수량</b><small>펫러그 + 펫복도 + 펫폴딩</small></div><strong>${fmtNum(shipReportPetMatTotal(r.summary))}<span>개</span></strong></div>
-            <div class="sr-grid">${SHIP_REPORT_GROUPS.map(g=>{
+            ${shipReportPetMatTotal(r.summary)>0?`<div class="sr-mat-total"><div><b>펫매트 전체 수량</b><small>펫러그 + 펫복도 + 펫폴딩</small></div><strong>${fmtNum(shipReportPetMatTotal(r.summary))}<span>개</span></strong></div>`: ''}
+            <div class="sr-grid">${SHIP_REPORT_GROUPS.filter(g=>reportPositiveGroup(g,c)).map(g=>{
               const total=g.keys.reduce((s,k)=>s+c[k],0);
-              return `<div class="sr-metric ${g.sub?'sr-wide':''} ${total===0?'sr-zero':''}"><div class="sr-metric-top"><b>${g.label}</b><strong>${fmtNum(total)}<span>개</span></strong></div>${g.sub?'<div class="sr-breakdown">'+g.keys.map((k,i)=>`<span>${g.sub[i]} <b>${fmtNum(c[k])}</b></span>`).join('')+'</div>':''}</div>`;
-            }).join('')}</div>
+              return `<div class="sr-metric ${g.sub?'sr-wide':''} ${total===0?'sr-zero':''}"><div class="sr-metric-top"><b>${g.label}</b><strong>${fmtNum(total)}<span>개</span></strong></div>${g.sub?'<div class="sr-breakdown">'+reportPositiveSubgroups(g,c).map(x=>`<span>${x.label} <b>${fmtNum(x.qty)}</b></span>`).join('')+'</div>':''}</div>`;
+            }).join('')||'<div class="sr-empty">수량이 있는 분류가 없습니다.</div>'}</div>
           </section>
           <section class="sr-card sr-report-copy">
             <div class="sr-section-head"><div><h2>보고용 한 줄</h2><p>작성하시는 순서와 표기 형식 그대로 복사</p></div>${copyBtn('보고 문구 복사',line)}</div>
@@ -3449,13 +3445,158 @@
         </div>`;
     }
 
+    // ALZIP category quantities, view-only and independent of sales and cost.
+    const ALZIP_MAIN_GROUPS=[
+      {label:'칼라폴더',keys:['colorFolder']},{label:'실리온매트',keys:['silion']},{label:'실리올매트',keys:['siliol']},
+      {label:'제로매트',keys:['zero']},{label:'복도매트',keys:['hallZero','hallRegular'],sub:['제로','일반']},
+      {label:'트리플매트',keys:['triple']},{label:'1단매트',keys:['onePanel']},{label:'패밀리',keys:['family']},
+      {label:'우들리',keys:['woodly']},{label:'베이비룸',keys:['babyRoom']},{label:'리네브',keys:['reneve']},
+      {label:'포레스트범퍼',keys:['forestBumper']},{label:'쇼파',keys:['sofa']},{label:'거실매트',keys:['living']},
+      {label:'매트커버',keys:['cover']},{label:'벽매트',keys:['wallFence','wallOther'],sub:['울타리','기타']},
+      {label:'침대벽매트',keys:['bedWall']},{label:'롤매트',keys:['roll']},{label:'싱글매트',keys:['single']},
+      {label:'트윈매트',keys:['twin']},{label:'더블플립매트',keys:['doubleFlip']},{label:'시공매트',keys:['construction']}
+    ];
+    const ALZIP_OTHER_GROUPS=[
+      {label:'눌림방지',keys:['antiDent']},{label:'누보빈백',keys:['nuvoBean']},{label:'매트리스',keys:['mattress']},
+      {label:'홈트매트',keys:['homeFit']},{label:'키높이방석',keys:['seatTiniping','seatRegular'],sub:['티니핑','일반']},
+      {label:'클리너',keys:['cleaner']},{label:'쿨매트',keys:['cool']},{label:'핸디매트',keys:['handy']},
+      {label:'트롤리',keys:['trolley']},{label:'아기계단',keys:['babyStair']},{label:'침대범퍼가드',keys:['bedBumper']},
+      {label:'기타',keys:['other']}
+    ];
+    function alzipReportCategory(row){
+      const n=String(row.productName||row.name||'').normalize('NFKC').toLowerCase().replace(/[\s\u200b-\u200d\ufeff_-]/g,'');
+      const has=(...x)=>x.some(t=>n.includes(t));
+      // More specific accessories and subtypes must precede the main mat family.
+      if(has('눌림방지','눌림방지패드','눌림방지매트'))return 'antiDent';
+      if(has('누보빈백','nuvo빈백','누보빈백소파','누보빈백쇼파'))return 'nuvoBean';
+      if(has('키높이방석','높이방석','키높이쿠션'))return has('티니핑','teenieping','티니 핑')?'seatTiniping':'seatRegular';
+      if(has('침대범퍼가드','침대용범퍼가드','침대가드','침대안전가드'))return 'bedBumper';
+      if(has('포레스트범퍼','포레스트범퍼침대','포레스트침대범퍼'))return 'forestBumper';
+      if(has('침대벽매트','침대용벽매트','침대벽면매트'))return 'bedWall';
+      if(has('매트리스','mattress'))return 'mattress';
+      if(has('홈트매트','홈트레이닝매트','운동매트','홈트레이닝'))return 'homeFit';
+      if(has('클리너','매트세정제','매트세척제','매트클렌저','매트 cleaner'))return 'cleaner';
+      if(has('쿨매트','coolmat','냉감매트'))return 'cool';
+      if(has('핸디매트','handymat'))return 'handy';
+      if(has('트롤리','trolley'))return 'trolley';
+      if(has('아기계단','유아계단','아기스텝','유아스텝','키즈계단'))return 'babyStair';
+      if(has('매트커버','매트전용커버','매트리폼커버')||(/매트/.test(n)&&/커버/.test(n)))return 'cover';
+      if(has('벽매트','벽면매트','벽보호매트','벽쿠션매트'))return has('울타리','안전울타리')?'wallFence':'wallOther';
+      if(has('복도매트','복도제로매트','제로복도매트','복도형매트','복도형제로'))return has('제로','zero')?'hallZero':'hallRegular';
+      if(has('시공매트'))return 'construction';
+      if(has('실리온','silion','sillion'))return 'silion';
+      if(has('실리올','siliol','silliol'))return 'siliol';
+      if(has('칼라폴더','컬러폴더','칼러폴더','colorfolder','colourfolder'))return 'colorFolder';
+      if(has('더블플립','doubleflip'))return 'doubleFlip';
+      if(has('트리플매트','triplemat'))return 'triple';
+      if(has('싱글매트','singlemat'))return 'single';
+      if(has('트윈매트','twinmat'))return 'twin';
+      if(has('제로매트','zero mat','zeromat'))return 'zero';
+      if(has('1단매트','일단매트','1단폴더매트','폴더매트1단'))return 'onePanel';
+      if(has('우들리','woodly','woodley'))return 'woodly';
+      if(has('리네브','reneve','lineve','leneve'))return 'reneve';
+      if(has('베이비룸','babyroom'))return 'babyRoom';
+      if(has('패밀리','family'))return 'family';
+      if(has('쇼파','소파','sofa'))return 'sofa';
+      if(has('롤매트','rollmat'))return 'roll';
+      if(has('거실매트','livingmat'))return 'living';
+      // New or unclassified products still contribute once to the explicit 기타 bucket.
+      return 'other';
+    }
+    function aggregateAlzipQuantity(rows){
+      const counts=Object.fromEntries([...ALZIP_MAIN_GROUPS,...ALZIP_OTHER_GROUPS].flatMap(g=>g.keys.map(k=>[k,0])));
+      const detail=new Map(),unknown=new Map();
+      let total=0;
+      for(const row of rows){
+        const qty=Number(row.qty);
+        if(!Number.isFinite(qty)||qty<=0||row.cancelled)continue;
+        const key=alzipReportCategory(row),name=String(row.productName||row.name||'미확인 상품'),sku=String(row.sku||'');
+        counts[key]+=qty;total+=qty;
+        const id=JSON.stringify([key,sku,name]);
+        if(!detail.has(id))detail.set(id,{key,sku,name,qty:0});
+        detail.get(id).qty+=qty;
+        if(key==='other'){
+          if(!unknown.has(id))unknown.set(id,{sku,name,qty:0});
+          unknown.get(id).qty+=qty;
+        }
+      }
+      return {counts,total,detail:[...detail.values()],unknown:[...unknown.values()].sort((a,b)=>b.qty-a.qty)};
+    }
+    function reportPositiveGroup(group,counts){
+      return group.keys.some(k=>(Number(counts[k])||0)>0);
+    }
+    function reportPositiveSubgroups(group,counts){
+      return group.keys.map((k,i)=>({key:k,label:group.sub?.[i],qty:Number(counts[k])||0})).filter(x=>x.qty>0);
+    }
+    function alzipGroupText(group,counts,separator=','){
+      if(!reportPositiveGroup(group,counts))return '';
+      return group.sub?group.label+'('+reportPositiveSubgroups(group,counts).map(x=>x.label+x.qty).join(separator)+')':group.label+counts[group.keys[0]];
+    }
+    function alzipQuantityText(result){
+      const c=result.counts;
+      const main=ALZIP_MAIN_GROUPS.map(g=>alzipGroupText(g,c)).filter(Boolean);
+      const other=ALZIP_OTHER_GROUPS.map(g=>alzipGroupText(g,c,g.label==='키높이방석'?'/':',')).filter(Boolean);
+      if(other.length)main.push('기타('+other.join(',')+')');
+      return main.join('/')||'집계 수량 없음';
+    }
+    function buildAlzipQuantityReport(rows,date){
+      const byDate=new Map();
+      for(const r of rows){
+        if(!(Number(r.qty)>0)||!Number.isFinite(Number(r.qty))||r.cancelled)continue;
+        const d=r.expectedDate||'일자 미확인';
+        if(!byDate.has(d))byDate.set(d,[]);
+        byDate.get(d).push(r);
+      }
+      const dates=[...byDate.keys()].sort().reverse(),chosen=date==='ALL'||!byDate.has(date)?'ALL':date;
+      return {dates,chosen,summary:aggregateAlzipQuantity(chosen==='ALL'?rows:byDate.get(chosen)),daily:dates.filter(d=>chosen==='ALL'||d===chosen).map(d=>({date:d,result:aggregateAlzipQuantity(byDate.get(d))}))};
+    }
+    function renderAlzipQuantityPanel(allPos){
+      const r=buildAlzipQuantityReport(allPos,appState.productDateFilter||'ALL');
+      appState.productDateFilter=r.chosen;
+      const c=r.summary.counts,line=alzipQuantityText(r.summary),otherTotal=ALZIP_OTHER_GROUPS.flatMap(g=>g.keys).reduce((s,k)=>s+c[k],0);
+      const groupTotal=g=>g.keys.reduce((s,k)=>s+c[k],0);
+      const metrics=groups=>groups.filter(g=>reportPositiveGroup(g,c)).map(g=>{
+        const total=groupTotal(g);
+        return `<div class="sr-metric ${g.sub?'sr-wide':''} ${total===0?'sr-zero':''}"><div class="sr-metric-top"><b>${g.label}</b><strong>${fmtNum(total)}<span>개</span></strong></div>${g.sub?'<div class="sr-breakdown">'+reportPositiveSubgroups(g,c).map(x=>`<span>${x.label} <b>${fmtNum(x.qty)}</b></span>`).join('')+'</div>':''}</div>`;
+      }).join('');
+      const copyBtn=(label,text,secondary=false)=>`<button type="button" class="sr-copy ${secondary?'sr-secondary':''}" data-report="${escapeHtml(text)}" onclick="copyShipReport(this)">${label}</button>`;
+      const dailyText=r.daily.map(d=>d.date+' '+alzipQuantityText(d.result)).join('\n');
+      const leafLabels=Object.fromEntries([...ALZIP_MAIN_GROUPS,...ALZIP_OTHER_GROUPS].flatMap(g=>g.keys.map((k,i)=>[k,g.sub?g.label+' · '+g.sub[i]:g.label])));
+      const order=new Map(Object.keys(leafLabels).map((k,i)=>[k,i]));
+      const details=r.summary.detail.slice().sort((a,b)=>order.get(a.key)-order.get(b.key)||b.qty-a.qty||a.name.localeCompare(b.name,'ko'));
+      return `
+        <div class="ship-report">
+          <div class="sr-header"><div><h1>매출 · 매트 수량 (알집)</h1><p>입고예정일 · 업체납품가능수량 기준 · 수량 0인 분류 숨김 · 지정 분류별 집계</p></div>${productQuantityModeButtons()}</div>
+          <section class="sr-card sr-filters">
+            <div class="sr-field"><label for="alzipReportDate">입고예정일</label><select id="alzipReportDate" onchange="appState.productDateFilter=this.value;renderApp()"><option value="ALL" ${r.chosen==='ALL'?'selected':''}>전체 입고예정일 (${r.dates.length}일)</option>${r.dates.map(d=>`<option value="${escapeHtml(d)}" ${r.chosen===d?'selected':''}>${escapeHtml(d)}</option>`).join('')}</select></div>
+            <div class="sr-filter-help">발주서의 입고예정일 기준</div>
+          </section>
+          <section class="sr-card">
+            <div class="sr-section-head"><div><h2>타입별 수량</h2><p>${r.chosen==='ALL'?'전체 입고예정일':escapeHtml(r.chosen)}</p></div><div class="sr-total"><small>전체 분류 합계</small><strong>${fmtNum(r.summary.total)}<span>개</span></strong></div></div>
+            <div class="sr-grid">${metrics(ALZIP_MAIN_GROUPS)||'<div class="sr-empty">수량이 있는 분류가 없습니다.</div>'}</div>
+          </section>
+${otherTotal>0?`          <section class="sr-card">
+            <div class="sr-section-head"><h2>기타 품목</h2><div class="sr-total"><small>기타 합계</small><strong>${fmtNum(otherTotal)}<span>개</span></strong></div></div>
+            <div class="sr-grid">${metrics(ALZIP_OTHER_GROUPS)}</div>
+          </section>
+`:''}
+          <section class="sr-card sr-report-copy"><div class="sr-section-head"><h2>보고용 한 줄</h2>${copyBtn('보고 문구 복사',line)}</div><div class="sr-line" tabindex="0">${escapeHtml(line)}</div></section>
+          <section class="sr-card"><div class="sr-section-head"><h2>일자별 보고 문구</h2>${r.daily.length?copyBtn('전체 일자 복사',dailyText,true):''}</div>
+            ${r.daily.length?r.daily.map(d=>`<div class="sr-day"><div class="sr-day-head"><div><b>${escapeHtml(d.date)}</b><span>${fmtNum(d.result.total)}개</span></div>${copyBtn('복사',alzipQuantityText(d.result),true)}</div><div class="sr-day-line">${escapeHtml(alzipQuantityText(d.result))}</div></div>`).join(''):'<div class="sr-empty">집계할 발주서가 없습니다.</div>'}
+          </section>
+          ${r.summary.unknown.length?`<details class="sr-card sr-exceptions"><summary>기타 분류 확인 · ${fmtNum(c.other)}개 (기타 합계에 포함)</summary><p>현재 지정 분류 외 상품입니다. 분류 변경이 필요한지 확인해 주세요.</p><div class="sr-ex-list">${r.summary.unknown.map(x=>`<div><span>${escapeHtml(x.name)}${x.sku?' · '+escapeHtml(x.sku):''}</span><strong>${fmtNum(x.qty)}개</strong></div>`).join('')}</div></details>`:''}
+          <details class="sr-card sr-exceptions"><summary>품목별 집계 상세 (${details.length}개 품목)</summary><div class="sr-ex-list">${details.length?details.map(x=>`<div><span><b>${escapeHtml(leafLabels[x.key])}</b> · ${escapeHtml(x.name)}</span><strong>${fmtNum(x.qty)}개</strong></div>`).join(''):'<div>집계 데이터가 없습니다.</div>'}</div></details>
+          <p class="sr-footnote">분류 수량은 발주서 납품가능수량(판매 단위)이며 패널·포장 단위의 개수로 임의 환산하지 않습니다.</p>
+        </div>`;
+    }
+
     function renderPetMatQuantityPanel(filteredPos,inboundDates){
       const result=aggregatePetMatQuantity(appState.activeBrand,filteredPos);
       const q=normText(appState.productSearchQuery);
-      const items=result.items.filter(x=>!q||normText('펫매트 '+x.type+' '+x.color).includes(q));
+      const items=result.items.filter(x=>x.qty>0&&(!q||normText('펫매트 '+x.type+' '+x.color).includes(q)));
       let visible=0,visibleSingle=0,visibleBundle=0;
       for(const it of items){visible+=it.qty;visibleSingle+=it.single;visibleBundle+=it.bundle;}
-      const totals=PETMAT_TYPE_ORDER.map(type=>({type,qty:items.filter(x=>x.type===type).reduce((s,x)=>s+x.qty,0)}));
+      const totals=PETMAT_TYPE_ORDER.map(type=>({type,qty:items.filter(x=>x.type===type).reduce((s,x)=>s+x.qty,0)})).filter(t=>t.qty>0);
       return `
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div><h1 class="text-xl font-extrabold text-slate-900">매출 · 펫매트 수량 (${escapeHtml(appState.activeBrand)})</h1><p class="text-xs text-slate-500 mt-0.5">발주서 납품수량 기준 · 세트는 실제 펫매트 구성 수량으로 분리 집계</p></div>
@@ -3471,7 +3612,7 @@
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           ${[['펫매트 총 수량',visible,'text-indigo-700'],['단품 납품 수량',visibleSingle,'text-slate-900'],['세트 구성 수량',visibleBundle,'text-emerald-700']].map(([label,n,color])=>`<div class="bg-white border border-slate-200 rounded-2xl p-4"><div class="text-xs font-bold text-slate-500">${label}</div><div class="text-2xl font-extrabold ${color} mt-1">${fmtNum(n)}개</div></div>`).join('')}
         </div>
-        <div class="bg-white border border-slate-200 rounded-2xl p-4"><h2 class="text-sm font-extrabold mb-3">타입별 수량</h2><div class="grid grid-cols-2 sm:grid-cols-5 gap-2">${totals.map(t=>`<div class="bg-slate-50 rounded-xl p-3"><div class="text-xs text-slate-500">${t.type}</div><div class="font-bold text-slate-900">${fmtNum(t.qty)}개</div></div>`).join('')}</div></div>
+        <div class="bg-white border border-slate-200 rounded-2xl p-4"><h2 class="text-sm font-extrabold mb-3">타입별 수량</h2><div class="grid grid-cols-2 sm:grid-cols-5 gap-2">${totals.map(t=>`<div class="bg-slate-50 rounded-xl p-3"><div class="text-xs text-slate-500">${t.type}</div><div class="font-bold text-slate-900">${fmtNum(t.qty)}개</div></div>`).join('')||'<div class="text-xs text-slate-400">수량이 있는 타입이 없습니다.</div>'}</div></div>
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-x-auto">
           <table class="w-full text-left text-xs"><thead><tr class="bg-slate-50 border-b border-slate-200 text-slate-600"><th class="py-3 px-4">상품명</th><th class="py-3 px-4 text-right">단품 수량</th><th class="py-3 px-4 text-right">세트 구성 수량</th><th class="py-3 px-4 text-right">총 수량</th></tr></thead>
           <tbody class="divide-y divide-slate-100">${items.length?items.map(it=>`<tr><td class="py-2.5 px-4 font-bold">펫매트 ${escapeHtml(it.type)} ${escapeHtml(it.color)}</td><td class="py-2.5 px-4 text-right">${fmtNum(it.single)}개</td><td class="py-2.5 px-4 text-right">${fmtNum(it.bundle)}개</td><td class="py-2.5 px-4 text-right font-extrabold text-indigo-700">${fmtNum(it.qty)}개</td></tr>`).join(''):'<tr><td colspan="4" class="py-10 text-center text-slate-400">집계된 펫매트 데이터가 없습니다.</td></tr>'}</tbody>
@@ -3484,6 +3625,7 @@
     function renderSalesProductView() {
       const bData = appState.brands[appState.activeBrand];
       const allPos = deduplicatePoRecords(bData.poRecords || []);
+      if(appState.activeBrand==='알집'&&appState.productQuantityMode==='petmat')return renderAlzipQuantityPanel(allPos);
       if(appState.productQuantityMode==='shipreport'){
         if(appState.activeBrand==='퍼핑')return renderShipReportPanel(allPos);
         appState.productQuantityMode='all';
@@ -4711,14 +4853,70 @@
       });
     }
 
-    function toggleCostDetails(key,button) {
-      const open=button.getAttribute('aria-expanded')!=='true';
-      document.querySelectorAll('[data-cost-detail="'+key+'"]').forEach(row=>row.hidden=!open);
-      button.setAttribute('aria-expanded',String(open));
-      button.textContent=open?'접기':'개별 보기';
+    // Editing is section-scoped; display groups never alter SKU records.
+    function costSectionRows(key,kind){
+      return [...document.querySelectorAll('[data-cost-'+kind+'="'+key+'"]')];
+    }
+    function setCostSectionEditing(key,open){
+      if(!appState.isAdmin)return;
+      const header=document.querySelector('[data-cost-section="'+key+'"]');
+      if(!header)return;
+      if(open){
+        const other=document.querySelector('[data-cost-section][data-editing="true"]');
+        if(other&&other!==header){showToast('다른 품목 수정 내용을 먼저 저장하거나 취소해 주세요.','warn');return;}
+      }
+      header.setAttribute('data-editing',String(open));
+      header.querySelector('[data-edit-start]').hidden=open;
+      header.querySelector('[data-edit-actions]').hidden=!open;
+      costSectionRows(key,'summary').forEach(row=>row.hidden=open);
+      costSectionRows(key,'detail').forEach(row=>row.hidden=!open);
+      if(open)costSectionRows(key,'detail')[0]?.querySelector('input')?.focus({preventScroll:true});
     }
 
-    function renderCostDetailRow(it,detailKey='') {
+    function cancelCostSection(key){
+      if(!appState.isAdmin)return;
+      for(const row of costSectionRows(key,'detail')){
+        row.querySelectorAll('input').forEach(el=>el.value=el.defaultValue);
+        const input=row.querySelector('[data-cost-id]');
+        if(input)updateInlineCostPreview(input.getAttribute('data-cost-id'));
+      }
+      setCostSectionEditing(key,false);
+    }
+
+    function saveCostSection(key){
+      if(!appState.isAdmin)return;
+      const header=document.querySelector('[data-cost-section="'+key+'"]');
+      if(!header||header.getAttribute('data-editing')!=='true')return;
+      const updates=[];
+      for(const row of costSectionRows(key,'detail')){
+        const p=row.querySelector('[data-price-id]'),c=row.querySelector('[data-cost-id]');
+        if(!p||!c)continue;
+        if(!p.checkValidity()||!c.checkValidity()){showToast('단가와 원가를 올바른 숫자로 입력해 주세요.','warn');return;}
+        const target=appState.itemCosts.find(it=>it.id===c.getAttribute('data-cost-id'));
+        if(!target)continue;
+        const nextP=parseNum(p.value),nextC=parseNum(c.value);
+        if(Number(target.unitPriceVatInc)!==nextP||Number(target.costVatInc)!==nextC)updates.push({target,nextP,nextC});
+      }
+      for(const {target,nextP,nextC} of updates){
+        const peer=duplicateCostPeer(target);
+        recordCostChange(target,nextP,nextC);
+        target.unitPriceVatInc=nextP;
+        target.costVatInc=nextC;
+        if(nextP>0&&(!target.priceNote||target.priceNote.includes('미발생')))target.priceNote='수기 단가 입력';
+        target.updatedAt=new Date().toLocaleDateString('ko-KR')+' 수정';
+        mirrorDuplicateCost(target,peer);
+      }
+      if(updates.length)scheduleSaveState();
+      renderApp();
+      showToast(updates.length?updates.length+'개 컬러 단가·원가 저장 완료':'변경 사항이 없습니다.','success');
+    }
+
+    function deleteCostItemInSection(id){
+      if(!appState.isAdmin)return;
+      if(confirm('이 품목을 삭제할까요? 다른 미저장 수정은 먼저 저장해 주세요.'))deleteCostItem(id);
+    }
+
+    function renderCostDetailRow(it,detailKey) {
                       
                       const unitPrice = Number(it.unitPriceVatInc) || 0;
                       const costVatInc = Number(it.costVatInc) || 0;
@@ -4736,12 +4934,13 @@
                         <td class="py-2 px-3">
                           <div class="text-slate-900" title="${escapeHtml(it.name)}">${shortLabel ? `<span class="font-semibold ${detailKey ? 'pl-5' : ''}">${escapeHtml(shortLabel.color)}</span>` : `<strong class="font-semibold">${escapeHtml(singleName || it.name)}</strong>`}</div>
                           ${conflictingDuplicate ? `<div class="text-[10px] text-amber-700 mt-0.5">동일 품목 금액 상이 · 확인 필요</div>` : ""}
+                          <button type="button" onclick="deleteCostItemInSection('${safeId}')" title="이 컬러 삭제" aria-label="${escapeHtml(it.name)} 삭제" class="ml-2 px-1.5 py-0.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50">✕</button>
                         </td>
                         <td class="py-2 px-3 text-right whitespace-nowrap">
                           ${appState.isAdmin
                             ? `<input id="unitPriceInput_${safeId}" data-price-id="${safeId}" type="number" step="any" aria-label="${escapeHtml(it.name)} 단가" value="${unitPrice}"
                                 oninput="updateInlineCostPreview('${safeId}')"
-                                onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveInlineCostRow('${safeId}'); }"
+                                onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveCostSection('${detailKey}'); }"
                                 class="w-28 px-2 py-1.5 rounded-xl border ${hasPrice ? 'border-indigo-200 text-indigo-900' : 'border-amber-300 text-amber-900 bg-amber-50/40'} bg-white font-extrabold text-right focus:outline-none focus:ring-2 focus:ring-indigo-500" />`
                             : `<span class="font-extrabold text-indigo-900">${hasPrice ? fmtWon(unitPrice) : '-'}</span>`}
                         </td>
@@ -4749,7 +4948,7 @@
                           ${appState.isAdmin
                             ? `<input id="costInput_${safeId}" data-cost-id="${safeId}" type="number" step="any" aria-label="${escapeHtml(it.name)} 원가" value="${costVatInc}"
                                 oninput="updateInlineCostPreview('${safeId}')"
-                                onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveInlineCostRow('${safeId}'); }"
+                                onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveCostSection('${detailKey}'); }"
                                 class="w-28 px-2 py-1.5 rounded-xl border border-blue-200 bg-white font-extrabold text-blue-800 text-right focus:outline-none focus:ring-2 focus:ring-blue-500" />`
                             : `<span class="font-extrabold text-slate-900">${hasCost ? fmtWon(costVatInc) : '-'}</span>`}
                         </td>
@@ -4763,43 +4962,40 @@
                             ? `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-extrabold ${calc.feeRatePct >= 20 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : (calc.feeRatePct >= 0 ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-rose-50 text-rose-700 border border-rose-200')}">${calc.feeRatePct.toFixed(1)}%</span>`
                             : `<span class="text-slate-300 font-bold">-</span>`}
                         </td>
-                        ${appState.isAdmin ? `
-                          <td class="py-2 px-3 text-center whitespace-nowrap">
-                            <div class="inline-flex items-center gap-1">
-                              <button type="button" onclick="saveInlineCostRow('${safeId}')"
-                                class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-blue-600 hover:bg-blue-700 text-white shadow-sm">
-                                저장
-                              </button>
-                              <button type="button" onclick="deleteCostItem('${safeId}')" title="삭제"
-                                class="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 font-bold">
-                                ✕
-                              </button>
-                            </div>
-                          </td>
-                        ` : ''}
                       </tr>`;
     }
 
+    function renderCostSummaryRow(sec,block,key){
+      const calc=calcUnitFeeRateMetrics(block.price,block.cost),hasPrice=block.price>0,hasCost=block.cost>0;
+      const rateClass=calc.feeRatePct>=20?'bg-emerald-50 text-emerald-700 border-emerald-200':calc.feeRatePct>=0?'bg-blue-50 text-blue-700 border-blue-200':'bg-rose-50 text-rose-700 border-rose-200';
+      const labels=block.items.map(it=>{
+        const short=petMatCostDisplayName(it),pair=confirmedSingleSkuPair(it);
+        const label=short?.color||(equalCostPair(pair)&&it.id===pair.sku.id?pair.legacy.name:it.name);
+        return sec.pet&&short?`<span class="inline-flex items-center px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-xs border border-slate-200" title="${escapeHtml(it.name)}">${escapeHtml(label)}</span>`:`<span class="font-semibold" title="${escapeHtml(it.name)}">${escapeHtml(label)}</span>`;
+      }).join('');
+      const conflicting=block.items.some(it=>{const pair=confirmedSingleSkuPair(it);return pair&&!equalCostPair(pair);});
+      return `<tr data-cost-summary="${key}" class="hover:bg-slate-50 border-b border-slate-100 ${!hasPrice?'bg-amber-50/30':''}">
+        <td class="py-2.5 px-3"><div class="flex flex-wrap items-center gap-1.5">${labels}</div>${conflicting?'<div class="text-[10px] text-amber-700">동일 품목 금액 상이 · 확인 필요</div>':''}</td>
+        <td class="py-2.5 px-3 text-right font-extrabold text-indigo-900 whitespace-nowrap">${hasPrice?fmtWon(block.price):'-'}</td>
+        <td class="py-2.5 px-3 text-right font-extrabold text-blue-800 whitespace-nowrap">${hasCost?fmtWon(block.cost):'-'}</td>
+        <td class="py-2.5 px-3 text-right font-extrabold ${calc.unitProfitVatInc>=0?'text-slate-900':'text-rose-600'} whitespace-nowrap">${hasPrice&&hasCost?fmtWon(calc.unitProfitVatInc):'-'}</td>
+        <td class="py-2.5 px-3 text-right whitespace-nowrap">${hasPrice&&hasCost?`<span class="inline-flex items-center px-2.5 py-1 rounded-lg font-extrabold border ${rateClass}">${calc.feeRatePct.toFixed(1)}%</span>`:'-'}</td>
+      </tr>`;
+    }
+
     function renderCostBlocks(filteredCosts,filterBrand) {
-      const col=appState.isAdmin?6:5;
+      const col=5;
       if(!filteredCosts.length)return `<tr><td colspan="${col}" class="py-10 text-center text-slate-400">표시할 품목이 없습니다.</td></tr>`;
       let seq=0;
       return buildCostDisplaySections(filteredCosts).map(sec=>{
-        const heading=`<tr class="bg-slate-100 border-t border-slate-200"><td colspan="${col}" class="py-2 px-3 font-extrabold text-slate-800">${filterBrand==='ALL'?escapeHtml(sec.brand)+' · ':''}${escapeHtml(sec.label)} <span class="ml-2 font-normal text-slate-500">${sec.items.length}개 옵션</span></td></tr>`;
-        return heading+sec.blocks.map(block=>{
-          if(block.items.length===1)return renderCostDetailRow(block.items[0]);
-          const key='c'+(++seq),calc=calcUnitFeeRateMetrics(block.price,block.cost);
-          const colors=block.items.map(it=>`<span class="inline-flex items-center px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-xs border border-slate-200" title="${escapeHtml(it.name)}">${escapeHtml(petMatCostDisplayName(it).color)}</span>`).join('');
-          const rateClass=calc.feeRatePct>=20?'bg-emerald-50 text-emerald-700 border-emerald-200':calc.feeRatePct>=0?'bg-blue-50 text-blue-700 border-blue-200':'bg-rose-50 text-rose-700 border-rose-200';
-          return `<tr data-cost-summary="${key}" class="hover:bg-slate-50 border-b border-slate-100">
-            <td class="py-2.5 px-3"><div class="flex flex-wrap items-center gap-1.5">${colors}<button type="button" aria-expanded="false" onclick="toggleCostDetails('${key}',this)" class="px-2 py-1 rounded-md text-[11px] font-bold border border-slate-200 text-indigo-700 hover:bg-indigo-50">개별 보기</button></div></td>
-            <td class="py-2.5 px-3 text-right font-extrabold text-indigo-900 whitespace-nowrap">${fmtWon(block.price)}</td>
-            <td class="py-2.5 px-3 text-right font-extrabold text-blue-800 whitespace-nowrap">${fmtWon(block.cost)}</td>
-            <td class="py-2.5 px-3 text-right font-extrabold ${calc.unitProfitVatInc>=0?'text-slate-900':'text-rose-600'} whitespace-nowrap">${fmtWon(calc.unitProfitVatInc)}</td>
-            <td class="py-2.5 px-3 text-right whitespace-nowrap"><span class="inline-flex items-center px-2.5 py-1 rounded-lg font-extrabold border ${rateClass}">${calc.feeRatePct.toFixed(1)}%</span></td>
-            ${appState.isAdmin?'<td class="py-2.5 px-3 text-center text-[11px] text-slate-500">'+block.items.length+'개 옵션</td>':''}
-          </tr>`+block.items.map(it=>renderCostDetailRow(it,key)).join('');
-        }).join('');
+        const key='s'+(++seq);
+        const heading=`<tr data-cost-section="${key}" data-editing="false" class="bg-slate-100 border-t border-slate-200"><td colspan="${col}" class="py-2 px-3 font-extrabold text-slate-800"><div class="flex flex-wrap items-center gap-2">${filterBrand==='ALL'?escapeHtml(sec.brand)+' · ':''}${escapeHtml(sec.label)} <span class="font-normal text-slate-500">${sec.items.length}개 옵션</span>
+          ${appState.isAdmin?`<button data-edit-start type="button" onclick="setCostSectionEditing('${key}',true)" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50">수정</button>
+          <span data-edit-actions hidden class="inline-flex items-center gap-1.5"><button type="button" onclick="saveCostSection('${key}')" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-blue-600 text-white hover:bg-blue-700">저장</button><button type="button" onclick="cancelCostSection('${key}')" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-white border border-slate-300 text-slate-600">취소</button></span>`:''}
+          </div></td></tr>`;
+        const summaries=sec.blocks.map(block=>renderCostSummaryRow(sec,block,key)).join('');
+        const details=appState.isAdmin?sec.items.map(it=>renderCostDetailRow(it,key)).join(''):'';
+        return heading+summaries+details;
       }).join('');
     }
 
@@ -4840,10 +5036,6 @@
               <button type="button" onclick="triggerCostExcelUpload()"
                 class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm">
                 매출·원가 엑셀 업로드
-              </button>
-              <button type="button" onclick="saveAllCostMarginSettings()"
-                class="px-4 py-2 rounded-xl text-xs font-extrabold bg-slate-900 hover:bg-slate-800 text-white shadow-sm">
-                전체 저장 및 반영
               </button>
             ` : ''}
           </div>
@@ -4893,7 +5085,6 @@
                   <th class="py-2.5 px-3 w-36 text-right">개당 원가 (VAT 포함)</th>
                   <th class="py-2.5 px-3 w-36 text-right">개당 이익금 (VAT포함)</th>
                   <th class="py-2.5 px-3 w-32 text-right">수수료율 (%)</th>
-                  ${appState.isAdmin ? '<th class="py-2.5 px-3 w-24 text-center">관리</th>' : ''}
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
