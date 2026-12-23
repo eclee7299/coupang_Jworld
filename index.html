@@ -4680,6 +4680,129 @@
       return { family, color, text: family + ' ' + color };
     }
 
+    function costPriceOrder(a,b) {
+      const pa=Number(a.unitPriceVatInc)||0,pb=Number(b.unitPriceVatInc)||0;
+      const ca=Number(a.costVatInc)||0,cb=Number(b.costVatInc)||0;
+      return (pa>0?0:1)-(pb>0?0:1) || pa-pb || (ca>0?0:1)-(cb>0?0:1) || ca-cb
+        || (petMatCostDisplayName(a)?.color||a.name).localeCompare(petMatCostDisplayName(b)?.color||b.name,'ko');
+    }
+
+    function buildCostDisplaySections(items) {
+      const sections=new Map();
+      for (const it of items) {
+        const brand=it.brand||'퍼핑',g=petMatDisplayGroup(it);
+        const key=JSON.stringify([brand,g?.rank??100,g?.label||'기타 품목']);
+        if(!sections.has(key))sections.set(key,{brand,rank:g?.rank??100,label:g?.label.replace('(세트합산)',' 세트')||'기타 품목',pet:!!g,items:[]});
+        sections.get(key).items.push(it);
+      }
+      return [...sections.values()].sort((a,b)=>(a.brand===appState.activeBrand?0:1)-(b.brand===appState.activeBrand?0:1)||a.brand.localeCompare(b.brand,'ko')||a.rank-b.rank||a.label.localeCompare(b.label,'ko')).map(sec=>{
+        if(sec.pet)sec.items.sort(costPriceOrder);
+        else sec.items.sort(compareCostDisplayRows);
+        const blocks=[];
+        for(const it of sec.items){
+          const price=Number(it.unitPriceVatInc)||0,cost=Number(it.costVatInc)||0;
+          const grouped=sec.pet&&!!petMatCostDisplayName(it)&&price>0&&cost>0;
+          const k=grouped?JSON.stringify([price,cost]):null;
+          const prev=blocks[blocks.length-1];
+          if(k!==null&&prev?.key===k)prev.items.push(it);
+          else blocks.push({key:k,price,cost,items:[it]});
+        }
+        return {...sec,blocks};
+      });
+    }
+
+    function toggleCostDetails(key,button) {
+      const open=button.getAttribute('aria-expanded')!=='true';
+      document.querySelectorAll('[data-cost-detail="'+key+'"]').forEach(row=>row.hidden=!open);
+      button.setAttribute('aria-expanded',String(open));
+      button.textContent=open?'접기':'개별 보기';
+    }
+
+    function renderCostDetailRow(it,detailKey='') {
+                      
+                      const unitPrice = Number(it.unitPriceVatInc) || 0;
+                      const costVatInc = Number(it.costVatInc) || 0;
+                      const calc = calcUnitFeeRateMetrics(unitPrice, costVatInc);
+                      const safeId = escapeHtml(it.id);
+                      const hasPrice = unitPrice > 0;
+                      const hasCost = costVatInc > 0;
+                      const shortLabel = petMatCostDisplayName(it);
+                      const duplicatePair = confirmedSingleSkuPair(it);
+                      const singleName = equalCostPair(duplicatePair) && it.id === duplicatePair.sku.id ? duplicatePair.legacy.name : '';
+                      const conflictingDuplicate = duplicatePair && !equalCostPair(duplicatePair);
+
+
+                      return `<tr ${detailKey ? 'data-cost-detail="'+detailKey+'" hidden' : ''} class="hover:bg-slate-50 ${detailKey ? 'bg-slate-50/40' : ''} ${!hasPrice ? 'bg-amber-50/30' : ''}">
+                        <td class="py-2 px-3">
+                          <div class="text-slate-900" title="${escapeHtml(it.name)}">${shortLabel ? `<span class="font-semibold ${detailKey ? 'pl-5' : ''}">${escapeHtml(shortLabel.color)}</span>` : `<strong class="font-semibold">${escapeHtml(singleName || it.name)}</strong>`}</div>
+                          ${conflictingDuplicate ? `<div class="text-[10px] text-amber-700 mt-0.5">동일 품목 금액 상이 · 확인 필요</div>` : ""}
+                        </td>
+                        <td class="py-2 px-3 text-right whitespace-nowrap">
+                          ${appState.isAdmin
+                            ? `<input id="unitPriceInput_${safeId}" data-price-id="${safeId}" type="number" step="any" aria-label="${escapeHtml(it.name)} 단가" value="${unitPrice}"
+                                oninput="updateInlineCostPreview('${safeId}')"
+                                onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveInlineCostRow('${safeId}'); }"
+                                class="w-28 px-2 py-1.5 rounded-xl border ${hasPrice ? 'border-indigo-200 text-indigo-900' : 'border-amber-300 text-amber-900 bg-amber-50/40'} bg-white font-extrabold text-right focus:outline-none focus:ring-2 focus:ring-indigo-500" />`
+                            : `<span class="font-extrabold text-indigo-900">${hasPrice ? fmtWon(unitPrice) : '-'}</span>`}
+                        </td>
+                        <td class="py-2 px-3 text-right whitespace-nowrap">
+                          ${appState.isAdmin
+                            ? `<input id="costInput_${safeId}" data-cost-id="${safeId}" type="number" step="any" aria-label="${escapeHtml(it.name)} 원가" value="${costVatInc}"
+                                oninput="updateInlineCostPreview('${safeId}')"
+                                onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveInlineCostRow('${safeId}'); }"
+                                class="w-28 px-2 py-1.5 rounded-xl border border-blue-200 bg-white font-extrabold text-blue-800 text-right focus:outline-none focus:ring-2 focus:ring-blue-500" />`
+                            : `<span class="font-extrabold text-slate-900">${hasCost ? fmtWon(costVatInc) : '-'}</span>`}
+                        </td>
+                        <td id="profitCell_${safeId}" class="py-2 px-3 text-right whitespace-nowrap">
+                          ${hasPrice && hasCost
+                            ? `<div class="font-extrabold ${calc.unitProfitVatInc >= 0 ? 'text-slate-900' : 'text-rose-600'}">${fmtWon(calc.unitProfitVatInc)}</div>`
+                            : `<span class="text-slate-300 font-bold">-</span>`}
+                        </td>
+                        <td id="rateCell_${safeId}" class="py-2 px-3 text-right whitespace-nowrap">
+                          ${hasPrice && hasCost
+                            ? `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-extrabold ${calc.feeRatePct >= 20 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : (calc.feeRatePct >= 0 ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-rose-50 text-rose-700 border border-rose-200')}">${calc.feeRatePct.toFixed(1)}%</span>`
+                            : `<span class="text-slate-300 font-bold">-</span>`}
+                        </td>
+                        ${appState.isAdmin ? `
+                          <td class="py-2 px-3 text-center whitespace-nowrap">
+                            <div class="inline-flex items-center gap-1">
+                              <button type="button" onclick="saveInlineCostRow('${safeId}')"
+                                class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-blue-600 hover:bg-blue-700 text-white shadow-sm">
+                                저장
+                              </button>
+                              <button type="button" onclick="deleteCostItem('${safeId}')" title="삭제"
+                                class="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 font-bold">
+                                ✕
+                              </button>
+                            </div>
+                          </td>
+                        ` : ''}
+                      </tr>`;
+    }
+
+    function renderCostBlocks(filteredCosts,filterBrand) {
+      const col=appState.isAdmin?6:5;
+      if(!filteredCosts.length)return `<tr><td colspan="${col}" class="py-10 text-center text-slate-400">표시할 품목이 없습니다.</td></tr>`;
+      let seq=0;
+      return buildCostDisplaySections(filteredCosts).map(sec=>{
+        const heading=`<tr class="bg-slate-100 border-t border-slate-200"><td colspan="${col}" class="py-2 px-3 font-extrabold text-slate-800">${filterBrand==='ALL'?escapeHtml(sec.brand)+' · ':''}${escapeHtml(sec.label)} <span class="ml-2 font-normal text-slate-500">${sec.items.length}개 옵션</span></td></tr>`;
+        return heading+sec.blocks.map(block=>{
+          if(block.items.length===1)return renderCostDetailRow(block.items[0]);
+          const key='c'+(++seq),calc=calcUnitFeeRateMetrics(block.price,block.cost);
+          const colors=block.items.map(it=>`<span class="inline-flex items-center px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-xs border border-slate-200" title="${escapeHtml(it.name)}">${escapeHtml(petMatCostDisplayName(it).color)}</span>`).join('');
+          const rateClass=calc.feeRatePct>=20?'bg-emerald-50 text-emerald-700 border-emerald-200':calc.feeRatePct>=0?'bg-blue-50 text-blue-700 border-blue-200':'bg-rose-50 text-rose-700 border-rose-200';
+          return `<tr data-cost-summary="${key}" class="hover:bg-slate-50 border-b border-slate-100">
+            <td class="py-2.5 px-3"><div class="flex flex-wrap items-center gap-1.5">${colors}<button type="button" aria-expanded="false" onclick="toggleCostDetails('${key}',this)" class="px-2 py-1 rounded-md text-[11px] font-bold border border-slate-200 text-indigo-700 hover:bg-indigo-50">개별 보기</button></div></td>
+            <td class="py-2.5 px-3 text-right font-extrabold text-indigo-900 whitespace-nowrap">${fmtWon(block.price)}</td>
+            <td class="py-2.5 px-3 text-right font-extrabold text-blue-800 whitespace-nowrap">${fmtWon(block.cost)}</td>
+            <td class="py-2.5 px-3 text-right font-extrabold ${calc.unitProfitVatInc>=0?'text-slate-900':'text-rose-600'} whitespace-nowrap">${fmtWon(calc.unitProfitVatInc)}</td>
+            <td class="py-2.5 px-3 text-right whitespace-nowrap"><span class="inline-flex items-center px-2.5 py-1 rounded-lg font-extrabold border ${rateClass}">${calc.feeRatePct.toFixed(1)}%</span></td>
+            ${appState.isAdmin?'<td class="py-2.5 px-3 text-center text-[11px] text-slate-500">'+block.items.length+'개 옵션</td>':''}
+          </tr>`+block.items.map(it=>renderCostDetailRow(it,key)).join('');
+        }).join('');
+      }).join('');
+    }
+
     function renderCostMarginView() {
       const bName = appState.activeBrand;
       const filterBrand = appState.costBrandFilter === 'ALL' ? 'ALL' : bName;
@@ -4707,11 +4830,10 @@
       return `
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <h1 class="text-xl font-extrabold text-slate-900">품목별 원가 (VAT 포함) · 품목당 수수료율 계산 (${bName})</h1>
-              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">1~11월 SKU별 수량 최빈단가 · 옵션별 수정</span>
+            <div class="flex flex-wrap items-center gap-3">
+              <h1 class="text-xl font-extrabold text-slate-900">품목별 원가 (${bName})</h1>
+              <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800"><span class="text-xs font-semibold">품목 평균 수수료율</span><strong class="text-base font-extrabold">${completeItems.length ? avgFeeRate.toFixed(1)+'%' : '-'}</strong></div>
             </div>
-            <p class="text-xs text-slate-500 mt-0.5">1~11월 매출 엑셀 기준 <strong>품목당 단가(VAT포함)</strong>와 <strong>개당 원가(VAT포함)</strong>를 입력·수정하면 품목당 이익금과 <strong>수수료율(%) = (단가 - 원가) ÷ 단가</strong>가 즉시 계산됩니다.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             ${appState.isAdmin ? `
@@ -4724,35 +4846,6 @@
                 전체 저장 및 반영
               </button>
             ` : ''}
-          </div>
-        </div>
-
-        <!-- 3 Summary KPI Cards -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-          <div class="p-4 rounded-2xl bg-white border border-blue-200/80 shadow-sm bg-gradient-to-br from-white to-blue-50/40">
-            <div class="flex items-center justify-between text-xs font-bold text-blue-700">
-              <span>단가 매칭 완료 품목 (${bName})</span>
-              <span class="px-2 py-0.5 rounded-lg bg-blue-100 text-blue-800 text-[11px]">1~11월 매출 기준</span>
-            </div>
-            <div class="text-xl font-extrabold text-blue-950 mt-2">${pricedItems.length}개 <span class="text-xs font-semibold text-slate-500">/ 전체 ${brandAllCosts.length}개</span></div>
-            <div class="text-[11px] text-blue-700 mt-0.5">${unpricedCount > 0 ? `미출고·단가 미입력 ${unpricedCount}개는 아래 표에서 직접 입력 가능` : '전체 품목 단가 입력 완료'}</div>
-          </div>
-
-          <div class="p-4 rounded-2xl bg-white border border-emerald-200/80 shadow-sm bg-gradient-to-br from-white to-emerald-50/40">
-            <div class="flex items-center justify-between text-xs font-bold text-emerald-700">
-              <span>품목 평균 수수료율 (${bName})</span>
-              <span class="px-2 py-0.5 rounded-lg bg-emerald-100 text-emerald-800 text-[11px]">(단가 - 원가) ÷ 단가</span>
-            </div>
-            <div class="text-xl font-extrabold text-emerald-950 mt-2">${completeItems.length > 0 ? avgFeeRate.toFixed(1) + '%' : '-'}</div>
-            <div class="text-[11px] text-emerald-700 mt-0.5">단가 또는 원가 수정 시 비율이 실시간 자동 재계산됩니다</div>
-          </div>
-
-          <div class="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm flex flex-col justify-between">
-            <div class="text-xs font-bold text-slate-600">산출 공식 및 기준 안내</div>
-            <div class="text-xs text-slate-700 mt-1 leading-relaxed">
-              • <strong>개당 이익금(VAT포함)</strong> = 품목당 단가 - 개당 원가<br>
-              • <strong>품목당 수수료율(%)</strong> = (단가 - 원가) ÷ 단가 × 100
-            </div>
           </div>
         </div>
 
@@ -4774,112 +4867,37 @@
         <!-- Cost & Unit Price Table -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-            <span class="text-xs font-extrabold text-slate-900">품목별 단가 · 원가 · 수수료율 계산표 (${filteredCosts.length}개 · 수시 수정 가능)</span>
+            <span class="text-xs font-extrabold text-slate-900">품목별 단가 · 원가 (${filteredCosts.length}개 옵션)</span>
             <div class="flex flex-wrap items-center gap-2">
               <select onchange="appState.costPriceFilter=this.value; renderApp();" class="px-2.5 py-1.5 rounded-xl bg-white border border-indigo-200 text-xs font-bold text-indigo-800">
                 <option value="ALL" ${priceFilter === 'ALL' ? 'selected' : ''}>전체 품목 (${brandAllCosts.length}개)</option>
-                <option value="PRICED" ${priceFilter === 'PRICED' ? 'selected' : ''}>1~11월 매출 단가 있음 (${pricedItems.length}개)</option>
+                <option value="PRICED" ${priceFilter === 'PRICED' ? 'selected' : ''}>단가 입력 완료 (${pricedItems.length}개)</option>
                 <option value="UNPRICED" ${priceFilter === 'UNPRICED' ? 'selected' : ''}>단가 미입력(0원) (${unpricedCount}개)</option>
               </select>
               <select onchange="appState.costBrandFilter=this.value; renderApp();" class="px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold">
                 <option value="ACTIVE" ${appState.costBrandFilter === 'ACTIVE' ? 'selected' : ''}>현재 브랜드 (${bName})</option>
                 <option value="ALL" ${appState.costBrandFilter === 'ALL' ? 'selected' : ''}>전체 브랜드 (${allCosts.length}개)</option>
               </select>
-              <input type="text" value="${escapeHtml(appState.costSearchQuery)}" placeholder="품목명 검색..."
+              <input type="text" value="${escapeHtml(appState.costSearchQuery)}" placeholder="품목명 · 컬러 · 코드 검색"
                 oninput="appState.costSearchQuery=this.value; renderApp();"
                 class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs" />
             </div>
           </div>
 
-          <div class="overflow-x-auto max-h-[580px] overflow-y-auto">
+          <div class="overflow-x-auto max-h-[680px] overflow-y-auto">
             <table class="w-full text-left border-collapse text-xs">
               <thead class="sticky top-0 bg-slate-50 border-b border-slate-200 font-extrabold text-slate-600 z-10">
                 <tr>
-                  <th class="py-2.5 px-3 w-16 text-center">브랜드</th>
-                  <th class="py-2.5 px-3">품목명 · 컬러/옵션 · 품목코드</th>
-                  <th class="py-2.5 px-3 w-44 text-right">품목당 단가 (VAT 포함)</th>
-                  <th class="py-2.5 px-3 w-44 text-right">개당 원가 (VAT 포함)</th>
+                  <th class="py-2.5 px-3">품목명 · 컬러/옵션</th>
+                  <th class="py-2.5 px-3 w-36 text-right">품목당 단가 (VAT 포함)</th>
+                  <th class="py-2.5 px-3 w-36 text-right">개당 원가 (VAT 포함)</th>
                   <th class="py-2.5 px-3 w-36 text-right">개당 이익금 (VAT포함)</th>
                   <th class="py-2.5 px-3 w-32 text-right">수수료율 (%)</th>
                   ${appState.isAdmin ? '<th class="py-2.5 px-3 w-24 text-center">관리</th>' : ''}
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                ${filteredCosts.length === 0
-                  ? `<tr><td colspan="7" class="py-10 text-center text-slate-400">표시할 품목이 없습니다.</td></tr>`
-                  : filteredCosts.map((it, idx) => {
-                      const itBrand = it.brand || '퍼핑';
-                      const unitPrice = Number(it.unitPriceVatInc) || 0;
-                      const costVatInc = Number(it.costVatInc) || 0;
-                      const calc = calcUnitFeeRateMetrics(unitPrice, costVatInc);
-                      const safeId = escapeHtml(it.id);
-                      const hasPrice = unitPrice > 0;
-                      const meta = SKU_COST_META.find(v => v.id === it.id);
-                      const hasCost = costVatInc > 0;
-                      const shortLabel = petMatCostDisplayName(it);
-                      const duplicatePair = confirmedSingleSkuPair(it);
-                      const singleName = equalCostPair(duplicatePair) && it.id === duplicatePair.sku.id ? duplicatePair.legacy.name : '';
-                      const conflictingDuplicate = duplicatePair && !equalCostPair(duplicatePair);
-
-
-                      const group = petMatDisplayGroup(it);
-                      const previousGroup = idx > 0 ? petMatDisplayGroup(filteredCosts[idx-1]) : null;
-                      const heading = group && (!previousGroup || group.rank !== previousGroup.rank || group.label !== previousGroup.label)
-                        ? `<tr data-cost-group="${group.rank}" class="bg-blue-50/40"><td colspan="${appState.isAdmin ? 7 : 6}" class="py-2.5 px-3 font-extrabold text-blue-800">${escapeHtml(group.label.replace('(세트합산)', ' 세트'))}</td></tr>` : '';
-                      return heading + `<tr class="hover:bg-slate-50 ${!hasPrice ? 'bg-amber-50/30' : ''}">
-                        <td class="py-2.5 px-3 text-center">
-                          <span class="px-2 py-0.5 rounded-lg text-[11px] font-extrabold ${itBrand === '퍼핑' ? 'bg-blue-50 text-blue-700' : 'bg-emerald-50 text-emerald-700'}">${escapeHtml(itBrand)}</span>
-                        </td>
-                        <td class="py-2.5 px-3">
-                          <div class="text-slate-900" title="${escapeHtml(it.name)}">${shortLabel ? `<strong class="font-bold">${escapeHtml(shortLabel.family)}</strong> <span class="font-normal">${escapeHtml(shortLabel.color)}</span>` : `<strong class="font-bold">${escapeHtml(singleName || it.name)}</strong>`}</div>
-                          ${meta ? `<div class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(meta.sku + (shortLabel || singleName ? "" : " · " + meta.family))}</div>` : ""}
-                          ${conflictingDuplicate ? `<div class="text-[10px] text-amber-700 mt-0.5">동일 품목 금액 상이 · 확인 필요</div>` : ""}
-                        </td>
-                        <td class="py-2.5 px-3 text-right whitespace-nowrap">
-                          ${appState.isAdmin
-                            ? `<input id="unitPriceInput_${safeId}" data-price-id="${safeId}" type="number" step="any" value="${unitPrice}"
-                                oninput="updateInlineCostPreview('${safeId}')"
-                                onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveInlineCostRow('${safeId}'); }"
-                                class="w-36 px-3 py-1.5 rounded-xl border ${hasPrice ? 'border-indigo-200 text-indigo-900' : 'border-amber-300 text-amber-900 bg-amber-50/40'} bg-white font-extrabold text-right focus:outline-none focus:ring-2 focus:ring-indigo-500" />`
-                            : `<span class="font-extrabold text-indigo-900">${hasPrice ? fmtWon(unitPrice) : '-'}</span>`}
-                          <div id="unitPriceExc_${safeId}" class="text-[10px] text-slate-400 mt-0.5">${hasPrice ? 'VAT별도 ' + fmtWon(unitPrice / 1.1) : '단가 미입력'}</div>
-                        </td>
-                        <td class="py-2.5 px-3 text-right whitespace-nowrap">
-                          ${appState.isAdmin
-                            ? `<input id="costInput_${safeId}" data-cost-id="${safeId}" type="number" step="any" value="${costVatInc}"
-                                oninput="updateInlineCostPreview('${safeId}')"
-                                onkeydown="if(event.key==='Enter'){ event.preventDefault(); saveInlineCostRow('${safeId}'); }"
-                                class="w-36 px-3 py-1.5 rounded-xl border border-blue-200 bg-white font-extrabold text-blue-800 text-right focus:outline-none focus:ring-2 focus:ring-blue-500" />`
-                            : `<span class="font-extrabold text-slate-900">${fmtWon(costVatInc)}</span>`}
-                          <div id="costExc_${safeId}" class="text-[10px] text-slate-400 mt-0.5">${hasCost ? "VAT별도 " + fmtWon(costVatInc / 1.1) : "원가 미입력"}</div>
-                        </td>
-                        <td id="profitCell_${safeId}" class="py-2.5 px-3 text-right whitespace-nowrap">
-                          ${hasPrice && hasCost
-                            ? `<div class="font-extrabold ${calc.unitProfitVatInc >= 0 ? 'text-slate-900' : 'text-rose-600'}">${fmtWon(calc.unitProfitVatInc)}</div>
-                               <div class="text-[10px] text-slate-400">VAT별도 ${fmtWon(calc.unitProfitVatExc)}</div>`
-                            : `<span class="text-slate-300 font-bold">-</span>`}
-                        </td>
-                        <td id="rateCell_${safeId}" class="py-2.5 px-3 text-right whitespace-nowrap">
-                          ${hasPrice && hasCost
-                            ? `<span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-extrabold ${calc.feeRatePct >= 20 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : (calc.feeRatePct >= 0 ? 'bg-blue-50 text-blue-700 border border-blue-200' : 'bg-rose-50 text-rose-700 border border-rose-200')}">${calc.feeRatePct.toFixed(1)}%</span>`
-                            : `<span class="text-slate-300 font-bold">-</span>`}
-                        </td>
-                        ${appState.isAdmin ? `
-                          <td class="py-2.5 px-3 text-center whitespace-nowrap">
-                            <div class="inline-flex items-center gap-1">
-                              <button type="button" onclick="saveInlineCostRow('${safeId}')"
-                                class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold bg-blue-600 hover:bg-blue-700 text-white shadow-sm">
-                                저장
-                              </button>
-                              <button type="button" onclick="deleteCostItem('${safeId}')" title="삭제"
-                                class="p-1 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 font-bold">
-                                ✕
-                              </button>
-                            </div>
-                          </td>
-                        ` : ''}
-                      </tr>`;
-                    }).join('')}
+                ${renderCostBlocks(filteredCosts,filterBrand)}
               </tbody>
             </table>
           </div>
@@ -4907,17 +4925,11 @@
       const costVatInc = parseNum(document.getElementById('costInput_' + id)?.value);
       const calc = calcUnitFeeRateMetrics(unitPrice, costVatInc);
 
-      const pExcEl = document.getElementById('unitPriceExc_' + id);
-      if (pExcEl) pExcEl.textContent = unitPrice > 0 ? ('VAT별도 ' + fmtWon(unitPrice / 1.1)) : '단가 미입력';
-
-      const cExcEl = document.getElementById('costExc_' + id);
-      if (cExcEl) cExcEl.textContent = costVatInc > 0 ? 'VAT별도 ' + fmtWon(costVatInc / 1.1) : '원가 미입력';
-
       const profitCell = document.getElementById('profitCell_' + id);
       if (profitCell) {
         profitCell.innerHTML = unitPrice > 0 && costVatInc > 0
           ? `<div class="font-extrabold ${calc.unitProfitVatInc >= 0 ? 'text-slate-900' : 'text-rose-600'}">${fmtWon(calc.unitProfitVatInc)}</div>
-             <div class="text-[10px] text-slate-400">VAT별도 ${fmtWon(calc.unitProfitVatExc)}</div>`
+`
           : `<span class="text-slate-300 font-bold">-</span>`;
       }
 
