@@ -4990,11 +4990,11 @@ ${otherTotal>0?`          <section class="sr-card">
       const labels=block.items.map(it=>{
         const short=petMatCostDisplayName(it),pair=confirmedSingleSkuPair(it);
         const label=short?.color||(equalCostPair(pair)&&it.id===pair.sku.id?pair.legacy.name:it.name);
-        return sec.pet&&short?`<span class="inline-flex items-center px-2.5 py-1 rounded-md bg-slate-100 text-slate-700 text-xs border border-slate-200" title="${escapeHtml(it.name)}">${escapeHtml(label)}</span>`:`<span class="font-semibold" title="${escapeHtml(it.name)}">${escapeHtml(label)}</span>`;
+        return sec.pet&&short?`<span class="inline-block text-black text-xs font-medium whitespace-nowrap" title="${escapeHtml(it.name)}">${escapeHtml(label)}</span>`:`<span class="font-semibold" title="${escapeHtml(it.name)}">${escapeHtml(label)}</span>`;
       }).join('');
       const conflicting=block.items.some(it=>{const pair=confirmedSingleSkuPair(it);return pair&&!equalCostPair(pair);});
       return `<tr data-cost-summary="${key}" class="hover:bg-slate-50 border-b border-slate-100 ${!hasPrice?'bg-amber-50/30':''}">
-        <td class="py-2.5 px-3"><div class="flex flex-wrap items-center gap-1.5">${labels}</div>${conflicting?'<div class="text-[10px] text-amber-700">동일 품목 금액 상이 · 확인 필요</div>':''}</td>
+        <td class="py-2.5 px-3"><div class="flex flex-wrap items-center gap-x-3 gap-y-1.5">${labels}</div>${conflicting?'<div class="text-[10px] text-amber-700">동일 품목 금액 상이 · 확인 필요</div>':''}</td>
         <td class="py-2.5 px-3 text-right font-extrabold text-indigo-900 whitespace-nowrap">${hasPrice?fmtWon(block.price):'-'}</td>
         <td class="py-2.5 px-3 text-right font-extrabold text-blue-800 whitespace-nowrap">${hasCost?fmtWon(block.cost):'-'}</td>
         <td class="py-2.5 px-3 text-right font-extrabold ${calc.unitProfitVatInc>=0?'text-slate-900':'text-rose-600'} whitespace-nowrap">${hasPrice&&hasCost?fmtWon(calc.unitProfitVatInc):'-'}</td>
